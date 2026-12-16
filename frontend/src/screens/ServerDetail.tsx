@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { API, cache } from '../api'
+import { API, activeAccount, cache } from '../api'
 import { useAsync, useIsDesktop, useOnChanged } from '../hooks'
 import { Ic } from '../icons'
 import { ErrorPanel, SkeletonFleet } from '../components/states'
@@ -30,7 +30,7 @@ export default function ServerDetail() {
   // a click paints instantly and costs no extra request. While open, the
   // single poll is the metrics call: the charts plus the detail extras
   // (rDNS, actions, on-since, a fresh base item) ride in it.
-  const seed = useMemo(() => cache.peek<Fleet>('fleet')?.servers.find((s) => s.id === serverId) ?? null, [serverId])
+  const seed = useMemo(() => cache.peek<Fleet>(`fleet:${activeAccount.get()}`)?.servers.find((s) => s.id === serverId) ?? null, [serverId])
   const range = desktop ? '24H' : '1H'
   const st = useAsync<Detail>(() => API.server(serverId), [serverId], {
     // direct opens (no list data in memory) still fetch the detail once

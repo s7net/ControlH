@@ -40,13 +40,14 @@ type FleetItem struct {
 	Traffic TrafficInfo `json:"traffic"`
 	Price   float64     `json:"price"` // monthly, incl. the account's VAT (as the Hetzner console shows)
 
-	Locked         bool `json:"locked"`
-	Rescue         bool `json:"rescue"`
-	ISO            bool `json:"iso"`
-	Backups        bool `json:"backups"`
-	ProtectDelete  bool `json:"protectDelete"`
-	ProtectRebuild bool `json:"protectRebuild"`
-	IPBlocked      bool `json:"ipBlocked"` // public_net.ipv4/ipv6.blocked (abuse block)
+	Locked         bool    `json:"locked"`
+	Rescue         bool    `json:"rescue"`
+	ISO            bool    `json:"iso"`
+	Backups        bool    `json:"backups"`
+	ProtectDelete  bool    `json:"protectDelete"`
+	ProtectRebuild bool    `json:"protectRebuild"`
+	IPBlocked      bool    `json:"ipBlocked"` // public_net.ipv4/ipv6.blocked (abuse block)
+	FloatingIPs    []int64 `json:"floatingIps"`
 
 	Created time.Time `json:"created"`
 	// LegacyPrice: ordered before Hetzner's 2026-06-15 price change, so it is
@@ -170,14 +171,15 @@ type NetMetrics struct {
 // ---- catalog -----------------------------------------------------------
 
 type Catalog struct {
-	Currency      string              `json:"currency"`
-	VatRate       string              `json:"vatRate"`
-	BackupPercent string              `json:"backupPercent"`
-	Locations     []CatalogLocation   `json:"locations"`
-	Images        []CatalogImage      `json:"images"`
-	ServerTypes   []CatalogServerType `json:"serverTypes"`
-	SSHKeys       []CatalogSSHKey     `json:"sshKeys"`
-	ISOs          []CatalogISO        `json:"isos"`
+	Currency         string                        `json:"currency"`
+	VatRate          string                        `json:"vatRate"`
+	BackupPercent    string                        `json:"backupPercent"`
+	Locations        []CatalogLocation             `json:"locations"`
+	Images           []CatalogImage                `json:"images"`
+	ServerTypes      []CatalogServerType           `json:"serverTypes"`
+	SSHKeys          []CatalogSSHKey               `json:"sshKeys"`
+	ISOs             []CatalogISO                  `json:"isos"`
+	FloatingIPPrices map[string]map[string]float64 `json:"floatingIpPrices"` // "ipv4"|"ipv6" -> locCode -> monthly gross
 }
 
 type CatalogISO struct {
@@ -278,4 +280,88 @@ type JobStep struct {
 type SnapshotsInfo struct {
 	Count  int `json:"count"`
 	SizeGB int `json:"sizeGb"`
+}
+
+// ---- accounts ----------------------------------------------------------
+
+type AccountInfo struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	TokenHint string    `json:"tokenHint"`
+	Proxy     string    `json:"proxy"`
+	HasProxy  bool      `json:"hasProxy"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+type AccountCreateRequest struct {
+	Name  string `json:"name"`
+	Token string `json:"token"`
+	Proxy string `json:"proxy"`
+}
+
+type AccountUpdateRequest struct {
+	Name  string  `json:"name"`
+	Token string  `json:"token"`
+	Proxy *string `json:"proxy"`
+}
+
+type AccountProbe struct {
+	OK        bool   `json:"ok"`
+	Status    int    `json:"status"`
+	LatencyMs int64  `json:"latencyMs"`
+	Proxy     string `json:"proxy"`
+	ExitIP    string `json:"exitIp"`
+	Error     string `json:"error"`
+}
+
+// ---- floating IPs ------------------------------------------------------
+
+type FloatingIPsView struct {
+	FloatingIPs []FloatingIPItem  `json:"floatingIps"`
+	Summary     FloatingIPSummary `json:"summary"`
+	Currency    string            `json:"currency"`
+	FetchedAt   time.Time         `json:"fetchedAt"`
+}
+
+type FloatingIPSummary struct {
+	Total      int     `json:"total"`
+	Assigned   int     `json:"assigned"`
+	Unassigned int     `json:"unassigned"`
+	IPv4       int     `json:"ipv4"`
+	IPv6       int     `json:"ipv6"`
+	Monthly    float64 `json:"monthly"`
+}
+
+type FloatingIPItem struct {
+	ID            int64        `json:"id"`
+	Name          string       `json:"name"`
+	Description   string       `json:"description"`
+	IP            string       `json:"ip"`
+	Type          string       `json:"type"` // ipv4 | ipv6
+	ServerID      *int64       `json:"serverId"`
+	ServerName    string       `json:"serverName"`
+	Location      LocationInfo `json:"location"`
+	DNSPtr        []RDNSRow    `json:"dnsPtr"`
+	Blocked       bool         `json:"blocked"`
+	ProtectDelete bool         `json:"protectDelete"`
+	Price         float64      `json:"price"`
+	Created       time.Time    `json:"created"`
+}
+
+type FloatingIPCreateRequest struct {
+	Type        string `json:"type"` // ipv4 | ipv6
+	Location    string `json:"location"`
+	ServerID    *int64 `json:"serverId"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+type FloatingIPCreateResult struct {
+	FloatingIP FloatingIPItem `json:"floatingIp"`
+	Action     *ActionInfo    `json:"action"`
+}
+
+type FloatingIPUpdateRequest struct {
+	Name        *string `json:"name"`
+	Description *string `json:"description"`
 }

@@ -9,6 +9,7 @@ app.run.err.log
 
 # local secrets
 .env
+data/
 
 # local-only docs & reports - never for the public repo
 answer.html

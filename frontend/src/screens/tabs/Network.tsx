@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { API } from '../../api'
-import { copyText } from '../../hooks'
+import { useAccounts } from '../../accounts'
+import { copyText, useAsync, useOnChanged } from '../../hooks'
 import { Ic } from '../../icons'
-import { Sec } from '../../components/ui'
+import { Sec, Tag } from '../../components/ui'
 import { useToast } from '../../components/toast'
-import type { ServerDetail } from '../../types'
+import type { FloatingIPsView, ServerDetail } from '../../types'
 
 /**
  * Network tab — today it shows public addresses and reverse DNS only
@@ -12,10 +14,27 @@ import type { ServerDetail } from '../../types'
  */
 export default function Network({ detail, desktop, onChanged }: { detail: ServerDetail; desktop?: boolean; onChanged: () => void }) {
   const toast = useToast()
+  const { activeId } = useAccounts()
   const px = desktop ? 28 : 16
+
+  const fips = useAsync<FloatingIPsView>(() => API.floatingIPs(false), [activeId], {
+    cache: { key: `floating-ips:${activeId}`, ttlMs: 15000 },
+  })
+  useOnChanged(() => fips.reload(true))
+  const assignedFips = (fips.data?.floatingIps ?? []).filter((f) => f.serverId === detail.id)
 
   const copy = (label: string, value: string) => {
     void copyText(value).then((ok) => toast.push(ok ? { kind: 'success', title: `${label} copied` } : { kind: 'error', title: 'Copy failed', detail: value }))
+  }
+
+  const unassignFip = async (id: number, ip: string) => {
+    try {
+      const res = await API.floatingIPAction(id, 'unassign', {})
+      toast.trackAction(`Unassigning ${ip}`, res.action)
+      onChanged()
+    } catch (err) {
+      toast.push({ kind: 'error', title: 'Unassign failed', detail: err instanceof Error ? err.message : 'error' })
+    }
   }
 
   return (
@@ -44,7 +63,7 @@ export default function Network({ detail, desktop, onChanged }: { detail: Server
         </div>
       </section>
 
-      <section style={{ padding: `28px ${px}px 40px` }}>
+      <section style={{ padding: `28px ${px}px 0` }}>
         <Sec n="02" title="Reverse DNS" />
         <div className="card">
           {detail.rdns.map((row, i) => (
@@ -67,6 +86,59 @@ export default function Network({ detail, desktop, onChanged }: { detail: Server
         <p className="m t3" style={{ fontSize: 10.5, margin: '10px 0 0', lineHeight: 1.6 }}>
           PTR RECORDS. LEAVE A FIELD EMPTY TO RESET IT TO THE HETZNER DEFAULT.
         </p>
+      </section>
+
+      <section style={{ padding: `28px ${px}px 40px` }}>
+        <Sec
+          n="03"
+          title="Floating IPs"
+          right={
+            <Link to="/floating-ips" className="m" style={{ fontSize: 10.5, letterSpacing: '.12em', color: 'var(--accent-soft)' }}>
+              MANAGE ALL →
+            </Link>
+          }
+        />
+        <div className="card">
+          {assignedFips.length === 0 ? (
+            <p className="m t3" style={{ fontSize: 11, padding: 14, margin: 0 }}>
+              No Floating IPs assigned to this server.
+            </p>
+          ) : (
+            assignedFips.map((f, i) => (
+              <div
+                key={f.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '12px 10px 12px 14px',
+                  borderBottom: i === assignedFips.length - 1 ? undefined : '1px solid var(--line)',
+                }}
+              >
+                <Tag cls="tag">{f.type.toUpperCase()}</Tag>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="m" style={{ fontSize: 14 }}>{f.ip}</div>
+                  {f.name && <div className="m t3" style={{ fontSize: 10.5, marginTop: 2 }}>{f.name}</div>}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ico btn-bare"
+                  aria-label={`Copy ${f.ip}`}
+                  onClick={() => copy('Floating IP', f.ip)}
+                >
+                  <Ic.Copy />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => void unassignFip(f.id, f.ip)}
+                >
+                  Unassign
+                </button>
+              </div>
+            ))
+          )}
+        </div>
       </section>
     </>
   )

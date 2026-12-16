@@ -8,6 +8,8 @@ import ServerDetail from './screens/ServerDetail'
 import Rescale from './screens/Rescale'
 import NewServer from './screens/NewServer'
 import Created from './screens/Created'
+import Accounts from './screens/Accounts'
+import FloatingIPs from './screens/FloatingIPs'
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   if (!session.get()) return <Navigate to="/signin" replace />
@@ -94,6 +96,22 @@ export default function App() {
         element={
           <RequireAuth>
             <NewServer />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/floating-ips"
+        element={
+          <RequireAuth>
+            <FloatingIPs />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/accounts"
+        element={
+          <RequireAuth>
+            <Accounts />
           </RequireAuth>
         }
       />

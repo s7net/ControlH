@@ -1,8 +1,25 @@
 import type {
-  ActionResult, Catalog, CreateRequest, CreateResult, Fleet, Job, MetricsView, ServerDetail,
+  AccountCreateRequest,
+  AccountInfo,
+  AccountProbe,
+  AccountUpdateRequest,
+  ActionResult,
+  Catalog,
+  CreateRequest,
+  CreateResult,
+  Fleet,
+  FloatingIPCreateRequest,
+  FloatingIPCreateResult,
+  FloatingIPItem,
+  FloatingIPsView,
+  FloatingIPUpdateRequest,
+  Job,
+  MetricsView,
+  ServerDetail,
 } from './types'
 
 const TOKEN_KEY = 'hector.token'
+const ACCOUNT_KEY = 'hector.accountId'
 
 // ---- client cache + change bus ------------------------------------------
 // Small in-memory cache so moving between screens doesn't refetch the same
@@ -30,18 +47,40 @@ export const cache = {
   expire(prefix: string) {
     for (const [k, v] of store) if (k.startsWith(prefix)) v.at = 0
   },
+  /** drop all cached entries (used when switching Hetzner accounts) */
+  clear() {
+    store.clear()
+  },
 }
 
 /** The catalog changes rarely: one fetch serves every screen for 10 min. */
 export const CATALOG_CACHE = { key: 'catalog', ttlMs: 10 * 60 * 1000 }
 
-/** A server changed (action sent/settled, rename, create, delete). */
+/** A server or floating IP changed (action sent/settled, rename, create, delete). */
 export function notifyChanged() {
   fleetDirty = true
   cache.expire('fleet')
   cache.expire('server:')
   cache.expire('snapshots:')
+  cache.expire('floating-ips')
   window.dispatchEvent(new Event('hector:changed'))
+}
+
+/** Active Hetzner account switched or modified: drop all cached data and reload. */
+export function notifyAccountChanged() {
+  fleetDirty = true
+  cache.clear()
+  window.dispatchEvent(new Event('hector:account-changed'))
+  window.dispatchEvent(new Event('hector:changed'))
+}
+
+export const activeAccount = {
+  get: () => localStorage.getItem(ACCOUNT_KEY) ?? '',
+  set: (id: string) => {
+    if (id) localStorage.setItem(ACCOUNT_KEY, id)
+    else localStorage.removeItem(ACCOUNT_KEY)
+  },
+  clear: () => localStorage.removeItem(ACCOUNT_KEY),
 }
 
 /** true once after notifyChanged(): the next fleet read must bypass the
@@ -54,8 +93,14 @@ export function takeFleetDirty(): boolean {
 
 export const session = {
   get: () => localStorage.getItem(TOKEN_KEY),
-  set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
+  set: (token: string) => {
+    localStorage.setItem(TOKEN_KEY, token)
+    window.dispatchEvent(new Event('hector:auth-changed'))
+  },
+  clear: () => {
+    localStorage.removeItem(TOKEN_KEY)
+    window.dispatchEvent(new Event('hector:auth-changed'))
+  },
 }
 
 /** ApiError carries the backend `code` so screens can switch on it:
@@ -74,6 +119,8 @@ async function api<T>(method: string, path: string, body?: unknown): Promise<T> 
   const headers: Record<string, string> = {}
   const token = session.get()
   if (token) headers.Authorization = `Bearer ${token}`
+  const accId = activeAccount.get()
+  if (accId) headers['X-Account-Id'] = accId
   if (body !== undefined) headers['Content-Type'] = 'application/json'
 
   let res: Response
@@ -156,4 +203,24 @@ export const API = {
     api<Job>('POST', `/api/servers/${id}/rescale`, { serverType, upgradeDisk }),
 
   job: (id: number) => api<Job | null>('GET', `/api/servers/${id}/job`),
+
+  // ---- accounts ----------------------------------------------------------
+  accounts: () =>
+    api<{ accounts: AccountInfo[] }>('GET', '/api/accounts').then((r) => r.accounts ?? []),
+  accountAdd: (req: AccountCreateRequest) => api<AccountInfo>('POST', '/api/accounts', req),
+  accountUpdate: (id: string, req: AccountUpdateRequest) => api<AccountInfo>('PUT', `/api/accounts/${id}`, req),
+  accountDelete: (id: string) => api<{ ok: boolean }>('DELETE', `/api/accounts/${id}`),
+  accountTest: (id: string) => api<AccountProbe>('POST', `/api/accounts/${id}/test`),
+
+  // ---- floating IPs ------------------------------------------------------
+  floatingIPs: (fresh = false) =>
+    api<FloatingIPsView>('GET', `/api/floating-ips${fresh ? '?fresh=1' : ''}`).then((v) => ({
+      ...v,
+      floatingIps: v.floatingIps ?? [],
+    })),
+  floatingIPCreate: (req: FloatingIPCreateRequest) => api<FloatingIPCreateResult>('POST', '/api/floating-ips', req),
+  floatingIPUpdate: (id: number, req: FloatingIPUpdateRequest) => api<FloatingIPItem>('PUT', `/api/floating-ips/${id}`, req),
+  floatingIPDelete: (id: number) => api<{ ok: boolean }>('DELETE', `/api/floating-ips/${id}`),
+  floatingIPAction: (id: number, action: string, payload?: unknown) =>
+    api<{ action: ActionResult['action'] }>('POST', `/api/floating-ips/${id}/actions/${action}`, payload ?? {}),
 }

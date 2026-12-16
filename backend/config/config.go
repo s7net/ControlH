@@ -14,9 +14,12 @@ type Config struct {
 	ApiHost string
 	ApiPort int
 
-	// Hetzner Cloud API token (read + write). Empty = the panel boots but
-	// every /api call that needs Hetzner fails with a clear error.
+	// Optional legacy Hetzner Cloud API token. Accounts are managed from the
+	// web panel and stored in AccountsFile; if HCLOUD_TOKEN is set and no
+	// accounts exist yet, it is imported automatically on first boot.
 	CloudToken string
+	// Path to the JSON file storing Hetzner accounts added via the web panel.
+	AccountsFile string
 	// Optional proxy for every outgoing api.hetzner.cloud request (PROXY_URL,
 	// or the older SOCKS_PROXY): socks5://user:pass@host:port,
 	// http://user:pass@host:port, or bare host:port (= SOCKS5). When set,
@@ -42,6 +45,7 @@ func Load() {
 		ApiHost:       getEnv("API_HOST", "0.0.0.0"),
 		ApiPort:       getEnvInt("API_PORT", 8787),
 		CloudToken:    os.Getenv("HCLOUD_TOKEN"),
+		AccountsFile:  getEnv("ACCOUNTS_FILE", "data/accounts.json"),
 		Proxy:         firstEnv("PROXY_URL", "SOCKS_PROXY"),
 		CloudAPIURL:   os.Getenv("HCLOUD_API_URL"),
 		AdminUsername: getEnv("ADMIN_USERNAME", "admin"),
@@ -51,9 +55,6 @@ func Load() {
 
 	if Cfg.AdminPassword == "" {
 		log.Printf("[cfg] ADMIN_PASSWORD is not set — login will always fail until it is")
-	}
-	if Cfg.CloudToken == "" {
-		log.Printf("[cfg] HCLOUD_TOKEN is not set — Hetzner requests will fail until it is")
 	}
 	if Cfg.Proxy != "" {
 		log.Printf("[cfg] outgoing Hetzner requests go through the proxy %s", RedactProxy(Cfg.Proxy))

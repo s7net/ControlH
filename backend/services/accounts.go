@@ -1,0 +1,99 @@
+package services
+
+import (
+	"context"
+
+	"hector/backend/accounts"
+	"hector/backend/config"
+	"hector/backend/types"
+)
+
+func toAccountInfo(a accounts.Account) types.AccountInfo {
+	redactedProxy := ""
+	if a.Proxy != "" {
+		redactedProxy = config.RedactProxy(a.Proxy)
+	}
+	return types.AccountInfo{
+		ID:        a.ID,
+		Name:      a.Name,
+		TokenHint: accounts.TokenHint(a.Token),
+		Proxy:     redactedProxy,
+		HasProxy:  a.Proxy != "",
+		CreatedAt: a.CreatedAt,
+	}
+}
+
+// Accounts lists all configured Hetzner accounts (with masked tokens).
+func Accounts() []types.AccountInfo {
+	if accountStore == nil {
+		return []types.AccountInfo{}
+	}
+	raw := accountStore.List()
+	out := make([]types.AccountInfo, 0, len(raw))
+	for _, a := range raw {
+		out = append(out, toAccountInfo(a))
+	}
+	return out
+}
+
+// AccountAdd validates and saves a new Hetzner account.
+func AccountAdd(ctx context.Context, req types.AccountCreateRequest) (types.AccountInfo, error) {
+	acc, err := accountStore.Add(ctx, req.Name, req.Token, req.Proxy)
+	if err != nil {
+		return types.AccountInfo{}, err
+	}
+	return toAccountInfo(acc), nil
+}
+
+// AccountUpdate updates an existing account's name, token, and/or proxy.
+func AccountUpdate(ctx context.Context, id string, req types.AccountUpdateRequest) (types.AccountInfo, error) {
+	proxyVal := ""
+	updateProxy := false
+	if req.Proxy != nil {
+		proxyVal = *req.Proxy
+		updateProxy = true
+	}
+	acc, err := accountStore.Update(ctx, id, req.Name, req.Token, proxyVal, updateProxy)
+	if err != nil {
+		return types.AccountInfo{}, err
+	}
+	invalidateAccountCaches(id)
+	return toAccountInfo(acc), nil
+}
+
+// AccountDelete removes an account and drops its caches.
+func AccountDelete(id string) error {
+	if err := accountStore.Delete(id); err != nil {
+		return err
+	}
+	invalidateAccountCaches(id)
+	return nil
+}
+
+// AccountProbe tests connectivity and token validity for an account.
+func AccountProbe(ctx context.Context, id string) (types.AccountProbe, error) {
+	r, err := accountStore.Probe(ctx, id)
+	if err != nil {
+		return types.AccountProbe{}, err
+	}
+	out := types.AccountProbe{
+		OK:        r.TokenValid,
+		Status:    r.APIStatus,
+		LatencyMs: r.APITime.Milliseconds(),
+		Proxy:     r.Proxy,
+		ExitIP:    r.ExitIP,
+	}
+	switch {
+	case r.ProxyErr != nil:
+		out.Error = r.ProxyErr.Error()
+	case r.APIErr != nil:
+		out.Error = r.APIErr.Error()
+	case r.APIStatus == 407:
+		out.Error = "proxy rejected credentials (HTTP 407)"
+	case r.APIStatus == 401:
+		out.Error = "Hetzner rejected the API token (HTTP 401)"
+	case r.APIStatus >= 400:
+		out.Error = "Hetzner API returned an error"
+	}
+	return out, nil
+}

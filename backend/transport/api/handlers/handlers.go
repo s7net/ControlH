@@ -4,13 +4,22 @@ import (
 	"errors"
 	"net"
 	"net/url"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 
+	"hector/backend/accounts"
 	"hector/backend/config"
 	"hector/backend/hetzner"
 	"hector/backend/services"
 )
+
+func accountID(c *fiber.Ctx) string {
+	if id := strings.TrimSpace(c.Get("X-Account-Id")); id != "" {
+		return id
+	}
+	return strings.TrimSpace(c.Query("accountId"))
+}
 
 // fail maps an error to the HTTP response. The frontend switches on `code`:
 //   - "session"          -> sign in again
@@ -32,6 +41,10 @@ func fail(c *fiber.Ctx, err error) error {
 		code = apiErr.Code
 	case errors.Is(err, hetzner.ErrNoToken):
 		status, code = fiber.StatusUnauthorized, "token_missing"
+	case errors.Is(err, accounts.ErrNotFound):
+		status, code = fiber.StatusNotFound, "account_not_found"
+	case errors.Is(err, accounts.ErrInvalidInput):
+		status, code = fiber.StatusBadRequest, "invalid_input"
 	case errors.Is(err, services.ErrInvalidCredentials):
 		status, code = fiber.StatusUnauthorized, "session"
 	case errors.Is(err, services.ErrActionNotAllowed):

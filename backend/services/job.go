@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"hector/backend/hetzner"
 	"hector/backend/types"
 )
 
@@ -18,28 +19,41 @@ var ErrJobRunning = errors.New("an action is already running for this server")
 // the Hetzner action keeps running and the server screenshot/actions show it.
 type jobManager struct {
 	mu       sync.Mutex
-	byServer map[int64]*types.Job
+	byServer map[string]*types.Job
 }
 
-var jobs = &jobManager{byServer: map[int64]*types.Job{}}
+var jobs = &jobManager{byServer: map[string]*types.Job{}}
+
+func jobKey(accountID string, serverID int64) string {
+	return fmt.Sprintf("%s:%d", accountID, serverID)
+}
 
 // CurrentJob returns the latest job for a server, if any.
-func CurrentJob(serverID int64) *types.Job {
+func CurrentJob(accountID string, serverID int64) *types.Job {
+	accID, _, err := clientFor(accountID)
+	if err != nil {
+		accID = accountID
+	}
 	jobs.mu.Lock()
 	defer jobs.mu.Unlock()
-	return jobs.byServer[serverID]
+	return jobs.byServer[jobKey(accID, serverID)]
 }
 
-// Rescue orchestrates the rescale flow the design promises:
+// Rescale orchestrates the rescale flow the design promises:
 // shutdown (only when running) -> wait for off -> change_type.
 // Returns a conflict error when a job is already in flight for the server.
-func Rescale(ctx context.Context, serverID int64, newType string, upgradeDisk bool) (*types.Job, error) {
+func Rescale(ctx context.Context, accountID string, serverID int64, newType string, upgradeDisk bool) (*types.Job, error) {
 	if newType == "" {
 		return nil, fmt.Errorf("server_type is required")
 	}
+	accID, c, err := clientFor(accountID)
+	if err != nil {
+		return nil, err
+	}
 
+	key := jobKey(accID, serverID)
 	jobs.mu.Lock()
-	if job := jobs.byServer[serverID]; job != nil && job.Status == "running" {
+	if job := jobs.byServer[key]; job != nil && job.Status == "running" {
 		jobs.mu.Unlock()
 		return nil, ErrJobRunning
 	}
@@ -53,14 +67,14 @@ func Rescale(ctx context.Context, serverID int64, newType string, upgradeDisk bo
 			{Key: "change_type", Status: "pending"},
 		},
 	}
-	jobs.byServer[serverID] = job
+	jobs.byServer[key] = job
 	jobs.mu.Unlock()
 
-	go runRescale(serverID, newType, upgradeDisk, job)
+	go runRescale(accID, c, serverID, newType, upgradeDisk, job)
 	return job, nil
 }
 
-func runRescale(serverID int64, newType string, upgradeDisk bool, job *types.Job) {
+func runRescale(accountID string, c *hetzner.Client, serverID int64, newType string, upgradeDisk bool, job *types.Job) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 	defer cancel()
 
@@ -74,7 +88,7 @@ func runRescale(serverID int64, newType string, upgradeDisk bool, job *types.Job
 	}
 	update := func(mutate func()) { jobs.mu.Lock(); mutate(); jobs.mu.Unlock() }
 
-	server, err := hcloud.Server(ctx, serverID)
+	server, err := c.Server(ctx, serverID)
 	if err != nil {
 		update(func() { fail(0, err) })
 		return
@@ -83,17 +97,17 @@ func runRescale(serverID int64, newType string, upgradeDisk bool, job *types.Job
 	// 1) shutdown, only when the server is on
 	if server.Status == "running" {
 		update(func() { step(0).Status = "running" })
-		action, err := hcloud.DoServerAction(ctx, serverID, "shutdown", nil)
+		action, err := c.DoServerAction(ctx, serverID, "shutdown", nil)
 		if err != nil {
 			update(func() { fail(0, err) })
 			return
 		}
 		update(func() { step(0).Progress = action.Action.Progress })
-		if err := waitAction(ctx, action.Action.ID, func(p int) { update(func() { step(0).Progress = p }) }); err != nil {
+		if err := waitAction(ctx, c, action.Action.ID, func(p int) { update(func() { step(0).Progress = p }) }); err != nil {
 			update(func() { fail(0, err) })
 			return
 		}
-		if err := waitServerOff(ctx, serverID); err != nil {
+		if err := waitServerOff(ctx, c, serverID); err != nil {
 			update(func() { fail(0, err) })
 			return
 		}
@@ -104,7 +118,7 @@ func runRescale(serverID int64, newType string, upgradeDisk bool, job *types.Job
 
 	// 2) change_type
 	update(func() { step(1).Status = "running" })
-	action, err := hcloud.DoServerAction(ctx, serverID, "change_type", map[string]any{
+	action, err := c.DoServerAction(ctx, serverID, "change_type", map[string]any{
 		"server_type":  newType,
 		"upgrade_disk": upgradeDisk,
 	})
@@ -112,7 +126,7 @@ func runRescale(serverID int64, newType string, upgradeDisk bool, job *types.Job
 		update(func() { fail(1, err) })
 		return
 	}
-	if err := waitAction(ctx, action.Action.ID, func(p int) { update(func() { step(1).Progress = p }) }); err != nil {
+	if err := waitAction(ctx, c, action.Action.ID, func(p int) { update(func() { step(1).Progress = p }) }); err != nil {
 		update(func() { fail(1, err) })
 		return
 	}
@@ -122,11 +136,11 @@ func runRescale(serverID int64, newType string, upgradeDisk bool, job *types.Job
 		step(1).Progress = 100
 		job.Status = "success"
 	})
-	fleetCache.del("fleet")
+	fleetCache.del(accountID)
 }
 
 // waitAction polls one Hetzner action until it finishes.
-func waitAction(ctx context.Context, id int64, onProgress func(int)) error {
+func waitAction(ctx context.Context, c *hetzner.Client, id int64, onProgress func(int)) error {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 
@@ -135,7 +149,7 @@ func waitAction(ctx context.Context, id int64, onProgress func(int)) error {
 		case <-ctx.Done():
 			return errors.New("timed out waiting for the action")
 		case <-ticker.C:
-			a, err := hcloud.Action(ctx, id)
+			a, err := c.Action(ctx, id)
 			if err != nil {
 				return err
 			}
@@ -156,7 +170,7 @@ func waitAction(ctx context.Context, id int64, onProgress func(int)) error {
 }
 
 // waitServerOff polls the server status after a shutdown.
-func waitServerOff(ctx context.Context, id int64) error {
+func waitServerOff(ctx context.Context, c *hetzner.Client, id int64) error {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 
@@ -165,7 +179,7 @@ func waitServerOff(ctx context.Context, id int64) error {
 		case <-ctx.Done():
 			return errors.New("timed out waiting for the server to power off")
 		case <-ticker.C:
-			s, err := hcloud.Server(ctx, id)
+			s, err := c.Server(ctx, id)
 			if err != nil {
 				return err
 			}

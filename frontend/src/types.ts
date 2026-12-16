@@ -75,6 +75,7 @@ export interface FleetItem {
   protectDelete: boolean
   protectRebuild: boolean
   ipBlocked: boolean
+  floatingIps?: number[]
   created: string
   /** ordered before Hetzner's 2026-06-15 price change: billed at an old
    *  price the API doesn't expose — `price` is only today's list price */
@@ -163,6 +164,7 @@ export interface Catalog {
   serverTypes: CatalogServerType[]
   sshKeys: { id: number; name: string; fingerprint: string }[]
   isos: { id: number; name: string; description: string; type: string; arch: string }[]
+  floatingIpPrices?: Record<string, Record<string, number>>
 }
 
 export interface CreateRequest {
@@ -199,4 +201,84 @@ export interface Job {
   status: string
   steps: JobStep[]
   error: string
+}
+
+export interface AccountInfo {
+  id: string
+  name: string
+  tokenHint: string
+  proxy: string
+  hasProxy: boolean
+  createdAt: string
+}
+
+export interface AccountCreateRequest {
+  name: string
+  token: string
+  proxy?: string
+}
+
+export interface AccountUpdateRequest {
+  name?: string
+  token?: string
+  proxy?: string
+}
+
+export interface AccountProbe {
+  ok: boolean
+  status: number
+  latencyMs: number
+  proxy: string
+  exitIp: string
+  error: string
+}
+
+export interface FloatingIPSummary {
+  total: number
+  assigned: number
+  unassigned: number
+  ipv4: number
+  ipv6: number
+  monthly: number
+}
+
+export interface FloatingIPItem {
+  id: number
+  name: string
+  description: string
+  ip: string
+  type: 'ipv4' | 'ipv6' | string
+  serverId: number | null
+  serverName: string
+  location: LocationInfo
+  dnsPtr: RDNSRow[]
+  blocked: boolean
+  protectDelete: boolean
+  price: number
+  created: string
+}
+
+export interface FloatingIPsView {
+  floatingIps: FloatingIPItem[]
+  summary: FloatingIPSummary
+  currency: string
+  fetchedAt: string
+}
+
+export interface FloatingIPCreateRequest {
+  type: 'ipv4' | 'ipv6'
+  location?: string
+  serverId?: number | null
+  name?: string
+  description?: string
+}
+
+export interface FloatingIPCreateResult {
+  floatingIp: FloatingIPItem
+  action: ActionInfo | null
+}
+
+export interface FloatingIPUpdateRequest {
+  name?: string
+  description?: string
 }

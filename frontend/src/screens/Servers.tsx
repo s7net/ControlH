@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 const FLEET_STEP_S = 300
 import { Link, useNavigate } from 'react-router-dom'
 import { API, session, takeFleetDirty } from '../api'
+import { useAccounts } from '../accounts'
 import { useAsync, useIsDesktop, useOnChanged } from '../hooks'
 import { Ic } from '../icons'
 import { TopBar } from '../components/topbar'
@@ -50,6 +51,7 @@ const pad2 = (n: number) => String(n).padStart(2, '0')
 export default function Servers() {
   const navigate = useNavigate()
   const desktop = useIsDesktop()
+  const { activeId } = useAccounts()
 
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
@@ -65,8 +67,8 @@ export default function Servers() {
       freshNext.current = false
       return API.fleet(fresh)
     },
-    [],
-    { pollMs: 15000, cache: { key: 'fleet', ttlMs: 15000 } },
+    [activeId],
+    { pollMs: 15000, cache: { key: `fleet:${activeId}`, ttlMs: 15000 } },
   )
   // an action anywhere (power, rename, delete…) → re-read the list
   useOnChanged(() => fleet.reload(true))

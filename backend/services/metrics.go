@@ -28,14 +28,18 @@ var metricRanges = map[string]struct {
 // ponytail: units follow Hetzner's time_series docs — bandwidth series are
 // bytes/s, converted here (disk -> MB/s, network -> Mbit/s). If a live token
 // ever shows a 10^6 scale error, this function is the single place to fix.
-func ServerMetrics(ctx context.Context, id int64, rangeKey string) (*types.MetricsView, error) {
+func ServerMetrics(ctx context.Context, accountID string, id int64, rangeKey string) (*types.MetricsView, error) {
+	accID, c, err := clientFor(accountID)
+	if err != nil {
+		return nil, err
+	}
 	r, ok := metricRanges[rangeKey]
 	if !ok {
 		rangeKey, r = "24H", metricRanges["24H"]
 	}
 
 	now := time.Now().UTC()
-	m, err := hcloud.ServerMetrics(ctx, id, []string{"cpu", "disk", "network"}, now.Add(-r.Window), now, r.Step)
+	m, err := c.ServerMetrics(ctx, id, []string{"cpu", "disk", "network"}, now.Add(-r.Window), now, r.Step)
 	if err != nil {
 		return nil, err
 	}
@@ -60,11 +64,11 @@ func ServerMetrics(ctx context.Context, id int64, rangeKey string) (*types.Metri
 	// source for the detail extras (rDNS, recent actions, on-since, a fresh
 	// base item). They ride on the metrics view, so opening a server costs
 	// ONE request: the fleet list already has the base item.
-	if server, err := hcloud.Server(ctx, id); err == nil {
+	if server, err := c.Server(ctx, id); err == nil {
 		if server.ServerType.Cores > 0 {
 			cpu = scale(cpu, 1/float64(server.ServerType.Cores))
 		}
-		view.Extras = serverExtras(ctx, *server)
+		view.Extras = serverExtras(ctx, accID, c, *server)
 	}
 	if len(cpu) > 0 {
 		peak := 0.0

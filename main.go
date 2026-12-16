@@ -10,6 +10,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/logger"
 
+	"hector/backend/accounts"
 	"hector/backend/config"
 	"hector/backend/hetzner"
 	"hector/backend/services"
@@ -22,13 +23,19 @@ func main() {
 
 	config.Load()
 
-	client, err := hetzner.New(config.Cfg.CloudToken, config.Cfg.Proxy, config.Cfg.CloudAPIURL)
+	store, err := accounts.New(config.Cfg.AccountsFile, config.Cfg.Proxy, config.Cfg.CloudAPIURL, config.Cfg.CloudToken)
 	if err != nil {
 		log.Fatalf("[cfg] %v", err)
 	}
-	services.Init(client)
-	log.Printf("[hetzner] client ready (token: %v, proxy: %v)", client.Configured(), config.Cfg.Proxy != "")
-	logProbe(client.Probe(context.Background()))
+	services.Init(store)
+	log.Printf("[hetzner] account store ready (accounts: %d, file: %s, default proxy: %v)", store.Count(), config.Cfg.AccountsFile, config.Cfg.Proxy != "")
+	if list := store.List(); len(list) > 0 {
+		if rep, err := store.Probe(context.Background(), list[0].ID); err == nil {
+			logProbe(rep)
+		}
+	} else {
+		log.Printf("[hetzner] no accounts configured yet — add a Hetzner API token in the web panel")
+	}
 
 	app := fiber.New(fiber.Config{
 		DisableStartupMessage: true,

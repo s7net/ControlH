@@ -20,6 +20,12 @@ func RegisterRoutes(app *fiber.App) {
 	auth := api.Group("", middlewares.Auth)
 	auth.Get("/auth/me", handlers.Me)
 
+	auth.Get("/accounts", handlers.AccountsList)
+	auth.Post("/accounts", handlers.AccountAdd)
+	auth.Put("/accounts/:id", handlers.AccountUpdate)
+	auth.Delete("/accounts/:id", handlers.AccountDelete)
+	auth.Post("/accounts/:id/test", handlers.AccountProbe)
+
 	auth.Get("/fleet", handlers.Fleet)
 
 	auth.Get("/catalog", handlers.Catalog)
@@ -33,6 +39,12 @@ func RegisterRoutes(app *fiber.App) {
 	auth.Post("/servers/:id/actions/:action", handlers.ServerAction)
 	auth.Post("/servers/:id/rescale", handlers.ServerRescale)
 	auth.Get("/servers/:id/job", handlers.ServerJob)
+
+	auth.Get("/floating-ips", handlers.FloatingIPsList)
+	auth.Post("/floating-ips", handlers.FloatingIPCreate)
+	auth.Put("/floating-ips/:id", handlers.FloatingIPUpdate)
+	auth.Delete("/floating-ips/:id", handlers.FloatingIPDelete)
+	auth.Post("/floating-ips/:id/actions/:action", handlers.FloatingIPAction)
 
 	auth.Get("/actions/:id", handlers.ActionGet)
 }

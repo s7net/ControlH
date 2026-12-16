@@ -8,7 +8,7 @@ import (
 
 // Catalog — GET /api/catalog
 func Catalog(c *fiber.Ctx) error {
-	cat, err := services.Catalog(c.Context())
+	cat, err := services.Catalog(c.Context(), accountID(c))
 	if err != nil {
 		return fail(c, err)
 	}

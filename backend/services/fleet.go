@@ -25,22 +25,26 @@ var fleetCache = newTTLCache[*types.Fleet]()
 // Fleet assembles the servers list with the data every card needs: specs,
 // location, image, price, traffic, current CPU series and the in-flight
 // action (Hetzner locks a server while an action runs; the list shows it).
-func Fleet(ctx context.Context, fresh bool) (*types.Fleet, error) {
+func Fleet(ctx context.Context, accountID string, fresh bool) (*types.Fleet, error) {
+	accID, c, err := clientFor(accountID)
+	if err != nil {
+		return nil, err
+	}
 	if !fresh {
-		if v, ok := fleetCache.get("fleet"); ok {
+		if v, ok := fleetCache.get(accID); ok {
 			return v, nil
 		}
 	}
 
-	servers, err := hcloud.Servers(ctx)
+	servers, err := c.Servers(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	idx, _ := prices(ctx) // prices are optional: a pricing failure must not kill the list
+	idx, _ := prices(ctx, accID, c) // prices are optional: a pricing failure must not kill the list
 
 	running := map[int64]hetzner.Action{}
-	if actions, err := hcloud.RunningActions(ctx); err == nil {
+	if actions, err := c.RunningActions(ctx); err == nil {
 		for _, a := range actions {
 			for _, res := range a.Resources {
 				if res.Type == "server" {
@@ -50,7 +54,7 @@ func Fleet(ctx context.Context, fresh bool) (*types.Fleet, error) {
 		}
 	}
 
-	cpu := cpuForServers(ctx, servers)
+	cpu := cpuForServers(ctx, c, servers)
 
 	fleet := &types.Fleet{
 		Currency:  currencyOr(idx, "EUR"),
@@ -79,7 +83,7 @@ func Fleet(ctx context.Context, fresh bool) (*types.Fleet, error) {
 		}
 	}
 
-	fleetCache.set("fleet", fleet, fleetTTL)
+	fleetCache.set(accID, fleet, fleetTTL)
 	return fleet, nil
 }
 
@@ -142,6 +146,11 @@ func toFleetItem(s hetzner.Server, idx *pricingIndex, action hetzner.Action, cpu
 		item.IPv6 = s.PublicNet.IPv6.IP
 		item.IPBlocked = item.IPBlocked || s.PublicNet.IPv6.Blocked
 	}
+	if len(s.PublicNet.FloatingIPs) > 0 {
+		item.FloatingIPs = s.PublicNet.FloatingIPs
+	} else {
+		item.FloatingIPs = []int64{}
+	}
 	if s.Image != nil {
 		item.Image = s.Image.Description
 	}
@@ -182,7 +191,7 @@ func datacenterName(s hetzner.Server) string {
 // cpuForServers fetches the last-hour CPU series for running servers, in
 // parallel, tolerating per-server failures (a card without a chart beats a
 // failed list).
-func cpuForServers(ctx context.Context, servers []hetzner.Server) map[int64]*types.CPUInfo {
+func cpuForServers(ctx context.Context, c *hetzner.Client, servers []hetzner.Server) map[int64]*types.CPUInfo {
 	out := map[int64]*types.CPUInfo{}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
@@ -200,7 +209,7 @@ func cpuForServers(ctx context.Context, servers []hetzner.Server) map[int64]*typ
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
-			m, err := hcloud.ServerMetrics(ctx, s.ID, []string{"cpu"}, now.Add(-time.Hour), now, 300)
+			m, err := c.ServerMetrics(ctx, s.ID, []string{"cpu"}, now.Add(-time.Hour), now, 300)
 			if err != nil {
 				return
 			}

@@ -9,7 +9,7 @@ import (
 // Fleet — GET /api/fleet?fresh=1
 func Fleet(c *fiber.Ctx) error {
 	fresh := c.Query("fresh") == "1"
-	fleet, err := services.Fleet(c.Context(), fresh)
+	fleet, err := services.Fleet(c.Context(), accountID(c), fresh)
 	if err != nil {
 		return fail(c, err)
 	}

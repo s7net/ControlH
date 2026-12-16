@@ -34,8 +34,9 @@ type Server struct {
 }
 
 type PublicNet struct {
-	IPv4 *PublicNetIP `json:"ipv4"`
-	IPv6 *PublicNetV6 `json:"ipv6"`
+	IPv4        *PublicNetIP `json:"ipv4"`
+	IPv6        *PublicNetV6 `json:"ipv6"`
+	FloatingIPs []int64      `json:"floating_ips"`
 }
 
 type PublicNetIP struct {
@@ -201,10 +202,65 @@ type TimeSeriesVals struct {
 // ---- pricing -----------------------------------------------------------
 
 type Pricing struct {
-	Currency     string              `json:"currency"`
-	VATRate      string              `json:"vat_rate"`
-	ServerBackup PricingServerBackup `json:"server_backup"`
-	ServerTypes  []PricingServerType `json:"server_types"`
+	Currency     string                   `json:"currency"`
+	VATRate      string                   `json:"vat_rate"`
+	ServerBackup PricingServerBackup      `json:"server_backup"`
+	ServerTypes  []PricingServerType      `json:"server_types"`
+	FloatingIP   *PricingFloatingIPSingle `json:"floating_ip"`
+	FloatingIPs  []PricingFloatingIP      `json:"floating_ips"`
+}
+
+type PricingFloatingIPSingle struct {
+	PriceMonthly Price `json:"price_monthly"`
+}
+
+type PricingFloatingIP struct {
+	Type   string                   `json:"type"` // ipv4 | ipv6
+	Prices []PricingFloatingIPPrice `json:"prices"`
+}
+
+type PricingFloatingIPPrice struct {
+	Location     string `json:"location"`
+	PriceMonthly Price  `json:"price_monthly"`
+}
+
+// ---- floating IPs ------------------------------------------------------
+
+type FloatingIP struct {
+	ID           int64                `json:"id"`
+	Name         string               `json:"name"`
+	Description  string               `json:"description"`
+	IP           string               `json:"ip"`
+	Type         string               `json:"type"` // ipv4 | ipv6
+	Server       *int64               `json:"server"`
+	DNSPtr       []DNSPtr             `json:"dns_ptr"`
+	HomeLocation Location             `json:"home_location"`
+	Blocked      bool                 `json:"blocked"`
+	Protection   FloatingIPProtection `json:"protection"`
+	Labels       map[string]string    `json:"labels"`
+	Created      time.Time            `json:"created"`
+}
+
+type FloatingIPProtection struct {
+	Delete bool `json:"delete"`
+}
+
+type FloatingIPCreateRequest struct {
+	Type         string `json:"type"`
+	HomeLocation string `json:"home_location,omitempty"`
+	Server       *int64 `json:"server,omitempty"`
+	Name         string `json:"name,omitempty"`
+	Description  string `json:"description,omitempty"`
+}
+
+type FloatingIPCreateResponse struct {
+	FloatingIP FloatingIP `json:"floating_ip"`
+	Action     *Action    `json:"action"`
+}
+
+type FloatingIPUpdateRequest struct {
+	Name        *string `json:"name,omitempty"`
+	Description *string `json:"description,omitempty"`
 }
 
 type PricingServerBackup struct {

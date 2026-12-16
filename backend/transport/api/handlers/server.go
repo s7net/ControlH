@@ -23,7 +23,7 @@ func ServerGet(c *fiber.Ctx) error {
 	if err != nil {
 		return fail(c, err)
 	}
-	detail, err := services.Server(c.Context(), id)
+	detail, err := services.Server(c.Context(), accountID(c), id)
 	if err != nil {
 		return fail(c, err)
 	}
@@ -47,7 +47,7 @@ func ServerRename(c *fiber.Ctx) error {
 	if req.Name == "" {
 		return fail(c, fiber.NewError(fiber.StatusBadRequest, "name is required"))
 	}
-	detail, err := services.ServerRename(c.Context(), id, req.Name)
+	detail, err := services.ServerRename(c.Context(), accountID(c), id, req.Name)
 	if err != nil {
 		return fail(c, err)
 	}
@@ -60,7 +60,7 @@ func ServerDelete(c *fiber.Ctx) error {
 	if err != nil {
 		return fail(c, err)
 	}
-	action, err := services.ServerDelete(c.Context(), id)
+	action, err := services.ServerDelete(c.Context(), accountID(c), id)
 	if err != nil {
 		return fail(c, err)
 	}
@@ -73,7 +73,7 @@ func ServerCreate(c *fiber.Ctx) error {
 	if err := parseBody(c, &req); err != nil {
 		return fail(c, err)
 	}
-	res, err := services.ServerCreate(c.Context(), req)
+	res, err := services.ServerCreate(c.Context(), accountID(c), req)
 	if err != nil {
 		return fail(c, err)
 	}
@@ -86,7 +86,7 @@ func ServerMetrics(c *fiber.Ctx) error {
 	if err != nil {
 		return fail(c, err)
 	}
-	view, err := services.ServerMetrics(c.Context(), id, c.Query("range", "24H"))
+	view, err := services.ServerMetrics(c.Context(), accountID(c), id, c.Query("range", "24H"))
 	if err != nil {
 		return fail(c, err)
 	}
@@ -99,7 +99,7 @@ func ServerSnapshots(c *fiber.Ctx) error {
 	if err != nil {
 		return fail(c, err)
 	}
-	info, err := services.Snapshots(c.Context(), id)
+	info, err := services.Snapshots(c.Context(), accountID(c), id)
 	if err != nil {
 		return fail(c, err)
 	}
@@ -120,7 +120,7 @@ func ServerAction(c *fiber.Ctx) error {
 		}
 	}
 
-	res, err := services.ServerAction(c.Context(), id, c.Params("action"), payload)
+	res, err := services.ServerAction(c.Context(), accountID(c), id, c.Params("action"), payload)
 	if err != nil {
 		return fail(c, err)
 	}
@@ -133,7 +133,7 @@ func ActionGet(c *fiber.Ctx) error {
 	if err != nil {
 		return fail(c, fiber.NewError(fiber.StatusBadRequest, "Invalid action id"))
 	}
-	action, err := services.Action(c.Context(), id)
+	action, err := services.Action(c.Context(), accountID(c), id)
 	if err != nil {
 		return fail(c, err)
 	}
@@ -155,7 +155,7 @@ func ServerRescale(c *fiber.Ctx) error {
 	if err := parseBody(c, &req); err != nil {
 		return fail(c, err)
 	}
-	job, err := services.Rescale(c.Context(), id, req.ServerType, req.UpgradeDisk)
+	job, err := services.Rescale(c.Context(), accountID(c), id, req.ServerType, req.UpgradeDisk)
 	if err != nil {
 		return fail(c, err)
 	}
@@ -168,7 +168,7 @@ func ServerJob(c *fiber.Ctx) error {
 	if err != nil {
 		return fail(c, err)
 	}
-	job := services.CurrentJob(id)
+	job := services.CurrentJob(accountID(c), id)
 	if job == nil {
 		return c.JSON(nil)
 	}

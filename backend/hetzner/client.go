@@ -19,8 +19,8 @@ import (
 
 const BaseURL = "https://api.hetzner.cloud/v1"
 
-// ErrNoToken means HCLOUD_TOKEN is empty; every call fails fast with it.
-var ErrNoToken = errors.New("HCLOUD_TOKEN is not set")
+// ErrNoToken means no Hetzner API token/account is configured; every call fails fast with it.
+var ErrNoToken = errors.New("no Hetzner account configured")
 
 // APIError is a decoded Hetzner API error ({error: {code, message}}).
 type APIError struct {
@@ -493,4 +493,52 @@ func (c *Client) Pricing(ctx context.Context) (*Pricing, error) {
 		return nil, err
 	}
 	return &res.Pricing, nil
+}
+
+// ---- floating IPs ------------------------------------------------------
+
+func (c *Client) FloatingIPs(ctx context.Context) ([]FloatingIP, error) {
+	return listAll[FloatingIP](ctx, c, "/floating_ips", "floating_ips", nil)
+}
+
+func (c *Client) FloatingIP(ctx context.Context, id int64) (*FloatingIP, error) {
+	var res struct {
+		FloatingIP FloatingIP `json:"floating_ip"`
+	}
+	if err := c.do(ctx, http.MethodGet, fmt.Sprintf("/floating_ips/%d", id), nil, &res); err != nil {
+		return nil, err
+	}
+	return &res.FloatingIP, nil
+}
+
+func (c *Client) FloatingIPCreate(ctx context.Context, req FloatingIPCreateRequest) (*FloatingIPCreateResponse, error) {
+	var res FloatingIPCreateResponse
+	if err := c.do(ctx, http.MethodPost, "/floating_ips", req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *Client) FloatingIPUpdate(ctx context.Context, id int64, req FloatingIPUpdateRequest) (*FloatingIP, error) {
+	var res struct {
+		FloatingIP FloatingIP `json:"floating_ip"`
+	}
+	if err := c.do(ctx, http.MethodPut, fmt.Sprintf("/floating_ips/%d", id), req, &res); err != nil {
+		return nil, err
+	}
+	return &res.FloatingIP, nil
+}
+
+func (c *Client) FloatingIPDelete(ctx context.Context, id int64) error {
+	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/floating_ips/%d", id), nil, nil)
+}
+
+func (c *Client) DoFloatingIPAction(ctx context.Context, id int64, name string, payload any) (*Action, error) {
+	var res struct {
+		Action Action `json:"action"`
+	}
+	if err := c.do(ctx, http.MethodPost, fmt.Sprintf("/floating_ips/%d/actions/%s", id, name), payload, &res); err != nil {
+		return nil, err
+	}
+	return &res.Action, nil
 }

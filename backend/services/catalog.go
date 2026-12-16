@@ -15,30 +15,34 @@ const catalogTTL = 10 * time.Minute
 // Catalog is everything the New server screen and the Rescale screen need:
 // locations, system images, server types with per-location prices and
 // availability, and SSH keys.
-func Catalog(ctx context.Context) (*types.Catalog, error) {
-	if v, ok := catalogCache.get("catalog"); ok {
+func Catalog(ctx context.Context, accountID string) (*types.Catalog, error) {
+	accID, c, err := clientFor(accountID)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := catalogCache.get(accID); ok {
 		return v, nil
 	}
 
-	locations, err := hcloud.Locations(ctx)
+	locations, err := c.Locations(ctx)
 	if err != nil {
 		return nil, err
 	}
-	typesRaw, err := hcloud.ServerTypes(ctx)
+	typesRaw, err := c.ServerTypes(ctx)
 	if err != nil {
 		return nil, err
 	}
-	images, err := hcloud.Images(ctx, "") // all types: system, app, snapshot
+	images, err := c.Images(ctx, "") // all types: system, app, snapshot
 	if err != nil {
 		return nil, err
 	}
-	keys, err := hcloud.SSHKeys(ctx)
+	keys, err := c.SSHKeys(ctx)
 	if err != nil {
 		return nil, err
 	}
-	isos, _ := hcloud.ISOs(ctx)               // ISO list is best-effort
-	datacenters, _ := hcloud.Datacenters(ctx) // availability is best-effort
-	idx, _ := prices(ctx)
+	isos, _ := c.ISOs(ctx)               // ISO list is best-effort
+	datacenters, _ := c.Datacenters(ctx) // availability is best-effort
+	idx, _ := prices(ctx, accID, c)
 
 	// Availability: prefer the server type's own per-location flags (the
 	// modern source); fall back to the datacenters endpoint when absent.
@@ -58,8 +62,9 @@ func Catalog(ctx context.Context) (*types.Catalog, error) {
 	}
 
 	cat := &types.Catalog{
-		Currency:      currencyOr(idx, "EUR"),
-		BackupPercent: "20",
+		Currency:         currencyOr(idx, "EUR"),
+		BackupPercent:    "20",
+		FloatingIPPrices: map[string]map[string]float64{},
 	}
 	if idx != nil {
 		if idx.vatRate != "" {
@@ -67,6 +72,9 @@ func Catalog(ctx context.Context) (*types.Catalog, error) {
 		}
 		if idx.backup != "" {
 			cat.BackupPercent = idx.backup
+		}
+		for k, v := range idx.floatingIPs {
+			cat.FloatingIPPrices[k] = v
 		}
 	}
 
@@ -178,6 +186,6 @@ func Catalog(ctx context.Context) (*types.Catalog, error) {
 		cat.ISOs = []types.CatalogISO{}
 	}
 
-	catalogCache.set("catalog", cat, catalogTTL)
+	catalogCache.set(accID, cat, catalogTTL)
 	return cat, nil
 }

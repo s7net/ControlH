@@ -9,19 +9,36 @@ import (
 	"strings"
 	"time"
 
+	"hector/backend/accounts"
 	"hector/backend/hetzner"
 	"hector/backend/types"
 )
 
-var hcloud *hetzner.Client
+var accountStore *accounts.Store
 
-// Init wires the single Hetzner client used by every service.
-func Init(client *hetzner.Client) {
-	hcloud = client
+// Init wires the multi-account store used by every service.
+func Init(store *accounts.Store) {
+	accountStore = store
 }
 
-// Ready reports whether a client is wired (handlers guard with this).
-func Ready() bool { return hcloud != nil }
+// Ready reports whether at least one Hetzner account is configured.
+func Ready() bool { return accountStore != nil && accountStore.Count() > 0 }
+
+// clientFor resolves the accountID (or default account when empty) to its
+// canonical account ID and Hetzner API client.
+func clientFor(accountID string) (string, *hetzner.Client, error) {
+	if accountStore == nil {
+		return "", nil, hetzner.ErrNoToken
+	}
+	return accountStore.Client(accountID)
+}
+
+func invalidateAccountCaches(accountID string) {
+	fleetCache.del(accountID)
+	catalogCache.del(accountID)
+	pricingCache.del(accountID)
+	floatingIPCache.del(accountID)
+}
 
 // locCode turns "fsn1" into "FSN1".
 func locCode(name string) string { return strings.ToUpper(name) }
@@ -125,30 +142,33 @@ type priceInfo struct {
 }
 
 type pricingIndex struct {
-	currency string
-	vatRate  string
-	backup   string
-	types    map[string]priceInfo // server type name -> info
+	currency        string
+	vatRate         string
+	backup          string
+	types           map[string]priceInfo          // server type name -> info
+	floatingIPs     map[string]map[string]float64 // "ipv4"|"ipv6" -> locCode -> monthly gross
+	floatingIPFallback float64
 }
 
 var pricingCache = newTTLCache[*pricingIndex]()
 
 const pricingTTL = 10 * time.Minute
 
-func prices(ctx context.Context) (*pricingIndex, error) {
-	if v, ok := pricingCache.get("pricing"); ok {
+func prices(ctx context.Context, accountID string, c *hetzner.Client) (*pricingIndex, error) {
+	if v, ok := pricingCache.get(accountID); ok {
 		return v, nil
 	}
-	raw, err := hcloud.Pricing(ctx)
+	raw, err := c.Pricing(ctx)
 	if err != nil {
 		return nil, err
 	}
 
 	idx := &pricingIndex{
-		currency: raw.Currency,
-		vatRate:  raw.VATRate,
-		backup:   raw.ServerBackup.Percentage,
-		types:    map[string]priceInfo{},
+		currency:    raw.Currency,
+		vatRate:     raw.VATRate,
+		backup:      raw.ServerBackup.Percentage,
+		types:       map[string]priceInfo{},
+		floatingIPs: map[string]map[string]float64{},
 	}
 	for _, st := range raw.ServerTypes {
 		info := priceInfo{classes: map[string]types.TypePrice{}}
@@ -162,8 +182,30 @@ func prices(ctx context.Context) (*pricingIndex, error) {
 		}
 		idx.types[st.Name] = info
 	}
-	pricingCache.set("pricing", idx, pricingTTL)
+	if raw.FloatingIP != nil {
+		idx.floatingIPFallback = shownPrice(raw.FloatingIP.PriceMonthly)
+	}
+	for _, fip := range raw.FloatingIPs {
+		byLoc := map[string]float64{}
+		for _, p := range fip.Prices {
+			byLoc[locCode(p.Location)] = shownPrice(p.PriceMonthly)
+		}
+		idx.floatingIPs[strings.ToLower(fip.Type)] = byLoc
+	}
+	pricingCache.set(accountID, idx, pricingTTL)
 	return idx, nil
+}
+
+func floatingIPMonthlyPrice(idx *pricingIndex, ipType, location string) float64 {
+	if idx == nil {
+		return 0
+	}
+	if byLoc, ok := idx.floatingIPs[strings.ToLower(ipType)]; ok {
+		if p, ok := byLoc[locCode(location)]; ok {
+			return p
+		}
+	}
+	return idx.floatingIPFallback
 }
 
 // serverMonthlyPrice returns the (gross, see shownPrice) monthly price of a server type in a

@@ -1,11 +1,15 @@
 https://github.com/user-attachments/assets/5b54b18a-e1ad-436f-83ea-656eb4f524be
 
-# Hector
+# HectorPRO
+
+A fork of [ErfJabs/Hector](https://github.com/ErfJabs/Hector) that adds several
+Hetzner accounts and Floating IPs. Already using Hector?
+[Switch in place](#switch-from-the-original-hector) and keep your settings.
 
 A single-admin web panel for the **Hetzner Cloud API**. One Go binary
 (Fiber v2) serves both the API and an embedded React app — there is no
-database; everything comes live from `api.hetzner.cloud`, optionally through
-a SOCKS5 or HTTP proxy.
+database. Server data comes live from `api.hetzner.cloud`, optionally through a
+SOCKS5 or HTTP proxy; accounts are kept in a local JSON file.
 
 ## Features
 
@@ -15,14 +19,16 @@ a SOCKS5 or HTTP proxy.
 - power actions, rebuild, rescue, ISO / snapshot management
 - rescale with background jobs and progress
 - metrics charts (CPU, disk, network)
-- networks, firewalls and SSH keys
+- SSH key selection when creating a server
 - pricing / catalog helpers for picking a server
 - single admin login (JWT session), dark "Red Grid" UI, mobile + desktop
 
 ## Requirements
 
-- Go 1.26+
-- Node 20.19+ or 22.12+ (only to build the frontend)
+Server: Linux with systemd and `apt` (Debian or Ubuntu), on amd64, arm64, armv7
+or armv6.
+
+Only to build from source: Go 1.26+ and Node 20.19+ or 22.12+.
 
 ## Switch from the original Hector
 
@@ -169,6 +175,8 @@ settings stay as they are, and the service restarts on its own.
 ```sh
 hector update-all master
 ```
+
+Stopped instances are skipped.
 </details>
 
 <details>
@@ -206,7 +214,7 @@ hector remove mypanel
 ```
 
 Stops and disables the service and deletes `/opt/erfjab/hector/mypanel`
-including its `.env`. This cannot be undone.
+including its `.env` and saved accounts. This cannot be undone.
 </details>
 
 <details>
@@ -230,5 +238,5 @@ hector help
 
 ## Community
 
-Telegram channel: [@erfjabs](https://t.me/erfjabs)
+Telegram channel of the original author: [@erfjabs](https://t.me/erfjabs)
 

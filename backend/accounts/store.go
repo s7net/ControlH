@@ -279,7 +279,8 @@ func (s *Store) Update(ctx context.Context, id, name, token, proxy string, updat
 		return Account{}, err
 	}
 	if nextClient != nil {
-		s.clients[id] = nextClient
+		// next.ID, not id: id aliases a fiber request buffer that gets reused.
+		s.clients[next.ID] = nextClient
 	}
 	return next, nil
 }

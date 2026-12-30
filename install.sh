@@ -1,12 +1,15 @@
 #!/bin/bash
 
 ### Basic setup
-USERNAME="ErfJabs"
+USERNAME="s7net"
+REPO_NAME="HectorPRO"
+# Command, service and folder names match the original Hector on purpose, so
+# this script takes over instances that are already installed.
 SCRIPT_NAME="hector"
 # Branch the script installs/updates itself from. Override for testing: HECTOR_BRANCH=dev
 DEFAULT_BRANCH="${HECTOR_BRANCH:-master}"
 INSTALL_BASE_DIR="/opt/erfjab/${SCRIPT_NAME}"
-REPO_URL="https://github.com/${USERNAME}/${SCRIPT_NAME}.git"
+REPO_URL="https://github.com/${USERNAME}/${REPO_NAME}.git"
 
 ### Color variables
 BLUE='\033[0;34m'
@@ -66,7 +69,7 @@ check_branch_name() {
     local tag="${branch_name}-latest"
     local http_code
     http_code=$(curl -s -o /dev/null -w "%{http_code}" \
-        "https://api.github.com/repos/${USERNAME}/${SCRIPT_NAME}/releases/tags/${tag}")
+        "https://api.github.com/repos/${USERNAME}/${REPO_NAME}/releases/tags/${tag}")
     if [[ "$http_code" != "200" ]]; then
         error "No release found for branch '$branch_name' (tag: ${tag})"
     fi
@@ -103,7 +106,7 @@ subscription_create_env() {
     if [[ -f "$env_file" ]]; then
         error "Environment file '$env_file' already exists. It will be replaced."
     fi
-    local raw_url="https://raw.githubusercontent.com/${USERNAME}/${SCRIPT_NAME}/${branch_name}/.env.example"
+    local raw_url="https://raw.githubusercontent.com/${USERNAME}/${REPO_NAME}/${branch_name}/.env.example"
     log "Downloading .env.example from branch '$branch_name'"
     curl -sSf \
         "$raw_url" \
@@ -148,10 +151,10 @@ subscription_update() {
     # check branch name
     local branch_name="$2"
     check_branch_name "$branch_name"
+    # swap the binary first: a failed download leaves the running panel untouched
+    binary_update "$1" "$branch_name"
     # stop service
     service_stop "$1"
-    # update binary for the new branch
-    binary_update "$1" "$branch_name"
     # start service
     service_start "$1"
 }
@@ -281,8 +284,8 @@ subscription_update_all() {
     for instance in "${instances[@]}"; do
         log "Updating instance '$instance'"
         if systemctl is-active --quiet "${SCRIPT_NAME}_$instance"; then
-            service_stop "$instance"
             binary_update "$instance" "$branch_name"
+            service_stop "$instance"
             service_start "$instance"
             success "Instance '$instance' updated"
         else
@@ -385,7 +388,7 @@ service_remove() {
 ### script management functions
 script_install() {
     local script_path="/usr/local/bin/$SCRIPT_NAME"
-    local script_url="https://raw.githubusercontent.com/$USERNAME/$SCRIPT_NAME/${DEFAULT_BRANCH}/install.sh"
+    local script_url="https://raw.githubusercontent.com/$USERNAME/$REPO_NAME/${DEFAULT_BRANCH}/install.sh"
 
     ### check if script exists
     if [[ -f "$script_path" ]]; then
@@ -464,7 +467,7 @@ binary_download() {
     log "Fetching release info for tag '$tag' (arch: $arch)"
     local release_json
     release_json=$(curl -sSf \
-        "https://api.github.com/repos/${USERNAME}/${SCRIPT_NAME}/releases/tags/${tag}") \
+        "https://api.github.com/repos/${USERNAME}/${REPO_NAME}/releases/tags/${tag}") \
         || error "Failed to fetch release '$tag'"
     local asset_url
     asset_url=$(echo "$release_json" | jq -r \
@@ -476,8 +479,9 @@ binary_download() {
     curl -sSfL \
         -H "Accept: application/octet-stream" \
         "$asset_url" \
-        -o "$instance_dir/$SCRIPT_NAME" || error "Failed to download binary"
-    chmod +x "$instance_dir/$SCRIPT_NAME" || error "Failed to set execute permissions"
+        -o "$instance_dir/$SCRIPT_NAME.new" || error "Failed to download binary"
+    chmod +x "$instance_dir/$SCRIPT_NAME.new" || error "Failed to set execute permissions"
+    mv -f "$instance_dir/$SCRIPT_NAME.new" "$instance_dir/$SCRIPT_NAME" || error "Failed to replace binary"
     binary_report "$instance_dir/$SCRIPT_NAME"
     success "Binary '$binary_name' installed"
 }
@@ -485,9 +489,7 @@ binary_download() {
 binary_update() {
     local instance_name="$1"
     local branch_name="$2"
-    local instance_dir="$INSTALL_BASE_DIR/$instance_name"
     log "Updating binary for instance '$instance_name' (branch: $branch_name)"
-    rm -f "$instance_dir/$SCRIPT_NAME" || warn "Could not remove old binary"
     binary_download "$instance_name" "$branch_name"
     success "Binary updated for instance '$instance_name'"
 }

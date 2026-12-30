@@ -9,6 +9,8 @@ a SOCKS5 or HTTP proxy.
 
 ## Features
 
+- several Hetzner accounts, added and switched from the web panel
+- Floating IPs: create, assign, rDNS, protection, delete
 - fleet list + server detail (status, IPs, specs, traffic)
 - power actions, rebuild, rescue, ISO / snapshot management
 - rescale with background jobs and progress
@@ -22,6 +24,50 @@ a SOCKS5 or HTTP proxy.
 - Go 1.26+
 - Node 20.19+ or 22.12+ (only to build the frontend)
 
+## Switch from the original Hector
+
+Already running [ErfJabs/Hector](https://github.com/ErfJabs/Hector)? Replace it
+in place, as **root**. The folder, service name, port, `.env` and login all
+stay the same. Do not run `hector install` or `hector remove`.
+
+1. Back up the instances (the copy contains your tokens and password):
+
+   ```sh
+   cp -a /opt/erfjab/hector /opt/erfjab/hector-backup
+   ```
+
+2. Replace the `hector` command with this version. The old command's own
+   `script-update` would fetch the original again, so use the full line:
+
+   ```sh
+   sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/s7net/HectorPRO/master/install.sh)" @ script-install
+   ```
+
+3. Find your instance name, then update it (`mypanel` is an example):
+
+   ```sh
+   hector list
+   hector update mypanel master
+   ```
+
+   For every running instance at once: `hector update-all master`.
+
+On first start the `HCLOUD_TOKEN` from your `.env` is imported as an account
+named **Default**. Add more under **Accounts** in the panel. Accounts are stored
+in `data/accounts.json` inside the instance folder and survive updates.
+
+While `HCLOUD_TOKEN` stays in `.env`, deleting every account in the panel brings
+**Default** back on the next restart. Remove the line once you no longer need to
+go back.
+
+**Go back to the original** (needs `HCLOUD_TOKEN` in `.env`; accounts added in
+the panel are not used by it):
+
+```sh
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/ErfJabs/Hector/master/install.sh)" @ script-install
+hector update mypanel master
+```
+
 ## Install & use
 
 The panel is installed and managed with the `hector` helper script. Run the
@@ -33,7 +79,7 @@ examples use the name `mypanel` — pick any name you like.
 <summary><b>1 · Install the script</b> — one time per server</summary>
 
 ```sh
-sudo bash -c "$(curl -sL https://raw.githubusercontent.com/ErfJabs/Hector/master/install.sh)" @ script-install
+sudo bash -c "$(curl -sL https://raw.githubusercontent.com/s7net/HectorPRO/master/install.sh)" @ script-install
 ```
 
 Downloads the `hector` command to `/usr/local/bin`. From then on you can type
@@ -51,11 +97,13 @@ This will:
 
 1. create `/opt/erfjab/hector/mypanel`,
 2. download the newest build for your server's CPU,
-3. create a fresh `.env` and open it in **nano** — put your `HCLOUD_TOKEN`
-   in it (create one in the Hetzner console → Security → API tokens, with
-   read + write) and an `ADMIN_PASSWORD`, then save with `Ctrl+O`, `Enter`
+3. create a fresh `.env` and open it in **nano** — set an
+   `ADMIN_PASSWORD`, then save with `Ctrl+O`, `Enter`
    and close with `Ctrl+X`,
 4. create a systemd service, start the panel and show the live log.
+
+Then open the panel, sign in and add your Hetzner API token under **Accounts**
+(create one in the Hetzner console → Security → API tokens, with read + write).
 
 Repeat with another name (`hector install panel-b master`) to run more
 instances on the same server — give each one its own `API_PORT` in its `.env`.

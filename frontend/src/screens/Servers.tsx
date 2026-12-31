@@ -597,19 +597,15 @@ function DesktopRow({ item }: { item: FleetItem }) {
           <span style={{ display: 'block', fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {item.name}
           </span>
-          <span className="m" style={{ display: 'block', fontSize: 12, letterSpacing: '.12em', textTransform: 'uppercase', marginTop: 3, color: shape.busy ? 'var(--move)' : shape.running ? 'var(--run)' : 'var(--t3)' }}>
-            {shape.label}
-          </span>
-        </span>
-        {tags.length > 0 && (
-          <span style={{ display: 'flex', gap: 4 }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8, height: 20, marginTop: 2, overflow: 'hidden' }}>
+            <span className="m" style={{ fontSize: 12, letterSpacing: '.12em', textTransform: 'uppercase', color: shape.busy ? 'var(--move)' : shape.running ? 'var(--run)' : 'var(--t3)' }}>
+              {shape.label}
+            </span>
             {tags.slice(0, 2).map((t) => (
-              <span key={t.label} className={t.cls} style={{ height: 20, fontSize: 12 }}>
-                {t.label}
-              </span>
+              <span key={t.label} className={t.cls}>{t.label}</span>
             ))}
           </span>
-        )}
+        </span>
       </span>
       <span>
         <span className="num" style={{ display: 'block', fontSize: 14 }}>{item.type.name.toUpperCase()}</span>
@@ -651,8 +647,8 @@ function DesktopRow({ item }: { item: FleetItem }) {
           <span className="m t3" style={{ fontSize: 12 }}>— no metrics while off</span>
         )}
       </span>
-      <span style={{ paddingRight: 24 }}>
-        <span className="num" style={{ display: 'block', fontSize: 12.5, marginBottom: 6 }}>
+      <span style={{ paddingRight: 12 }}>
+        <span className="num" style={{ display: 'block', fontSize: 12.5, marginBottom: 6, whiteSpace: 'nowrap' }}>
           <span style={frac >= 0.8 ? { color: 'var(--warn)' } : undefined}>{tb(item.traffic.outBytes)}</span>
           <span className="t3"> / {tb(item.traffic.includedBytes)} TB</span>
         </span>

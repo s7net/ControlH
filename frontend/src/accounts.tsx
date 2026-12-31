@@ -23,6 +23,24 @@ interface AccountContextValue {
   canWrite: boolean
 }
 
+// The last known projects and person, so a page refresh draws them at once
+// instead of a placeholder. The server's answer replaces them when it differs.
+const SEEN_KEY = 'hector.seen'
+interface Seen {
+  accounts: AccountInfo[]
+  me: Me | null
+}
+const NOBODY: Seen = { accounts: [], me: null }
+
+function readSeen(): Seen {
+  try {
+    const seen = session.get() ? (JSON.parse(localStorage.getItem(SEEN_KEY) ?? 'null') as Seen | null) : null
+    return Array.isArray(seen?.accounts) ? seen : NOBODY
+  } catch {
+    return NOBODY
+  }
+}
+
 const AccountCtx = createContext<AccountContextValue | null>(null)
 
 export function useAccounts(): AccountContextValue {
@@ -32,11 +50,23 @@ export function useAccounts(): AccountContextValue {
 }
 
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const [accounts, setAccounts] = useState<AccountInfo[]>([])
+  const [seen, setSeen] = useState(readSeen)
+  const { accounts, me } = seen
   const [activeId, setActiveId] = useState<string>(() => activeAccount.get())
   const [loading, setLoading] = useState(false)
   const [loaded, setLoaded] = useState(false)
-  const [me, setMe] = useState<Me | null>(null)
+
+  const remember = useCallback((next: Seen) => {
+    const text = JSON.stringify(next)
+    // same answer: keep the old objects, so nothing on screen redraws
+    setSeen((old) => (JSON.stringify(old) === text ? old : next))
+    try {
+      if (next === NOBODY) localStorage.removeItem(SEEN_KEY)
+      else localStorage.setItem(SEEN_KEY, text)
+    } catch {
+      /* storage full or blocked: the next refresh shows the placeholder */
+    }
+  }, [])
 
   const syncSelection = useCallback((list: AccountInfo[]) => {
     const current = activeAccount.get()
@@ -56,16 +86,15 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   const reload = useCallback(async () => {
     if (!session.get()) {
-      setAccounts([])
-      setMe(null)
+      remember(NOBODY)
       setLoaded(false)
       return []
     }
     setLoading(true)
     try {
       const [list, who] = await Promise.all([API.accounts(), Access.me()])
-      setMe(who)
-      setAccounts(list)
+      if (!session.get()) return [] // signed out while this was on its way
+      remember({ accounts: list, me: who })
       syncSelection(list)
       setLoaded(true)
       return list
@@ -74,7 +103,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false)
     }
-  }, [syncSelection])
+  }, [syncSelection, remember])
 
   useEffect(() => {
     if (session.get()) {
@@ -83,8 +112,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     const onAuth = () => {
       if (session.get()) void reload()
       else {
-        setAccounts([])
-        setMe(null)
+        remember(NOBODY)
         setLoaded(false)
       }
     }
@@ -94,7 +122,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('hector:auth-changed', onAuth)
       window.removeEventListener('hector:session-expired', onAuth)
     }
-  }, [reload])
+  }, [reload, remember])
 
   const select = useCallback((id: string) => {
     if (id === activeAccount.get()) return

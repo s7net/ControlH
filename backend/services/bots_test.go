@@ -417,6 +417,17 @@ func TestServerAlerts(t *testing.T) {
 	}
 }
 
+func TestWatchDue(t *testing.T) {
+	now := time.Now()
+	direct, proxied := accounts.Account{}, accounts.Account{Proxy: "socks5://proxy.example:1080"}
+	if !watchDue(direct, now.Add(-watchEvery), now) || !watchDue(proxied, time.Time{}, now) || !watchDue(proxied, now.Add(-watchProxied), now) {
+		t.Error("a look is missing")
+	}
+	if watchDue(proxied, now.Add(-29*time.Minute), now) {
+		t.Error("a proxied project is looked at too often")
+	}
+}
+
 func TestInvoiceReminders(t *testing.T) {
 	acc := accounts.Account{ID: "a", Name: "P", InvoiceDay: 31, InvoicePaid: "2026-12-31"}
 	for _, c := range []struct {

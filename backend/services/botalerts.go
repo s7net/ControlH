@@ -10,7 +10,16 @@ import (
 	"hector/backend/hetzner"
 )
 
-const watchEvery = 2 * time.Minute
+const (
+	watchEvery = 2 * time.Minute
+	// a project's own proxy is often paid by traffic
+	watchProxied = 30 * time.Minute
+)
+
+// watchDue: is it time to look at the servers of a project again?
+func watchDue(acc accounts.Account, last, now time.Time) bool {
+	return acc.Proxy == "" || now.Sub(last) >= watchProxied
+}
 
 // alert is one message; key and period keep it from being sent twice.
 type alert struct {
@@ -24,15 +33,18 @@ type seenServer struct{ name, status string }
 // watchServers looks at every project while someone is linked to a bot.
 func watchServers() {
 	seen := map[string]map[int64]seenServer{}
+	looked := map[string]time.Time{}
 	for ; ; time.Sleep(watchEvery) {
 		if !anyoneLinked() {
 			clear(seen) // what changes meanwhile is not news later
+			clear(looked)
 			continue
 		}
 		for _, acc := range accountStore.List() {
 			alerts := invoiceAlerts(acc, time.Now())
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-			if _, c, err := clientFor(acc.ID); err == nil {
+			if _, c, err := clientFor(acc.ID); err == nil && watchDue(acc, looked[acc.ID], time.Now()) {
+				looked[acc.ID] = time.Now() // also when it fails: trying again uses the proxy too
 				if list, err := c.Servers(ctx); err == nil {
 					var more []alert
 					seen[acc.ID], more = serverAlerts(acc, seen[acc.ID], list, time.Now())

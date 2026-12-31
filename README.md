@@ -43,7 +43,8 @@ and runs it.
   delete. Reinstalling and deleting ask you to type the server's name. The owner adds the bots under Settings → Bots; then every admin
   links their own chat there, with a 5-minute link or their numeric ID, and gets the same
   access as in the panel. Telegram goes through
-  `PROXY_URL` when it is set; Bale is always reached directly. The bots speak Persian.
+  `PROXY_URL` when it is set; Bale is always reached directly. For alerts the panel looks
+  at the servers every 2 minutes, or every 30 minutes in a project with its own proxy. The bots speak Persian.
 - **Look:** dark and light themes, on desktop and mobile.
 
 ## Install

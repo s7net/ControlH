@@ -30,7 +30,7 @@ and runs it.
 - **HTTPS:** get a free certificate from Let's Encrypt, or use a Cloudflare Origin
   certificate or your own.
 - **Server console:** see the server's screen and type into it from the browser.
-- **Profile:** change your username and password and manage your passkeys.
+- **Account:** change your username and password and manage your passkeys.
 - **Passkeys:** sign in with a fingerprint, face or device PIN.
 - **Proxy:** send Hetzner requests through a proxy, for the whole panel or for one
   project. SOCKS5, HTTP and HTTPS work, with or without a login.
@@ -39,7 +39,7 @@ and runs it.
   remind you now and then.
 - **Telegram and Bale bots:** get an alert when a server turns off, is running out of
   traffic or has an invoice coming, and turn servers on and off, reboot them and take
-  snapshots from the chat. The owner adds the bots under Profile → Bots; then every admin
+  snapshots from the chat. The owner adds the bots under Settings → Bots; then every admin
   links their own chat there, with a 5-minute link or their numeric ID, and gets the same
   access as in the panel. Telegram goes through
   `PROXY_URL` when it is set; Bale is always reached directly. The bots speak Persian.
@@ -105,11 +105,12 @@ Open the panel through the CDN's address from then on.
 - `sudo ctld allow edit` changes the IP ranges in use.
 - `sudo ctld allow-all` lets everyone in again, also if you locked yourself out.
 
-## Profile, admins and Object Storage
+## Settings, admins and Object Storage
 
-- Open the person icon at the top to change your username and password, add or
-  delete passkeys, and sign out.
-- The **Admins** tab next to it is for the owner. Only the first account, the owner, can add projects, admins and S3 keys.
+- The settings icon at the top opens **Account**, **Admins** and **Bots**. Under Account
+  you change your username and password, add or delete passkeys, and sign out.
+- **Admins** is for the owner. Only the first account, the owner, can add projects,
+  admins and S3 keys.
 - Passkeys need HTTPS and a domain name. Browsers do not offer them on a plain
   HTTP address.
 - Object Storage needs its own keys. In the Hetzner console, open the project,
@@ -204,7 +205,7 @@ Everything is in the folder that `ctld dir` prints:
 | `data/admin.json` | Your username and a hash of your password |
 
 **Lost password:** run `sudo ctld env`, set `ADMIN_PASSWORD` and restart. Then
-sign in as `ADMIN_USERNAME` with that password. On the profile page you can then
+sign in as `ADMIN_USERNAME` with that password. Under Settings → Account you can then
 move this login into the panel, which removes it from the settings file.
 
 ## Build from source

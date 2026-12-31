@@ -78,7 +78,7 @@ export default function Servers() {
   useOnChanged(() => fleet.reload(true))
   const refresh = () => {
     freshNext.current = true
-    fleet.reload(true)
+    return fleet.reload(true)
   }
 
   // "/" focuses search (desktop shows the key hint).

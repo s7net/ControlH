@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Ic } from '../icons'
 import { ThemeToggle } from './theme-toggle'
 import { useIsDesktop } from '../hooks'
+import { Spinner } from './ui'
 import { useAccounts } from '../accounts'
 import { leaving, morph } from '../motion'
 import { getMenu, setMenu, type MenuPlace } from '../theme'
@@ -227,7 +228,7 @@ export function TopBar({
   onSignOut,
   showRefresh = true,
 }: {
-  onRefresh?: () => void
+  onRefresh?: () => unknown
   onSignOut: () => void
   showRefresh?: boolean
 }) {
@@ -236,6 +237,14 @@ export function TopBar({
   const navigate = useNavigate()
   const height = desktop ? 64 : 52
   const { me } = useAccounts()
+  const [refreshing, setRefreshing] = useState(false)
+  const refresh = async () => {
+    if (refreshing) return
+    setRefreshing(true)
+    // a quick answer still shows one full quarter turn of the logo
+    await Promise.allSettled([onRefresh?.(), new Promise((r) => setTimeout(r, 800))])
+    setRefreshing(false)
+  }
   const settings = pathname.startsWith('/settings')
   const hasMenu = pathname !== '/projects'
   const nav = !settings ? PROJECT_NAV : me?.owner ? SETTINGS_NAV : SETTINGS_NAV.filter((item) => item.label !== 'Admins' && item.label !== 'Cache')
@@ -280,8 +289,8 @@ export function TopBar({
 
         <div style={{ display: 'flex', alignItems: 'center', gap: desktop ? 8 : 2 }}>
           {showRefresh && (
-            <button className="btn btn-ico btn-bare" aria-label="Refresh" onClick={onRefresh} type="button">
-              <Ic.Refresh />
+            <button className="btn btn-ico btn-bare" aria-label={refreshing ? 'Refreshing' : 'Refresh'} title="Refresh" aria-busy={refreshing} onClick={() => void refresh()} type="button">
+              {refreshing ? <Spinner size={18} /> : <Ic.Refresh />}
             </button>
           )}
           <ThemeToggle />

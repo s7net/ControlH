@@ -48,8 +48,7 @@ export default function AccessPage() {
 
   const reload = () => {
     if (!owner) return
-    users.reload(true)
-    bots.reload(true)
+    return Promise.all([users.reload(true), bots.reload(true)])
   }
   const inBots = (name: string) => bots.data?.filter((b) => b.chats.some((c) => c.user === name)).map((b) => (
     <span key={b.kind} className="tag"><BotMark kind={b.kind} />{BOTS[b.kind].name}</span>

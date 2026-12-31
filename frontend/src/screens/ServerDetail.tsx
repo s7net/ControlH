@@ -48,8 +48,7 @@ export default function ServerDetail() {
     cache: { key: `metrics:${serverId}:${range}`, ttlMs: 20000 },
   })
   const reload = () => {
-    if (!seed) st.reload(true)
-    metrics.reload(true)
+    return Promise.all([seed ? null : st.reload(true), metrics.reload(true)])
   }
   useOnChanged(reload)
 

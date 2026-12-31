@@ -16,7 +16,7 @@ import { RESOURCES, TABS, idOf, nameOf, type Act, type Col, type Def, type Look,
 // ---- shared page parts -----------------------------------------------------
 
 /** Page frame of every project section; `tabs` adds the sibling sections. */
-export function ProjectPage({ slug, onRefresh, children }: { slug: string; onRefresh: () => void; children: ReactNode }) {
+export function ProjectPage({ slug, onRefresh, children }: { slug: string; onRefresh: () => unknown; children: ReactNode }) {
   const navigate = useNavigate()
   const desktop = useIsDesktop()
   return (

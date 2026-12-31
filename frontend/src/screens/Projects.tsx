@@ -97,7 +97,7 @@ export default function Projects() {
 
   return (
     <div className={desktop ? 'page page--d' : 'page'}>
-      <TopBar onRefresh={() => void reload()} onSignOut={signOut} />
+      <TopBar onRefresh={reload} onSignOut={signOut} />
 
       <section
         style={{

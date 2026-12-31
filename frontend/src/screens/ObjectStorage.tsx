@@ -180,7 +180,7 @@ function Files({ bucket: b }: { bucket: Bucket }) {
   const st = useAsync(() => Storage.objects(b, prefix), [prefix])
   const reload = () => {
     setMore([])
-    st.reload(true)
+    return st.reload(true)
   }
   useOnChanged(reload)
 

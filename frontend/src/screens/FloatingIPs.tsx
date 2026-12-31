@@ -61,8 +61,7 @@ export default function FloatingIPs() {
 
   const refresh = () => {
     freshNext.current = true
-    fips.reload(true)
-    fleet.reload(true)
+    return Promise.all([fips.reload(true), fleet.reload(true)])
   }
 
   // "/" focuses search.

@@ -5,7 +5,7 @@ import { useIsDesktop } from '../hooks'
 import { TopBar } from './topbar'
 
 /** The frame of every settings page: menu, title, one line about it, action. */
-export function SettingsPage({ title, note, action, onRefresh, children }: { title: string; note?: ReactNode; action?: ReactNode; onRefresh: () => void; children: ReactNode }) {
+export function SettingsPage({ title, note, action, onRefresh, children }: { title: string; note?: ReactNode; action?: ReactNode; onRefresh: () => unknown; children: ReactNode }) {
   const navigate = useNavigate()
   const desktop = useIsDesktop()
   return (

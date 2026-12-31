@@ -18,7 +18,8 @@ export interface AsyncState<T> {
   data: T | null
   error: ApiError | null
   loading: boolean
-  reload: (quiet?: boolean) => void
+  /** settles when fresh data (or an error) is in */
+  reload: (quiet?: boolean) => Promise<void>
 }
 
 /**
@@ -64,12 +65,13 @@ export function useAsync<T>(
   const inFlight = useRef(false)
   const queued = useRef(false)
   const queuedQuiet = useRef(true)
+  const waiting = useRef<(() => void)[]>([])
 
-  const run = useCallback(async (quiet: boolean) => {
+  const run = useCallback(async (quiet: boolean): Promise<void> => {
     if (inFlight.current) {
       queued.current = true
       queuedQuiet.current = queuedQuiet.current && quiet
-      return
+      return new Promise((done) => waiting.current.push(done))
     }
     inFlight.current = true
     const my = ++gen.current
@@ -91,7 +93,8 @@ export function useAsync<T>(
         const q = queuedQuiet.current
         queued.current = false
         queuedQuiet.current = true
-        void run(q)
+        const done = waiting.current.splice(0)
+        void run(q).then(() => done.forEach((f) => f()))
       }
     }
   }, [])
@@ -123,7 +126,7 @@ export function useAsync<T>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, opts.skip, opts.pollMs, key])
 
-  const reload = useCallback((quiet = false) => void run(quiet), [run])
+  const reload = useCallback((quiet = false) => run(quiet), [run])
   return { data, error, loading, reload }
 }
 

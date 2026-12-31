@@ -47,7 +47,7 @@ const PROJECT_NAV = [
 const GROUP_STARTS = ['/volumes', '/primary-ips', '/ssh-keys']
 
 // The panel itself, in the same menu.
-const SETTINGS_NAV = [entry('/settings/account', 'Account', Ic.User), entry('/settings/admins', 'Admins', Ic.Users), entry('/settings/bots', 'Bots', Ic.Chat)]
+const SETTINGS_NAV = [entry('/settings/account', 'Account', Ic.User), entry('/settings/admins', 'Admins', Ic.Users), entry('/settings/bots', 'Bots', Ic.Chat), entry('/settings/cache', 'Cache', Ic.Layers)]
 
 function AccountSwitcher({ compact }: { compact?: boolean }) {
   const { accounts, active, loaded, select } = useAccounts()
@@ -238,7 +238,7 @@ export function TopBar({
   const { me } = useAccounts()
   const settings = pathname.startsWith('/settings')
   const hasMenu = pathname !== '/projects'
-  const nav = !settings ? PROJECT_NAV : me?.owner ? SETTINGS_NAV : SETTINGS_NAV.filter((item) => item.label !== 'Admins')
+  const nav = !settings ? PROJECT_NAV : me?.owner ? SETTINGS_NAV : SETTINGS_NAV.filter((item) => item.label !== 'Admins' && item.label !== 'Cache')
   const [menu, setMenuOpen] = useState(false)
   const [place, setPlace] = useState(getMenu)
   const menuButton = (to: MenuPlace, label: string, icon: React.ReactNode) => (

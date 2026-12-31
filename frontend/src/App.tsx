@@ -14,6 +14,7 @@ import FloatingIPs from './screens/FloatingIPs'
 import Console from './screens/Console'
 import AccessPage from './screens/Access'
 import BotsPage from './screens/Bots'
+import CachePage from './screens/Cache'
 import Profile from './screens/Profile'
 import Resource from './screens/Resource'
 import ObjectStorage from './screens/ObjectStorage'
@@ -126,6 +127,7 @@ export default function App() {
       <Route path="/servers/:id/console" element={<RequireAuth><Console /></RequireAuth>} />
       <Route path="/settings/account" element={<RequireAuth><Profile /></RequireAuth>} />
       <Route path="/settings/bots" element={<RequireAuth><BotsPage /></RequireAuth>} />
+      <Route path="/settings/cache" element={<RequireAuth><CachePage /></RequireAuth>} />
       <Route path="/settings/admins" element={<RequireAuth><AccessPage /></RequireAuth>} />
       {/* where they were before; bookmarks still work */}
       {[['/profile', 'account'], ['/bots', 'bots'], ['/access', 'admins'], ['/settings', 'account']].map(([from, to]) => (

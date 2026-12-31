@@ -6,11 +6,10 @@ import { useAsync, useIsDesktop } from '../hooks'
 import { Ic } from '../icons'
 import { TopBar } from '../components/topbar'
 import { Overlay } from '../components/sheets'
-import { Spinner } from '../components/ui'
+import { Flag, Spinner } from '../components/ui'
 import { InvoiceDay } from '../components/invoiceday'
 import { InvoiceLine } from '../components/invoiceline'
 import { useToast } from '../components/toast'
-import { age } from '../format'
 import { NO_PROXY, proxyProblem, proxyUrl, readProxy, type ProxyFields } from '../proxy'
 import type { AccountInfo, AccountProbe, AccountUpdateRequest } from '../types'
 
@@ -162,68 +161,20 @@ export default function Projects() {
             </button>}
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 16 }}>
-            {accounts.map((acc) => {
-              const isActive = acc.id === activeId
-              const probe = probes[acc.id]
-              return (
-                <div
-                  key={acc.id}
-                  className="card"
-                  style={{ display: 'flex', flexDirection: 'column', borderColor: isActive ? 'var(--ctrl)' : 'var(--line)' }}
-                >
-                  <button
-                    type="button"
-                    aria-label={`Open project ${acc.name}`}
-                    onClick={() => openProject(acc)}
-                    style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '20px 20px 18px', textAlign: 'left', minWidth: 0 }}
-                  >
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span style={{ fontSize: 18, fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{acc.name}</span>
-                    </span>
-                    <ProjectLights id={acc.id} />
-                    <span className="m t3" style={{ display: 'grid', gap: 6, fontSize: 12, marginTop: 14 }}>
-                      <span>Token {acc.tokenHint}, added {age(acc.createdAt)} ago</span>
-                      {acc.hasProxy && <span style={{ overflowWrap: 'anywhere' }}>Proxy {acc.proxy}</span>}
-                      {probe && probe !== 'loading' && (
-                        <span style={{ color: probe.ok ? 'var(--run)' : 'var(--accent-soft)', overflowWrap: 'anywhere' }}>
-                          {probe.ok
-                            ? `OK · HTTP ${probe.status} · ${probe.latencyMs} ms${probe.exitIp ? ` · exit ${probe.exitIp}` : ''}`
-                            : `Failed · ${probe.error || `HTTP ${probe.status}`}`}
-                        </span>
-                      )}
-                    </span>
-                    {acc.note && <span className="t2 project-note" dir="auto" title={acc.note}>{acc.note}</span>}
-                  </button>
-
-                  <InvoiceLine acc={acc} />
-                  {me?.owner && <div style={{ display: 'flex', gap: 8, padding: '10px 12px', borderTop: '1px solid var(--line)' }}>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      disabled={probe === 'loading'}
-                      onClick={() => void runTest(acc)}
-                    >
-                      {probe === 'loading' ? <Spinner /> : <Ic.Refresh />}
-                      Test
-                    </button>
-                    <button type="button" className="btn btn-sm" onClick={() => openEdit(acc)}>
-                      <Ic.Edit />
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-dng"
-                      style={{ marginLeft: 'auto' }}
-                      aria-label={`Remove ${acc.name}`}
-                      onClick={() => setDeleting(acc)}
-                    >
-                      <Ic.Trash />
-                    </button>
-                  </div>}
-                </div>
-              )
-            })}
+          <div className="projects">
+            {accounts.map((acc) => (
+              <ProjectRow
+                key={acc.id}
+                acc={acc}
+                probe={probes[acc.id]}
+                owner={!!me?.owner}
+                onOpen={() => openProject(acc)}
+                onServer={(id) => { select(acc.id); navigate(`/servers/${id}`) }}
+                onTest={() => void runTest(acc)}
+                onEdit={() => openEdit(acc)}
+                onDelete={() => setDeleting(acc)}
+              />
+            ))}
           </div>
         )}
       </section>
@@ -552,27 +503,78 @@ function ProxyInput({ id, label, value, placeholder, secret, numeric, onChange }
   )
 }
 
-/** One light per server, lit while it runs, with the count and monthly cost. */
-function ProjectLights({ id }: { id: string }) {
-  const fleet = useAsync(() => API.fleetOf(id), [id], { pollMs: 60000, cache: { key: `lights:${id}`, ttlMs: 15000 } })
-  if (!fleet.data) {
-    return fleet.error
-      ? <span className="lights-text red">{fleet.error.message}</span>
-      : <span className="skel" role="status" aria-label="Loading servers" style={{ height: 44, marginTop: 16 }} />
-  }
-  const { servers, summary, currency } = fleet.data
+const SHOWN = 11
+
+/** A project as a rack: every server is a unit with its own light. */
+function ProjectRow({ acc, probe, owner, onOpen, onServer, onTest, onEdit, onDelete }: {
+  acc: AccountInfo
+  probe?: AccountProbe | 'loading'
+  owner: boolean
+  onOpen: () => void
+  onServer: (id: number) => void
+  onTest: () => void
+  onEdit: () => void
+  onDelete: () => void
+}) {
+  const live = useAsync(() => API.fleetOf(acc.id), [acc.id], { pollMs: 60000, cache: { key: `lights:${acc.id}`, ttlMs: 15000 } })
+  const known = useAsync(() => API.fleetLast(acc.id), [acc.id], { skip: !!live.data })
+  const fleet = live.data ?? known.data
+  const servers = fleet?.servers ?? []
   const off = servers.filter((s) => s.status === 'off').length
+  const shown = servers.length > SHOWN + 1 ? servers.slice(0, SHOWN) : servers
+
   return (
-    <>
-      <span className="lights" aria-hidden="true">
-        {servers.length
-          ? servers.map((s) => <i key={s.id} title={s.name} className={s.status === 'running' ? 'on' : s.status === 'off' ? undefined : 'move'} />)
-          : <i className="none" />}
-      </span>
-      <span className="lights-text">
-        <span>{!servers.length ? 'No servers yet' : `${summary.total} ${summary.total === 1 ? 'server' : 'servers'}${off ? `, ${off} off` : ''}`}</span>
-        {summary.monthly > 0 && <span className="num">{new Intl.NumberFormat('en', { style: 'currency', currency: currency || 'EUR' }).format(summary.monthly)}<span className="t3">/mo</span></span>}
-      </span>
-    </>
+    <article className="card project">
+      <div className="project-main">
+        <header>
+          <h2><button type="button" onClick={onOpen}>{acc.name}</button></h2>
+          <p>{!fleet ? (live.error ? 'Servers unknown' : 'Loading servers') : !servers.length ? 'No servers yet' : off ? `${servers.length} servers, ${off} off` : servers.length === 1 ? '1 server, running' : `${servers.length} servers, all running`}</p>
+          {acc.note && <p className="project-note" dir="auto" title={acc.note}>{acc.note}</p>}
+        </header>
+
+        <div className="units">
+          {fleet ? (
+            <>
+              {shown.map((s) => (
+                <button key={s.id} type="button" className="unit" onClick={() => onServer(s.id)} title={`${s.name}, ${s.status}`}>
+                  <i className={s.status === 'running' ? 'on' : s.status === 'off' ? undefined : 'move'} />
+                  <span>
+                    <b>{s.name}</b>
+                    <span><Flag country={s.location.country} size={14} />{s.type.name.toUpperCase()}{s.status === 'running' ? s.cpu && <span className="num">{Math.round(s.cpu.now)}% CPU</span> : <span>{s.status}</span>}</span>
+                  </span>
+                </button>
+              ))}
+              {servers.length > shown.length && <button type="button" className="unit unit-more" onClick={onOpen}>{servers.length - shown.length} more</button>}
+            </>
+          ) : live.error ? (
+            <p className="red" role="alert">{live.error.message}</p>
+          ) : (
+            [0, 1, 2].map((i) => <span key={i} className="unit skel" />)
+          )}
+        </div>
+
+        <p className="project-cost">
+          {fleet && fleet.summary.monthly > 0 && <><b>{new Intl.NumberFormat('en', { style: 'currency', currency: fleet.currency || 'EUR' }).format(fleet.summary.monthly)}</b><span>per month</span></>}
+        </p>
+      </div>
+
+      {(owner || acc.invoiceDay > 0) && (
+        <footer>
+          <InvoiceLine acc={acc} />
+          {probe && probe !== 'loading' ? (
+            <span className={probe.ok ? 'project-route green' : 'project-route red'} role="status">
+              {probe.ok ? `Connected in ${probe.latencyMs} ms${probe.exitIp ? ` from ${probe.exitIp}` : ''}` : probe.error || `Hetzner answered ${probe.status}`}
+            </span>
+          ) : acc.hasProxy && <span className="project-route" title={acc.proxy}>Proxy {readProxy(acc.proxy)?.host ?? acc.proxy}</span>}
+          {owner && (
+            <span className="project-acts">
+              <button type="button" className="btn btn-sm btn-bare" disabled={probe === 'loading'} onClick={onTest}>{probe === 'loading' && <Spinner />}Test</button>
+              <button type="button" className="btn btn-sm btn-bare" onClick={onEdit}>Edit</button>
+              <button type="button" className="btn btn-sm btn-bare" aria-label={`Remove ${acc.name}`} onClick={onDelete}>Remove</button>
+            </span>
+          )}
+        </footer>
+      )}
+    </article>
   )
 }

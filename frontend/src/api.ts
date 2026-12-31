@@ -335,6 +335,8 @@ export const API = {
     api<{ token: string }>('POST', '/api/auth/login', { username, password }),
 
   fleetOf: (account: string) => api<Fleet>('GET', '/api/fleet', undefined, account),
+  /** what the panel already knows, at once; null when that is nothing */
+  fleetLast: (account: string) => api<Fleet | null>('GET', '/api/fleet?last=1', undefined, account),
   fleet: (fresh = false) => api<Fleet>('GET', `/api/fleet${fresh ? '?fresh=1' : ''}`),
 
   catalog: () =>
@@ -401,6 +403,13 @@ export interface Bot {
   /** user: the admin whose access the chat has. Limited admins get only their own chats. */
   chats: { id: number; name: string; user: string }[]
   error: string
+}
+
+export interface CacheStats { store: 'redis' | 'memory'; problem: string; entries: number; bytes: number; hits: number; misses: number }
+
+export const CacheAPI = {
+  get: () => api<CacheStats>('GET', '/api/cache'),
+  clear: () => api<CacheStats>('DELETE', '/api/cache'),
 }
 
 export const BotAPI = {

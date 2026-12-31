@@ -34,7 +34,7 @@ func watchServers() {
 			if _, c, err := clientFor(acc.ID); err == nil {
 				if list, err := c.Servers(ctx); err == nil {
 					var more []alert
-					seen[acc.ID], more = serverAlerts(acc.Name, seen[acc.ID], list, time.Now())
+					seen[acc.ID], more = serverAlerts(acc, seen[acc.ID], list, time.Now())
 					alerts = append(alerts, more...)
 				}
 			}
@@ -58,10 +58,15 @@ func anyoneLinked() bool {
 }
 
 // serverAlerts compares the servers with the last look; before is nil on the first.
-func serverAlerts(project string, before map[int64]seenServer, list []hetzner.Server, now time.Time) (map[int64]seenServer, []alert) {
+func serverAlerts(project accounts.Account, before map[int64]seenServer, list []hetzner.Server, now time.Time) (map[int64]seenServer, []alert) {
 	var out []alert
-	say := func(format string, args ...any) {
-		out = append(out, alert{text: fmt.Sprintf(format, args...) + "\nپروژه: " + project})
+	open := func(id int64) button { return btn("مشاهده‌ی سرور", fmt.Sprintf("v:%s:%d", project.ID, id)) }
+	say := func(mark, name, what string, keys ...button) {
+		a := alert{text: mark + " " + bold(name) + " " + what + "\n" + project.Name}
+		if len(keys) > 0 {
+			a.keys = [][]button{keys}
+		}
+		out = append(out, a)
 	}
 	after := map[int64]seenServer{}
 	for _, s := range list {
@@ -73,11 +78,12 @@ func serverAlerts(project string, before map[int64]seenServer, list []hetzner.Se
 		after[s.ID] = seenServer{s.Name, status}
 		switch {
 		case before != nil && !known:
-			say("🆕 سرور «%s» ساخته شد.", s.Name)
+			say("🆕", s.Name, "ساخته شد", open(s.ID))
 		case old.status == "running" && status == "off":
-			say("🔴 سرور «%s» خاموش شد.", s.Name)
+			say("🔴", s.Name, "خاموش شد",
+				button{Text: "▶️ روشن کردن", Data: fmt.Sprintf("a:%s:%d:poweron", project.ID, s.ID), Style: "success"}, open(s.ID))
 		case old.status == "off" && status == "running":
-			say("🟢 سرور «%s» روشن شد.", s.Name)
+			say("🟢", s.Name, "روشن شد", open(s.ID))
 		}
 		if s.OutgoingTraffic == nil || s.IncludedTraffic == 0 {
 			continue
@@ -88,7 +94,9 @@ func serverAlerts(project string, before map[int64]seenServer, list []hetzner.Se
 				out = append(out, alert{
 					key:    fmt.Sprintf("traffic%d:%d", limit, s.ID),
 					period: now.UTC().Format("2006-01"),
-					text:   fmt.Sprintf("📈 سرور «%s» %.0f٪ ترافیک این ماهش را مصرف کرده است (%.1f از %.0f TB).\nپروژه: %s", s.Name, used, tb(*s.OutgoingTraffic), tb(s.IncludedTraffic), project),
+					text: "📈 " + bold(s.Name) + num(" %.0f٪ ترافیک این ماه را مصرف کرده", used) + "\n" + project.Name + "\n\n" +
+						bar(used) + num("  %.1f از %.0f ترابایت", tb(*s.OutgoingTraffic), tb(s.IncludedTraffic)),
+					keys: [][]button{{open(s.ID)}},
 				})
 				break
 			}
@@ -96,7 +104,7 @@ func serverAlerts(project string, before map[int64]seenServer, list []hetzner.Se
 	}
 	for id, s := range before {
 		if _, ok := after[id]; !ok {
-			say("🗑 سرور «%s» حذف شد.", s.name)
+			say("🗑", s.name, "حذف شد")
 		}
 	}
 	return after, out
@@ -134,7 +142,7 @@ func unpaidDays(acc accounts.Account, now time.Time) (due time.Time, days int, u
 
 func invoiceState(acc accounts.Account, now time.Time) string {
 	if _, days, unpaid := unpaidDays(acc, now); unpaid && days > 0 {
-		return fmt.Sprintf("%d روز پیش، پرداخت نشده", days)
+		return num("%d روز پیش آمده، هنوز پرداخت نشده", days)
 	}
 	return inDays(daysToInvoice(acc.InvoiceDay, now))
 }
@@ -146,7 +154,7 @@ func inDays(n int) string {
 	case 1:
 		return "فردا"
 	}
-	return fmt.Sprintf("%d روز دیگر", n)
+	return num("%d روز دیگر", n)
 }
 
 // invoiceAlerts: once in the last three days, once on the day, then every third
@@ -157,10 +165,10 @@ func invoiceAlerts(acc accounts.Account, now time.Time) []alert {
 	}
 	left := daysToInvoice(acc.InvoiceDay, now)
 	due, days, unpaid := unpaidDays(acc, now)
-	paid := [][]button{{{"✅ پرداخت شد", "i:" + acc.ID + ":" + due.Format(time.DateOnly)}}}
+	paid := [][]button{{{Text: "✅ پرداخت شد", Data: "i:" + acc.ID + ":" + due.Format(time.DateOnly), Style: "success"}}}
 	if unpaid && days >= 3 && left > 3 {
 		return []alert{{"invoice-late:" + acc.ID, due.AddDate(0, 0, days/3*3).Format(time.DateOnly),
-			fmt.Sprintf("🧾 یادآوری: فاکتور هتزنر پروژه‌ی «%s» %d روز پیش آمد و هنوز تیک پرداخت نخورده.", acc.Name, days), paid}}
+			"🧾 " + bold(acc.Name) + num("\nفاکتور هتزنر %d روز پیش آمد و هنوز تیک پرداخت نخورده. اگر پرداخت کرده‌اید، دکمه‌ی زیر را بزنید.", days), paid}}
 	}
 	if left > 3 || left == 0 && !unpaid {
 		return nil
@@ -171,7 +179,7 @@ func invoiceAlerts(acc accounts.Account, now time.Time) []alert {
 	} else {
 		paid = nil // not here yet
 	}
-	return []alert{{key, now.AddDate(0, 0, left).Format(time.DateOnly), fmt.Sprintf("🧾 فاکتور هتزنر پروژه‌ی «%s»: %s.", acc.Name, inDays(left)), paid}}
+	return []alert{{key, now.AddDate(0, 0, left).Format(time.DateOnly), "🧾 " + bold(acc.Name) + "\nفاکتور هتزنر: " + inDays(left), paid}}
 }
 
 // broadcast sends to everyone linked, and remembers it once someone got it.
@@ -186,7 +194,7 @@ func broadcast(ctx context.Context, a alert) {
 	arrived := false
 	for kind, rec := range bots {
 		for _, chat := range rec.Chats {
-			if err := sendBot(ctx, kind, rec.Token, chat.ID, screen{a.text, a.keys}); err != nil {
+			if err := sendBot(ctx, kind, rec.Token, chat.ID, screen{text: a.text, keys: a.keys}); err != nil {
 				log.Printf("[bot] %s: alert not sent: %v", kind, err)
 			} else {
 				arrived = true

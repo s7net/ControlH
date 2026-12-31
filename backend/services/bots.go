@@ -26,7 +26,7 @@ import (
 )
 
 // A Telegram and a Bale bot (the two share one API). People linked with a
-// one-time code get alerts and manage servers from the chat (botchat.go).
+// one-time code get alerts and manage servers from the chat (botchat.go, botscreens.go).
 
 var (
 	botKinds  = []string{"telegram", "bale"}
@@ -214,7 +214,7 @@ func BotTest(ctx context.Context, kind string) error {
 		return ErrBadRequest
 	}
 	for _, chat := range rec.Chats {
-		if err := sendBot(ctx, kind, rec.Token, chat.ID, screen{text: "✅ اتصال ControlH برقرار است."}); err != nil {
+		if err := sendBot(ctx, kind, rec.Token, chat.ID, screen{text: "✅ " + bold("اتصال برقرار است") + "\nهشدارهای ControlH همین‌جا می‌آیند."}); err != nil {
 			return err
 		}
 	}
@@ -266,6 +266,7 @@ func startBot(kind string) {
 }
 
 func pollBot(ctx context.Context, kind, token string, live *botState) {
+	_ = callBot(ctx, kind, token, "setMyCommands", map[string]any{"commands": botCommands}, nil) // only a convenience
 	var offset int64
 	for ctx.Err() == nil {
 		began := time.Now()

@@ -17,19 +17,30 @@ import (
 
 const testToken = "123456:abcdefghijklmnopqrstuvwxyz"
 
+func mustJSON(v any) string {
+	raw, _ := json.Marshal(v)
+	return string(raw)
+}
+
+const web = `{"id":7,"name":"shop-web","status":"running","created":"2026-12-01T00:00:00Z","primary_disk_size":40,
+	"server_type":{"name":"cx22","cores":2,"memory":4,"disk":40},"location":{"name":"fsn1","city":"Falkenstein","country":"DE"},
+	"public_net":{"ipv4":{"ip":"203.0.113.7"}},"included_traffic":21990232555520,"outgoing_traffic":2968681394995}`
+
 func TestBotLinksAndManages(t *testing.T) {
 	setupPeople(t)
 	var mu sync.Mutex
 	var said, did []string
 	bot := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
-			Text string `json:"text"`
+			Text   string          `json:"text"`
+			Markup json.RawMessage `json:"reply_markup"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		mu.Lock()
 		defer mu.Unlock()
 		if body.Text != "" {
 			said = append(said, body.Text)
+			t.Logf("SCREEN %s", mustJSON(body))
 		}
 		if strings.HasSuffix(r.URL.Path, "/getUpdates") {
 			fmt.Fprint(w, `{"ok":true,"result":[]}`)
@@ -45,15 +56,24 @@ func TestBotLinksAndManages(t *testing.T) {
 			did = append(did, r.URL.Path)
 			mu.Unlock()
 			fmt.Fprint(w, `{"action":{"id":1,"status":"running"}}`)
+		case r.URL.Path == "/servers":
+			fmt.Fprintf(w, `{"servers":[%s,{"id":8,"name":"shop-db","status":"off","server_type":{"name":"cx32","cores":4,"memory":8}}]}`, web)
 		case r.URL.Path == "/servers/7":
-			fmt.Fprint(w, `{"server":{"id":7,"name":"web","status":"running"}}`)
+			fmt.Fprintf(w, `{"server":%s}`, web)
+		case r.URL.Path == "/servers/7/metrics":
+			fmt.Fprint(w, `{"metrics":{"time_series":{"cpu":{"values":[[1,"46"]]}}}}`)
+		case r.URL.Path == "/actions/1":
+			fmt.Fprint(w, `{"action":{"id":1,"status":"success","progress":100}}`)
+		case r.URL.Path == "/pricing":
+			fmt.Fprint(w, `{"pricing":{"currency":"EUR","server_types":[{"name":"cx22","prices":[{"location":"fsn1","price_monthly":{"net":"4.50","gross":"4.50"}}]}]}}`)
 		default:
 			fmt.Fprint(w, `{}`)
 		}
 	}))
 	defer cloud.Close()
 
-	oldStore, oldAPI := accountStore, botAPI
+	oldStore, oldAPI, oldEvery := accountStore, botAPI, followEvery
+	followEvery = 10 * time.Millisecond
 	store, err := accounts.New("", "", cloud.URL, "token")
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +81,7 @@ func TestBotLinksAndManages(t *testing.T) {
 	accountStore, botAPI = store, map[string]string{"telegram": bot.URL, "bale": bot.URL}
 	t.Cleanup(func() {
 		_ = BotDelete("bale")
-		accountStore, botAPI, botsData = oldStore, oldAPI, botsFile{}
+		accountStore, botAPI, followEvery, botsData = oldStore, oldAPI, oldEvery, botsFile{}
 	})
 	ctx, acc := context.Background(), store.List()[0].ID
 
@@ -89,7 +109,7 @@ func TestBotLinksAndManages(t *testing.T) {
 		}
 		handleUpdate(ctx, "bale", testToken, u)
 	}
-	yes := func(at time.Time) string { return fmt.Sprintf("y:%s:7:shutdown:%d", acc, at.Unix()) }
+	yes := func(at time.Time) string { return fmt.Sprintf("y:%s:7:reboot:%d", acc, at.Unix()) }
 
 	// nobody is linked yet, and a wrong code changes nothing
 	code, err := BotCode("bale")
@@ -109,15 +129,38 @@ func TestBotLinksAndManages(t *testing.T) {
 	}
 
 	// asking does nothing, neither does an old yes; a fresh one does it once
-	send(5, "private", "callback_query", "a:"+acc+":7:shutdown")
+	send(5, "private", "callback_query", "a:"+acc+":7:reboot")
 	send(5, "private", "callback_query", yes(time.Now().Add(-time.Hour)))
 	send(5, "private", "callback_query", "y:"+acc+":7:rebuild:"+fmt.Sprint(time.Now().Unix()))
 	if len(did) != 0 {
 		t.Fatal("done without a fresh yes:", did)
 	}
 	send(5, "private", "callback_query", yes(time.Now()))
-	if len(did) != 1 || did[0] != "/servers/7/actions/shutdown" {
+	if len(did) != 1 || did[0] != "/servers/7/actions/reboot" {
 		t.Fatal(did)
+	}
+	heard := func(want string) bool {
+		for range 200 {
+			mu.Lock()
+			all := strings.Join(said, "\n")
+			mu.Unlock()
+			if strings.Contains(all, want) {
+				return true
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		return false
+	}
+	if !heard("✅ ریبوت شد") {
+		t.Fatal("the end of the action was not reported", said)
+	}
+	for _, c := range []struct{ text, want string }{{"/start", "در ماه"}, {"203.0.113", "Falkenstein"}, {"shop", "نتیجه"}, {"nothing", "پیدا نشد"}, {"/invoices", "فاکتور"}, {"/servers", "همه"}} {
+		mu.Lock()
+		said = nil
+		mu.Unlock()
+		if send(5, "private", "message", c.text); !heard(c.want) {
+			t.Errorf("%q answered %q", c.text, said)
+		}
 	}
 	if n := len(fmt.Sprintf("y:%s:%d:create_image:%d", acc, int64(1e12), time.Now().Unix())); n > 64 {
 		t.Fatal("button data is too long:", n)
@@ -144,23 +187,33 @@ func TestBotLinksAndManages(t *testing.T) {
 	}
 }
 
+func TestRender(t *testing.T) {
+	text := bold("a<b*c") + "\n" + code("1.2.3.4")
+	if got := render("telegram", text); got != "\u200f<b>a&lt;b*c</b>\n\u200f<code>1.2.3.4</code>" {
+		t.Errorf("%q", got)
+	}
+	if got := render("bale", text); got != "\u200f*a<b∗c*\n\u200f1.2.3.4" {
+		t.Errorf("%q", got)
+	}
+}
+
 func TestServerAlerts(t *testing.T) {
 	now := time.Now()
 	out := uint64(85)
 	srv := func(id int64, status string) hetzner.Server { return hetzner.Server{ID: id, Name: fmt.Sprint("s", id), Status: status} }
-	seen, got := serverAlerts("P", nil, []hetzner.Server{srv(1, "running"), srv(2, "off")}, now)
+	seen, got := serverAlerts(accounts.Account{ID: "p", Name: "P"}, nil, []hetzner.Server{srv(1, "running"), srv(2, "off")}, now)
 	if len(got) != 0 {
 		t.Fatal("the first look is not news", got)
 	}
-	seen, got = serverAlerts("P", seen, []hetzner.Server{srv(1, "stopping"), srv(2, "off")}, now)
+	seen, got = serverAlerts(accounts.Account{ID: "p", Name: "P"}, seen, []hetzner.Server{srv(1, "stopping"), srv(2, "off")}, now)
 	if len(got) != 0 {
 		t.Fatal(got)
 	}
 	busy := srv(3, "running")
 	busy.IncludedTraffic, busy.OutgoingTraffic = 100, &out
-	_, got = serverAlerts("P", seen, []hetzner.Server{srv(1, "off"), busy}, now)
+	_, got = serverAlerts(accounts.Account{ID: "p", Name: "P"}, seen, []hetzner.Server{srv(1, "off"), busy}, now)
 	all := fmt.Sprint(got)
-	if len(got) != 4 || !strings.Contains(all, "«s1» خاموش") || !strings.Contains(all, "«s3» ساخته") || !strings.Contains(all, "traffic80:3") || !strings.Contains(all, "«s2» حذف") {
+	if len(got) != 4 || !strings.Contains(all, bold("s1")+" خاموش") || !strings.Contains(all, bold("s3")+" ساخته") || !strings.Contains(all, "traffic80:3") || !strings.Contains(all, bold("s2")+" حذف") {
 		t.Fatal(all)
 	}
 }

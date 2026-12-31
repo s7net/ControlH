@@ -26,6 +26,10 @@ and runs it.
   visibility, versioning, CORS, lifecycle and policy.
 - **Admins with limited access:** choose which projects each admin sees, and
   whether they can change anything or only look.
+- **CDN only:** let the panel answer only visitors who come through your CDN.
+- **HTTPS:** get a free certificate from Let's Encrypt, or use a Cloudflare Origin
+  certificate or your own.
+- **Server console:** see the server's screen and type into it from the browser.
 - **Passkeys:** sign in with a fingerprint, face or device PIN.
 - **Proxy:** send Hetzner requests through a proxy, for the whole panel or for one
   project.
@@ -51,14 +55,33 @@ It installs the `ctld` command and opens its menu.
 There is no file to edit. If you lose the link before using it, run
 `sudo ctld setup` to see it again.
 
-The panel uses plain HTTP. Before you use it over the internet, put it behind a
-reverse proxy with HTTPS, such as Caddy or nginx. The setup link then works with
-your own domain in place of the IP address and port.
+## HTTPS
+
+The panel starts on plain HTTP. Before you use it over the internet, open the key
+icon at the top, go to **HTTPS** and choose where the certificate comes from:
+
+- **Let's Encrypt:** point a domain to the server, open ports 80 and 443, and
+  enter the domain. The panel gets the certificate and renews it.
+- **Cloudflare Origin certificate:** in Cloudflare open **SSL/TLS → Origin Server
+  → Create Certificate** and paste both parts into the panel. Set the SSL/TLS mode
+  to **Full (strict)** and keep the DNS record proxied. Browsers trust this
+  certificate only through Cloudflare.
+- **My own certificate:** paste the certificate chain and its private key.
+
+HTTPS answers on port 443 unless you choose another, and the old address then
+forwards to it. If you cannot open the panel afterwards, run `sudo ctld https-off`.
+
+A reverse proxy such as Caddy or nginx works too. Then leave HTTPS off in the
+panel.
 
 ## Admins, passkeys and Object Storage
 
 - Open the key icon at the top to add admins and passkeys. Only the first
   account, the owner, can add projects, admins and S3 keys.
+- The same page can limit the panel to visitors who come through Cloudflare,
+  Fastly, Amazon CloudFront or your own IP ranges. Turn it on while you have the
+  panel open through the CDN. If you lock yourself out, run
+  `sudo ctld allow-all`.
 - Passkeys need HTTPS and a domain name. Browsers do not offer them on a plain
   HTTP address.
 - Object Storage needs its own keys. In the Hetzner console, open the project,
@@ -84,6 +107,8 @@ same thing:
 | `ctld install [branch]` | Install the panel and print its setup link |
 | `ctld setup` | Show the setup link again |
 | `ctld env` | Edit the settings file, then restart if you want |
+| `ctld allow-all` | Let every IP address reach the panel again |
+| `ctld https-off` | Turn off HTTPS if you cannot open the panel |
 | `ctld dir` | Print the panel's folder |
 | `ctld uninstall` | Delete the panel, its data and the `ctld` command |
 | `ctld help` | Show every command |
@@ -144,6 +169,9 @@ Everything is in the folder that `ctld dir` prints:
 | --- | --- |
 | `.env` | Port, bind address and proxy. The file explains every setting. |
 | `data/accounts.json` | Projects and their API tokens, readable by root only |
+| `data/users.json` | Admins with limited access and all passkeys |
+| `data/tls/` | HTTPS settings, certificate and private key |
+| `data/ip-ranges/*.txt` | IP ranges of each CDN, one per line. Restart after editing by hand. |
 | `data/admin.json` | Your username and a hash of your password |
 
 **Lost password:** run `sudo ctld env`, set `ADMIN_PASSWORD` and restart. Then

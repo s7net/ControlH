@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { API, CATALOG_CACHE, notifyChanged, session, takeFleetDirty } from '../api'
-import { useAccounts } from '../accounts'
+import { useAccounts, Writer } from '../accounts'
 import { copyText, useAsync, useIsDesktop, useOnChanged } from '../hooks'
 import { Ic } from '../icons'
 import { TopBar } from '../components/topbar'
@@ -161,7 +161,7 @@ export default function FloatingIPs() {
                 <p className="t2" style={{ fontSize: 13.5, lineHeight: 1.55, margin: '8px 0 0' }}>
                   Allocate a static IPv4 or IPv6 Floating IP and move it instantly between servers in this Hetzner project.
                 </p>
-                <button
+                <Writer><button
                   type="button"
                   className="btn btn-pri"
                   style={{ height: 48, padding: '0 20px', marginTop: 20 }}
@@ -169,7 +169,7 @@ export default function FloatingIPs() {
                 >
                   <Ic.Plus />
                   Create Floating IP
-                </button>
+                </button></Writer>
               </div>
             </section>
           ) : (
@@ -242,7 +242,7 @@ export default function FloatingIPs() {
                     )}
                   </label>
                   {!desktop && (
-                    <button
+                    <Writer><button
                       type="button"
                       className="btn btn-pri"
                       style={{ height: 44, padding: '0 14px', flex: 'none' }}
@@ -250,7 +250,7 @@ export default function FloatingIPs() {
                     >
                       <Ic.Plus />
                       New
-                    </button>
+                    </button></Writer>
                   )}
                 </div>
 
@@ -278,7 +278,7 @@ export default function FloatingIPs() {
                 </div>
 
                 {desktop && (
-                  <button
+                  <Writer><button
                     type="button"
                     className="btn btn-pri"
                     style={{ marginLeft: 'auto', height: 44, padding: '0 22px' }}
@@ -286,7 +286,7 @@ export default function FloatingIPs() {
                   >
                     <Ic.Plus />
                     New Floating IP
-                  </button>
+                  </button></Writer>
                 )}
               </section>
 
@@ -725,6 +725,7 @@ function FloatingIPDetailSheet({
     setConfirmDel(false)
   }, [item?.id, item?.serverId, item?.name, item?.description])
 
+  const { canWrite } = useAccounts()
   if (!item) return null
 
   const px = desktop ? 28 : 16
@@ -830,6 +831,7 @@ function FloatingIPDetailSheet({
         </button>
       </div>
 
+      <fieldset className="plain" disabled={!canWrite}>
       {/* 01 Address & Assignment */}
       <section style={{ padding: `20px ${px}px 0` }}>
         <Sec title="Address & assignment" />
@@ -971,6 +973,7 @@ function FloatingIPDetailSheet({
           </div>
         </div>
       </section>
+      </fieldset>
     </Overlay>
   )
 }

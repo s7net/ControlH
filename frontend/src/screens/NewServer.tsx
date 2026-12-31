@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { API, CATALOG_CACHE, notifyChanged } from '../api'
 import { useAsync, useIsDesktop } from '../hooks'
+import { leaving } from '../motion'
+import type { Row } from '../api'
+import { FieldInput, type Field } from '../components/form'
+import { useLook } from './Resource'
 import { Ic } from '../icons'
 import { Flag, Sw } from '../components/ui'
 import { useToast } from '../components/toast'
@@ -16,6 +20,10 @@ const shortFp = (fp: string) => {
   if (m) return `${m[0].slice(0, 13)}…${m[0].slice(-4)}`
   return fp.length > 18 ? `${fp.slice(0, 10)}…${fp.slice(-4)}` : fp
 }
+
+const EXTRA_LISTS = ['networks', 'firewalls', 'volumes', 'primary_ips', 'placement_groups']
+const NO_EXTRA = { networks: [] as number[], firewalls: [] as number[], volumes: [] as number[], primaryIpv4: 0 as number | string, primaryIpv6: 0 as number | string, placementGroup: 0 as number | string, labels: '' }
+type Extra = typeof NO_EXTRA
 
 /**
  * 08 / 13 · New server — location, image, type, networking, ssh keys and
@@ -43,6 +51,7 @@ export default function NewServer() {
   const [startAfter, setStartAfter] = useState(true)
   const [enableIpv4, setEnableIpv4] = useState(true)
   const [enableIpv6, setEnableIpv6] = useState(true)
+  const [extra, setExtra] = useState<Extra>(NO_EXTRA)
   const [busy, setBusy] = useState(false)
 
   const location = catalog?.locations.find((l) => l.name === loc) ?? catalog?.locations[0]
@@ -82,7 +91,29 @@ export default function NewServer() {
   // the create call instead of nagging while the user types
   const cleanedName = name.replace(/^[.-]+/, '').replace(/[.-]+$/, '')
   const nameValid = validServerName(cleanedName)
-  const hasPublicNet = enableIpv4 || enableIpv6
+  const look = useLook(EXTRA_LISTS)
+  // Primary IPs and volumes only work in their own location
+  const here = (r: Row) => r.location?.name === location?.name
+  const freeIps = (type: string) => (look.primary_ips ?? []).filter((r) => r.type === type && !r.assignee_id && here(r))
+  const freeVolumes = (look.volumes ?? []).filter((r) => !r.server && here(r))
+  const named = (rows: Row[]) => rows.map((r) => ({ value: r.id, label: r.ip ? `${r.name} · ${r.ip}` : r.size ? `${r.name} · ${r.size} GB` : r.name }))
+  const extraFields: Field[] = [
+    { key: 'networks', label: 'Private networks', kind: 'multi', options: named((look.networks ?? []).filter((r) => r.subnets?.length)) },
+    { key: 'firewalls', label: 'Firewalls', kind: 'multi', options: named(look.firewalls ?? []) },
+    { key: 'volumes', label: `Volumes in ${locCodeName}`, kind: 'multi', options: named(freeVolumes) },
+    ...(enableIpv4 ? [{ key: 'primaryIpv4', label: 'IPv4 address', kind: 'select', options: [{ value: 0, label: 'New address' }, ...named(freeIps('ipv4'))] } as Field] : []),
+    ...(enableIpv6 ? [{ key: 'primaryIpv6', label: 'IPv6 address', kind: 'select', options: [{ value: 0, label: 'New address' }, ...named(freeIps('ipv6'))] } as Field] : []),
+    { key: 'placementGroup', label: 'Placement group', kind: 'select', options: [{ value: 0, label: 'None' }, ...named(look.placement_groups ?? [])] },
+    { key: 'labels', label: 'Labels, one per line', kind: 'lines', optional: true, placeholder: 'env=prod' },
+  ]
+  const extraSection = (
+    <div className="extras">
+      {extraFields.map((f) => (
+        <FieldInput key={f.key} field={f} value={extra[f.key as keyof Extra]} onChange={(v) => setExtra((x) => ({ ...x, [f.key]: v }))} />
+      ))}
+    </div>
+  )
+  const hasPublicNet = enableIpv4 || enableIpv6 || extra.networks.length > 0
   // the first missing piece, shown next to the disabled Create button
   const missing = !selectedType
     ? 'Pick an available type'
@@ -93,7 +124,7 @@ export default function NewServer() {
         : !nameValid
           ? 'Fix the name'
           : !hasPublicNet
-            ? 'Keep IPv4 or IPv6 on'
+            ? 'Keep IPv4 or IPv6 on, or pick a network'
             : ''
   const ready = !missing && !busy
 
@@ -121,6 +152,19 @@ export default function NewServer() {
         backups,
         enableIpv4,
         enableIpv6,
+        networks: extra.networks,
+        firewalls: extra.firewalls,
+        // what was picked before the location changed is no longer offered
+        volumes: extra.volumes.filter((id) => freeVolumes.some((r) => r.id === id)),
+        primaryIpv4: enableIpv4 && freeIps('ipv4').some((r) => String(r.id) === String(extra.primaryIpv4)) ? Number(extra.primaryIpv4) : 0,
+        primaryIpv6: enableIpv6 && freeIps('ipv6').some((r) => String(r.id) === String(extra.primaryIpv6)) ? Number(extra.primaryIpv6) : 0,
+        placementGroup: Number(extra.placementGroup),
+        labels: Object.fromEntries(
+          extra.labels.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+            const i = l.indexOf('=')
+            return i < 0 ? [l, ''] : [l.slice(0, i).trim(), l.slice(i + 1).trim()]
+          }),
+        ),
       })
       toast.trackAction(`Building ${cleanedName}`, result.action)
       notifyChanged()
@@ -172,7 +216,7 @@ export default function NewServer() {
               key={l.name}
               type="button"
               onClick={() => setLoc(l.name)}
-              style={{ position: 'relative', height: 92, padding: 12, textAlign: 'left', border: `1px solid ${on ? 'var(--sel)' : 'var(--line2)'}`, background: on ? 'var(--sel-dim)' : 'var(--bg)' }}
+              style={{ position: 'relative', height: 92, padding: 12, textAlign: 'left', border: `1px solid ${on ? 'var(--sel)' : 'var(--line2)'}`, background: on ? 'var(--sel-dim)' : 'var(--field)' }}
             >
               <span className="num" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 20 }}>{l.code}<Flag country={l.country} size={24} /></span>
               <span className="t2" style={{ display: 'block', fontSize: 12, marginTop: 6 }}>{l.city}, {l.country}</span>
@@ -197,7 +241,7 @@ export default function NewServer() {
               key={l.name}
               type="button"
               onClick={() => setLoc(l.name)}
-              style={{ position: 'relative', height: 104, padding: 12, textAlign: 'left', border: `1px solid ${on ? 'var(--sel)' : 'var(--line2)'}`, background: on ? 'var(--sel-dim)' : 'var(--bg)' }}
+              style={{ position: 'relative', height: 104, padding: 12, textAlign: 'left', border: `1px solid ${on ? 'var(--sel)' : 'var(--line2)'}`, background: on ? 'var(--sel-dim)' : 'var(--field)' }}
             >
               <span className="num" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 22 }}>{l.code}<Flag country={l.country} size={28} /></span>
               <span className="t2" style={{ display: 'block', fontSize: 13, marginTop: 6 }}>{l.city}, {l.country}</span>
@@ -220,7 +264,7 @@ export default function NewServer() {
             <button
               key={t}
               className="m"
-              style={{ height: 42, textAlign: 'center', fontSize: 12, letterSpacing: '.1em', background: on ? 'var(--fg)' : 'var(--bg)', color: on ? 'var(--bg)' : 'var(--t2)' }}
+              style={{ height: 42, textAlign: 'center', fontSize: 12, letterSpacing: '.1em', background: on ? 'var(--seg)' : 'var(--card)', color: on ? 'var(--fg)' : 'var(--t2)' }}
               aria-pressed={on}
               onClick={() => {
                 setTier(t)
@@ -380,11 +424,12 @@ export default function NewServer() {
   if (desktop) {
     return (
       <div className="page page--d" style={{ minHeight: '100vh' }}>
-        <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim2)', zIndex: 30 }} onClick={() => navigate('/')} />
+        <div ref={leaving} className="veil" style={{ position: 'fixed', inset: 0, background: 'var(--scrim2)', zIndex: 30 }} onClick={() => navigate('/')} />
         <div
           role="dialog"
           aria-label="New server"
-          className="sheet-scroll"
+          className="sheet-scroll pop"
+          ref={leaving}
           style={{
             position: 'fixed',
             top: '5vh',
@@ -418,6 +463,10 @@ export default function NewServer() {
               <section>
                 <SectionNo title="SSH keys" />
                 {sshSection}
+              </section>
+              <section>
+                <SectionNo title="Network and storage" />
+                {extraSection}
               </section>
               <section>
                 <SectionNo title="Name" />
@@ -564,7 +613,7 @@ export default function NewServer() {
         </div>
         {!hasPublicNet && (
           <div className="m" style={{ fontSize: 12, color: 'var(--accent-soft)', marginTop: 8, lineHeight: 1.5 }}>
-            Without a public IP the server needs a private network — not available here yet.
+            Without a public IP the server needs a private network. Pick one below.
           </div>
         )}
       </section>
@@ -575,6 +624,12 @@ export default function NewServer() {
           </h2>
         </div>
         {sshSection}
+        <div className="sec" style={{ marginTop: 32 }}>
+          <h2>
+            Network and storage
+          </h2>
+        </div>
+        {extraSection}
         <div className="sec" style={{ marginTop: 32 }}>
           <h2>
             Details

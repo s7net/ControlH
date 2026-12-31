@@ -178,6 +178,13 @@ export interface CreateRequest {
   backups: boolean
   enableIpv4: boolean
   enableIpv6: boolean
+  primaryIpv4: number
+  primaryIpv6: number
+  networks: number[]
+  volumes: number[]
+  firewalls: number[]
+  placementGroup: number
+  labels: Record<string, string>
 }
 
 export interface CreateResult {

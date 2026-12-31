@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { API, CATALOG_CACHE, notifyChanged } from '../api'
 import { useAsync, useIsDesktop } from '../hooks'
+import { leaving } from '../motion'
 import { Ic } from '../icons'
 import { Sw } from '../components/ui'
 import { ErrorPanel } from '../components/states'
@@ -163,7 +164,7 @@ export default function Rescale() {
                 key={t}
                 type="button"
                 className="m"
-                style={{ height: 42, textAlign: 'center', fontSize: 12, letterSpacing: '.1em', background: on ? 'var(--fg)' : 'var(--bg)', color: on ? 'var(--bg)' : 'var(--t2)' }}
+                style={{ height: 42, textAlign: 'center', fontSize: 12, letterSpacing: '.1em', background: on ? 'var(--seg)' : 'var(--card)', color: on ? 'var(--fg)' : 'var(--t2)' }}
                 aria-pressed={on}
                 onClick={() => {
                   setTier(t)
@@ -280,11 +281,12 @@ export default function Rescale() {
   if (desktop) {
     return (
       <div className="page page--d" style={{ minHeight: '100vh' }}>
-        <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim2)', zIndex: 30 }} onClick={back} />
+        <div ref={leaving} className="veil" style={{ position: 'fixed', inset: 0, background: 'var(--scrim2)', zIndex: 30 }} onClick={back} />
         <aside
           role="dialog"
           aria-label={`Rescale ${detail.name}`}
-          className="sheet-scroll"
+          className="sheet-scroll slide"
+          ref={leaving}
           style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: 640, background: 'var(--panel)', borderLeft: '1px solid var(--line3)', zIndex: 40, overflowY: 'auto' }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 28px 0' }}>

@@ -8,6 +8,7 @@ import { Sw } from '../../components/ui'
 import { Overlay } from '../../components/sheets'
 import { BTN, ConfirmDialog, DialogButtons } from '../../components/confirm'
 import { ImagePicker, imageRef } from '../../components/images'
+import { FormDialog, FieldInput } from '../../components/form'
 import { useToast } from '../../components/toast'
 import type { Catalog, ServerDetail } from '../../types'
 
@@ -39,7 +40,7 @@ export default function Manage({
   const navigate = useNavigate()
   const toast = useToast()
   const catalog = useAsync<Catalog>(() => API.catalog(), [], { cache: CATALOG_CACHE })
-  const [dialog, setDialog] = useState<null | 'rebuild' | 'iso' | 'snapshot' | 'password'>(null)
+  const [dialog, setDialog] = useState<null | 'rebuild' | 'iso' | 'snapshot' | 'password' | 'rescue'>(null)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [rootPassword, setRootPassword] = useState('')
 
@@ -72,23 +73,15 @@ export default function Manage({
   const backupPct = catalog.data?.backupPercent ? Number(catalog.data.backupPercent) : 20
 
   const askRescue = () =>
-    setConfirm(
-      detail.rescue
-        ? {
+    !detail.rescue
+      ? setDialog('rescue')
+      : setConfirm({
             eyebrow: 'Rescue mode',
             title: `Turn off rescue for ${detail.name}?`,
             body: 'The next reboot starts the installed system again.',
             label: 'Turn off',
             go: () => void run('Disabling rescue for', 'disable_rescue'),
-          }
-        : {
-            eyebrow: 'Rescue mode',
-            title: `Turn on rescue for ${detail.name}?`,
-            body: 'The next reboot starts a Linux rescue system instead of your OS. Reboot the server to enter it. Without an SSH key a root password is shown once.',
-            label: 'Turn on',
-            go: () => void run('Enabling rescue for', 'enable_rescue', { type: 'linux64' }).then((res) => res && showPassword(res.rootPassword)),
-          },
-    )
+          })
 
   const askBackups = () =>
     setConfirm(
@@ -147,6 +140,7 @@ export default function Manage({
       </Group>
 
       <Group title="Access">
+        <Row icon={<Ic.Chip />} title="Console" sub="Screen and keyboard in your browser" chevron onClick={() => navigate(`/servers/${detail.id}/console`)} />
         <Row
           icon={<Ic.Rescue />}
           title="Rescue mode"
@@ -196,6 +190,20 @@ export default function Manage({
         {confirm?.body}
       </ConfirmDialog>
 
+      {dialog === 'rescue' && (
+        <FormDialog
+          title={`Turn on rescue for ${detail.name}?`}
+          note="The next reboot starts a Linux rescue system instead of your OS. Reboot the server to enter it."
+          fields={[{ key: 'keys', label: 'SSH keys', kind: 'multi', optional: true, options: (catalog.data?.sshKeys ?? []).map((k) => ({ value: k.id, label: k.name })), hint: 'With none picked, Hetzner makes a root password and the panel shows it once.' }]}
+          submitLabel="Turn on"
+          onClose={() => setDialog(null)}
+          onSubmit={async (v) => {
+            setDialog(null)
+            const res = await run('Enabling rescue for', 'enable_rescue', { type: 'linux64', ssh_keys: v.keys })
+            if (res) showPassword(res.rootPassword)
+          }}
+        />
+      )}
       <RebuildDialog
         open={dialog === 'rebuild'}
         onClose={() => setDialog(null)}
@@ -425,12 +433,14 @@ function RebuildDialog({
   const toast = useToast()
   const desktop = useIsDesktop()
   const [image, setImage] = useState('')
+  const [userData, setUserData] = useState('')
   const [busy, setBusy] = useState(false)
   const [sure, setSure] = useState(false)
 
   useEffect(() => {
     if (!open) {
       setImage('')
+      setUserData('')
       setSure(false)
     }
   }, [open])
@@ -442,7 +452,7 @@ function RebuildDialog({
   const rebuild = async () => {
     if (!image || busy) return
     setBusy(true)
-    const res = await toast.runTracked(`Rebuilding ${detail.name}`, API.action(detail.id, 'rebuild', { image }))
+    const res = await toast.runTracked(`Rebuilding ${detail.name}`, API.action(detail.id, 'rebuild', { image, ...(userData.trim() && { user_data: userData }) }))
     setBusy(false)
     if (res) onDone(res.rootPassword)
   }
@@ -466,6 +476,9 @@ function RebuildDialog({
         ) : (
           <div className="skel" style={{ height: 180 }} />
         )}
+        <div style={{ marginTop: 16 }}>
+          <FieldInput field={{ key: 'user_data', label: 'Cloud-init user data', kind: 'lines', optional: true, placeholder: '#cloud-config' }} value={userData} onChange={(v) => setUserData(String(v))} />
+        </div>
         {sure && chosen && (
           <p style={{ fontSize: 13.5, lineHeight: 1.5, color: 'var(--warn-text)', margin: '14px 0 0' }}>
             Everything on {detail.name}'s disk is replaced by <b>{chosen.description || chosen.name || `#${chosen.id}`}</b>. Press again to rebuild.

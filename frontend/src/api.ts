@@ -276,11 +276,27 @@ export interface Me {
   readOnly: boolean
   projects: string[]
 }
+export interface Allow {
+  /** '' = every address may reach the panel */
+  mode: string
+  ranges: Record<string, string>
+  builtin: Record<string, string>
+}
 export type PanelUser = Omit<Me, 'owner'>
 
 const enc = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 const dec = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
 const cancelled = () => new Error('No passkey was used.')
+
+/** HTTPS for the panel. mode '' = off */
+export interface Tls {
+  mode: '' | 'letsencrypt' | 'cloudflare' | 'custom'
+  domain: string
+  port: number
+  running: boolean
+  expires: string | null
+  names: string[] | null
+}
 
 export const Access = {
   me: () => api<Me>('GET', '/api/auth/me'),
@@ -288,6 +304,10 @@ export const Access = {
   saveUser: (id: string, req: { username: string; password: string; readOnly: boolean; projects: string[] }) =>
     id ? api('PUT', `/api/users/${id}`, req) : api('POST', '/api/users', req),
   removeUser: (id: string) => api('DELETE', `/api/users/${id}`),
+  allow: () => api<Allow>('GET', '/api/allow'),
+  setAllow: (mode: string, ranges: string) => api('PUT', '/api/allow', { mode, ranges }),
+  tls: () => api<Tls>('GET', '/api/tls'),
+  setTls: (req: Pick<Tls, 'mode' | 'domain' | 'port'> & { cert: string; key: string }) => api('PUT', '/api/tls', req),
   passkeys: () => api<{ passkeys: { id: string; name: string; host: string; created: string }[] }>('GET', '/api/passkeys').then((r) => r.passkeys ?? []),
   removePasskey: (id: string) => api('DELETE', `/api/passkeys/${encodeURIComponent(id)}`),
   /** false over plain HTTP: browsers offer passkeys only on HTTPS and localhost */

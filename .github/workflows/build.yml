@@ -65,6 +65,13 @@ jobs:
           test "$(post setup)" = 403
           test "$(post auth/login)" = 200
           ! grep -q "$(jq -r .token <<< "$body")" log
+          # HTTPS with a pasted certificate, on the running panel
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=ci -addext subjectAltName=DNS:localhost -keyout key.pem -out cert.pem 2> /dev/null
+          token=$(curl -s -H 'Content-Type: application/json' -d "$body" "$api/auth/login" | jq -r .token)
+          jq -n --rawfile cert cert.pem --rawfile key key.pem '{mode: "custom", port: 8443, cert: $cert, key: $key}' > tls.json
+          curl -fsS -X PUT -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d @tls.json "$api/tls"
+          curl -fsS --cacert cert.pem https://localhost:8443/api/health
+          curl -fsS --cacert cert.pem -H "Authorization: Bearer $token" https://localhost:8443/api/tls | jq -e '.running and .names == ["localhost"]'
 
       - name: Update release tag
         run: |

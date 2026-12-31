@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { API, activeAccount, cache, session } from '../api'
+import { useAccounts, Writer } from '../accounts'
 import { useAsync, useIsDesktop, useOnChanged } from '../hooks'
+import { leaving } from '../motion'
 import { Ic } from '../icons'
 import { ErrorPanel, SkeletonFleet } from '../components/states'
 import { TopBar } from '../components/topbar'
@@ -26,6 +28,7 @@ export default function ServerDetail() {
   const navigate = useNavigate()
   const desktop = useIsDesktop()
 
+  const { canWrite } = useAccounts()
   const [overlay, setOverlay] = useState<null | 'power' | 'delete'>(null)
 
   // The fleet list already carries this server — seed the sheet from it so
@@ -103,7 +106,7 @@ export default function ServerDetail() {
       {tab === 'overview' && <Overview detail={detail} desktop={desktop} onPower={() => setOverlay('power')} m={metrics.data} />}
       {tab === 'metrics' && <Metrics serverId={serverId} detail={detail} desktop={desktop} />}
       {tab === 'network' && <Network detail={detail} desktop={desktop} onChanged={reload} />}
-      {tab === 'manage' && (
+      {tab === 'manage' && canWrite && (
         <Manage
           detail={detail}
           onChanged={reload}
@@ -123,11 +126,12 @@ export default function ServerDetail() {
         <div aria-hidden="true" inert>
           <Servers />
         </div>
-        <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim2)', zIndex: 30 }} onClick={close} />
+        <div ref={leaving} className="veil" style={{ position: 'fixed', inset: 0, background: 'var(--scrim2)', zIndex: 30 }} onClick={close} />
         <aside
           role="dialog"
           aria-label={detail.name}
-          className="sheet-scroll"
+          className="sheet-scroll slide"
+          ref={leaving}
           style={{
             position: 'fixed',
             top: 0,
@@ -152,10 +156,10 @@ export default function ServerDetail() {
                 </span>
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
-                <button type="button" className="btn btn-line" onClick={() => setOverlay('power')}>
+                <Writer><button type="button" className="btn btn-line" onClick={() => setOverlay('power')}>
                   <Ic.Power />
                   Power
-                </button>
+                </button></Writer>
                 <button type="button" className="btn btn-ico btn-line" aria-label="Close" onClick={close}>
                   <Ic.X />
                 </button>
@@ -171,13 +175,13 @@ export default function ServerDetail() {
             </div>
           </div>
           <nav aria-label="Server sections" style={{ display: 'flex', gap: 28, padding: '0 28px', marginTop: 14, borderBottom: '1px solid var(--line)' }}>
-            {TABS.map((t) => (
+            {TABS.filter((t) => t !== 'manage' || canWrite).map((t) => (
               <button key={t} type="button" aria-current={t === tab ? 'page' : undefined} className={t === tab ? 'tab tab-on' : 'tab'} onClick={() => navigate(`/servers/${serverId}/${t}`, { replace: true })}>
                 {t.charAt(0).toUpperCase() + t.slice(1)}
               </button>
             ))}
           </nav>
-          <div style={{ paddingBottom: 40 }}>{tabContent}</div>
+          <div key={tab} className="enter" style={{ paddingBottom: 40 }}>{tabContent}</div>
         </aside>
 
         <PowerSheet
@@ -214,10 +218,10 @@ export default function ServerDetail() {
         </button>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
           <h1 style={{ flex: 1, minWidth: 0, margin: 0, fontSize: 28, fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1.15, overflowWrap: 'anywhere' }}>{detail.name}</h1>
-          <button type="button" className="btn" style={{ flex: 'none', height: 40 }} onClick={() => setOverlay('power')}>
+          <Writer><button type="button" className="btn" style={{ flex: 'none', height: 40 }} onClick={() => setOverlay('power')}>
             <Ic.Power />
             Power
-          </button>
+          </button></Writer>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 13 }}>
           <span className={shape.sq} style={{ width: 8, height: 8, flex: 'none' }} />
@@ -230,13 +234,13 @@ export default function ServerDetail() {
         </div>
       </div>
       <nav aria-label="Server sections" className="hscroll" style={{ display: 'flex', gap: 22, padding: '0 16px', marginTop: 10, borderBottom: '1px solid var(--line)' }}>
-        {TABS.map((t) => (
+        {TABS.filter((t) => t !== 'manage' || canWrite).map((t) => (
           <button key={t} type="button" aria-current={t === tab ? 'page' : undefined} className={t === tab ? 'tab tab-on' : 'tab'} onClick={() => navigate(`/servers/${serverId}/${t}`, { replace: true })}>
             {t.charAt(0).toUpperCase() + t.slice(1)}
           </button>
         ))}
       </nav>
-      <div style={{ paddingBottom: 48 }}>{tabContent}</div>
+      <div key={tab} className="enter" style={{ paddingBottom: 48 }}>{tabContent}</div>
 
       <PowerSheet open={overlay === 'power'} onClose={() => setOverlay(null)} detail={detail} onSent={reload} />
       <DeleteSheet open={overlay === 'delete'} onClose={() => setOverlay(null)} detail={detail} onDeleted={() => navigate('/')} />

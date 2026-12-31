@@ -15,12 +15,13 @@ func RegisterRoutes(app *fiber.App) {
 
 	api := app.Group("/api")
 
-	// public
-	api.Post("/auth/login", handlers.Login)
-	api.Post("/setup", handlers.Setup)
+	// public; wrong passwords and passkeys count together, right ones do not
+	attempts := middlewares.Attempts(10, true)
+	api.Post("/auth/login", attempts, handlers.Login)
+	api.Post("/setup", attempts, handlers.Setup)
 	api.Get("/health", handlers.Health)
-	api.Post("/auth/passkey/start", handlers.PasskeyLoginStart)
-	api.Post("/auth/passkey", handlers.PasskeyLogin)
+	api.Post("/auth/passkey/start", middlewares.Attempts(60, false), handlers.PasskeyLoginStart)
+	api.Post("/auth/passkey", attempts, handlers.PasskeyLogin)
 
 	// session required
 	auth := api.Group("", middlewares.Auth)
@@ -35,6 +36,10 @@ func RegisterRoutes(app *fiber.App) {
 	auth.Post("/users", middlewares.Owner, handlers.UserSave)
 	auth.Put("/users/:id", middlewares.Owner, handlers.UserSave)
 	auth.Delete("/users/:id", middlewares.Owner, handlers.UserDelete)
+	auth.Get("/allow", middlewares.Owner, handlers.AllowGet)
+	auth.Put("/allow", middlewares.Owner, handlers.AllowSet)
+	auth.Get("/tls", middlewares.Owner, handlers.TLSGet)
+	auth.Put("/tls", middlewares.Owner, handlers.TLSSet)
 
 	auth.Get("/accounts", handlers.AccountsList)
 	auth.Post("/accounts", middlewares.Owner, handlers.AccountAdd)

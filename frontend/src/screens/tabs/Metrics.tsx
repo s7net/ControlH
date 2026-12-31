@@ -49,8 +49,8 @@ export default function Metrics({ serverId, detail, desktop }: { serverId: numbe
                   textAlign: 'center',
                   fontSize: 12,
                   letterSpacing: '.1em',
-                  background: on ? 'var(--fg)' : 'var(--bg)',
-                  color: on ? 'var(--bg)' : 'var(--t2)',
+                  background: on ? 'var(--seg)' : 'var(--card)',
+                  color: on ? 'var(--fg)' : 'var(--t2)',
                 }}
                 onClick={() => {
                   setRange(k)

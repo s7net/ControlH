@@ -115,6 +115,7 @@ export function CpuBars({
         <span key={top} style={{ position: 'absolute', left: 0, right: 0, top: `${top}%`, borderTop: '1px solid var(--gridline)' }} />
       ))}
       <div
+        className="bars"
         style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'flex-end', gap: 2, cursor: onPick ? 'crosshair' : undefined }}
         onClick={onPick ? (e) => onPick(pickAt(e, series.length)) : undefined}
         onPointerMove={onPick ? (e) => e.pointerType === 'mouse' && onPick(pickAt(e, series.length)) : undefined}
@@ -133,8 +134,8 @@ export function CpuBars({
         ))}
       </div>
       {children}
-      <span className="m t3" style={{ position: 'absolute', right: 0, top: -2, fontSize: 12, background: 'var(--bg)', paddingLeft: 4 }}>100</span>
-      <span className="m t3" style={{ position: 'absolute', right: 0, top: 'calc(50% - 6px)', fontSize: 12, background: 'var(--bg)', paddingLeft: 4 }}>50</span>
+      <span className="m t3" style={{ position: 'absolute', right: 0, top: -2, fontSize: 12, background: 'var(--under, var(--bg))', paddingLeft: 4 }}>100</span>
+      <span className="m t3" style={{ position: 'absolute', right: 0, top: 'calc(50% - 6px)', fontSize: 12, background: 'var(--under, var(--bg))', paddingLeft: 4 }}>50</span>
     </div>
   )
 }
@@ -192,9 +193,9 @@ export function MirrorBars({
       onPointerMove={onPick ? (e) => e.pointerType === 'mouse' && onPick(pickAt(e, n)) : undefined}
       onPointerLeave={onPick ? (e) => e.pointerType === 'mouse' && onPick(null) : undefined}
     >
-      <div style={{ height, display: 'flex', alignItems: 'flex-end', gap: 2 }}>{bars(up, upColor, true)}</div>
+      <div className="bars" style={{ height, display: 'flex', alignItems: 'flex-end', gap: 2 }}>{bars(up, upColor, true)}</div>
       <div style={{ height: 1, background: 'var(--line4)' }} />
-      <div style={{ height, display: 'flex', alignItems: 'flex-start', gap: 2 }}>{bars(down, downColor, false)}</div>
+      <div className="bars bars-down" style={{ height, display: 'flex', alignItems: 'flex-start', gap: 2 }}>{bars(down, downColor, false)}</div>
     </div>
   )
 }

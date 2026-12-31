@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Access, session, type PanelUser } from '../api'
+import { Access, session, type Allow, type PanelUser, type Tls } from '../api'
 import { useAccounts } from '../accounts'
 import { useAsync, useIsDesktop } from '../hooks'
 import { Ic } from '../icons'
-import { FormDialog, type Field, type Values } from '../components/form'
+import { FieldInput, FormDialog, type Field, type Values } from '../components/form'
 import { ErrorPanel } from '../components/states'
 import { useToast } from '../components/toast'
 import { TopBar } from '../components/topbar'
@@ -30,6 +30,8 @@ export default function AccessPage() {
   const me = useAsync(() => Access.me(), [])
   const owner = !!me.data?.owner
   const users = useAsync(() => Access.users(), [owner], { skip: !owner })
+  const allow = useAsync(() => Access.allow(), [owner], { skip: !owner })
+  const tls = useAsync(() => Access.tls(), [owner], { skip: !owner })
   const keys = useAsync(() => Access.passkeys(), [])
 
   const editUser = (u?: PanelUser) =>
@@ -47,7 +49,11 @@ export default function AccessPage() {
     })
 
   const reload = () => {
-    if (owner) users.reload(true)
+    if (owner) {
+      users.reload(true)
+      allow.reload(true)
+      tls.reload(true)
+    }
     keys.reload(true)
   }
 
@@ -124,6 +130,8 @@ export default function AccessPage() {
             )}
           </div>
         </section>
+        {owner && tls.data && <Https key={tls.data.mode + tls.data.expires} data={tls.data} onSaved={() => tls.reload(true)} />}
+        {owner && allow.data && <AllowOnly key={allow.data.mode} data={allow.data} onSaved={reload} />}
       </div>
       {form && (
         <FormDialog
@@ -142,5 +150,157 @@ export default function AccessPage() {
         />
       )}
     </div>
+  )
+}
+
+const CDNS = [
+  { value: '', label: 'Everyone' },
+  { value: 'cloudflare', label: 'Cloudflare' },
+  { value: 'fastly', label: 'Fastly' },
+  { value: 'cloudfront', label: 'Amazon CloudFront' },
+  { value: 'custom', label: 'Custom IP ranges' },
+]
+
+/** Limits the whole panel to visitors coming through one CDN. */
+function AllowOnly({ data, onSaved }: { data: Allow; onSaved: () => void }) {
+  const toast = useToast()
+  const [mode, setMode] = useState(data.mode)
+  const [text, setText] = useState(data.ranges[data.mode] ?? '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const builtin = data.builtin[mode] ?? ''
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await Access.setAllow(mode, text)
+      toast.push({ kind: 'success', title: mode ? `Only ${CDNS.find((c) => c.value === mode)?.label} gets in now` : 'Every address gets in now' })
+      onSaved()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section style={{ marginTop: 32 }}>
+      <Sec title="Who can reach the panel" />
+      <form className="card" style={{ padding: 16, display: 'grid', gap: 16 }} onSubmit={(e) => void save(e)}>
+        <FieldInput
+          field={{ key: 'cdn', label: 'Answer visitors coming through', kind: 'select', options: CDNS }}
+          value={mode}
+          onChange={(v) => {
+            setMode(String(v))
+            setText(data.ranges[String(v)] ?? '')
+            setError('')
+          }}
+        />
+        {mode && (
+          <>
+            <FieldInput
+              field={{ key: 'ranges', label: 'IP ranges, one per line', kind: 'area', placeholder: '203.0.113.0/24', hint: `Saved on the server in data/ip-ranges/${mode}.txt. Other addresses get “Forbidden”.` }}
+              value={text}
+              onChange={(v) => setText(String(v))}
+            />
+            <p className="t2" style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>
+              Save this while the panel is open through the CDN. If you ever lock yourself out, run <span className="m">sudo ctld allow-all</span> on the server.
+            </p>
+          </>
+        )}
+        {error && <p role="alert" className="red" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>{error}</p>}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="submit" className="btn btn-pri" disabled={busy}>Save</button>
+          {builtin && text.trim() !== builtin.trim() && <button type="button" className="btn" onClick={() => setText(builtin)}>Use the built-in list</button>}
+        </div>
+      </form>
+    </section>
+  )
+}
+
+const CERTS = [
+  { value: '', label: 'Off' },
+  { value: 'letsencrypt', label: "Let's Encrypt (free, renews itself)" },
+  { value: 'cloudflare', label: 'Cloudflare Origin certificate' },
+  { value: 'custom', label: 'My own certificate' },
+]
+
+const CERT_HELP: Record<string, string> = {
+  letsencrypt: "The domain must already point to this server, and ports 80 and 443 must be open in its firewalls. By saving you accept Let's Encrypt's terms of service.",
+  cloudflare: 'In Cloudflare open SSL/TLS, Origin Server, Create Certificate, and paste both parts here. Then set the SSL/TLS mode to Full (strict) and keep the DNS record proxied. Browsers trust this certificate only through Cloudflare.',
+  custom: 'Paste the full chain: your certificate first, then the ones in between. Renew it here before it expires.',
+}
+
+/** HTTPS for the panel itself. */
+function Https({ data, onSaved }: { data: Tls; onSaved: () => void }) {
+  const [mode, setMode] = useState<string>(data.mode)
+  const [domain, setDomain] = useState(data.domain || (/[a-z]/i.test(location.hostname) && location.hostname !== 'localhost' ? location.hostname : ''))
+  const [port, setPort] = useState(String(data.port || 443))
+  const [cert, setCert] = useState('')
+  const [key, setKey] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [openAt, setOpenAt] = useState('')
+  const own = mode === 'cloudflare' || mode === 'custom'
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await Access.setTls({ mode: mode as Tls['mode'], domain, port: Number(port) || 0, cert, key })
+      setKey('')
+      // From here the plain address only forwards to HTTPS, so this page may no longer load anything.
+      if (mode) setOpenAt(`https://${mode === 'letsencrypt' ? domain.trim() : location.hostname}${Number(port) === 443 ? '' : `:${port}`}/access`)
+      else if (location.protocol === 'https:') setOpenAt('off')
+      else onSaved()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section style={{ marginTop: 32 }}>
+      <Sec title="HTTPS" />
+      {openAt ? (
+        <div className="card" role="status" style={{ padding: 16, display: 'grid', gap: 12, justifyItems: 'start' }}>
+          {openAt === 'off' ? (
+            <p style={{ margin: 0 }}>HTTPS is off. Open the panel at its http:// address and port again.</p>
+          ) : (
+            <>
+              <p style={{ margin: 0 }}>HTTPS is on. Sign in again at the new address:</p>
+              <a className="ln" href={openAt} style={{ overflowWrap: 'anywhere' }}>{openAt}</a>
+              <p className="t2" style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>If it does not open, open port {port} in the firewall, or run <span className="m">sudo ctld https-off</span> on the server.</p>
+            </>
+          )}
+        </div>
+      ) : (
+        <form className="card" style={{ padding: 16, display: 'grid', gap: 16 }} onSubmit={(e) => void save(e)}>
+          {data.mode && (
+            <p className={data.running ? 't2' : 'red'} style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>
+              {data.running
+                ? `On, port ${data.port}. ${data.names?.length ? `For ${data.names.join(', ')}. ` : ''}${data.expires ? `Valid until ${new Date(data.expires).toLocaleDateString('en-GB', { dateStyle: 'medium' })}.` : ''}`
+                : 'HTTPS could not start. Save it again to see why.'}
+            </p>
+          )}
+          <FieldInput field={{ key: 'cert-from', label: 'Certificate', kind: 'select', options: CERTS }} value={mode} onChange={(v) => { setMode(String(v)); setError('') }} />
+          {mode && <p className="t2" style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>{CERT_HELP[mode]}</p>}
+          {mode === 'letsencrypt' && <FieldInput field={{ key: 'domain', label: 'Domain', placeholder: 'panel.example.com' }} value={domain} onChange={(v) => setDomain(String(v))} />}
+          {own && (
+            <>
+              <FieldInput field={{ key: 'cert', label: mode === 'cloudflare' ? 'Origin certificate' : 'Certificate (PEM)', kind: 'area', placeholder: '-----BEGIN CERTIFICATE-----' }} value={cert} onChange={(v) => setCert(String(v))} />
+              <FieldInput field={{ key: 'key', label: 'Private key', kind: 'area', placeholder: '-----BEGIN PRIVATE KEY-----', hint: 'Kept on the server in data/tls, never shown again.' }} value={key} onChange={(v) => setKey(String(v))} />
+            </>
+          )}
+          {mode && <FieldInput field={{ key: 'port', label: 'HTTPS port', hint: 'Keep 443 unless another web server uses it.' }} value={port} onChange={(v) => setPort(String(v))} />}
+          {error && <p role="alert" className="red" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>{error}</p>}
+          <div><button type="submit" className="btn btn-pri" disabled={busy || (!mode && !data.mode)}>{busy && mode === 'letsencrypt' ? 'Getting the certificate…' : 'Save'}</button></div>
+        </form>
+      )}
+    </section>
   )
 }

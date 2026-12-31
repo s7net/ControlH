@@ -124,9 +124,8 @@ func loginConfigured() bool { return config.Cfg.AdminPassword != "" || admin != 
 
 // LoginConfigured reports whether an admin account exists.
 func LoginConfigured() bool {
-	adminMu.Lock()
-	defer adminMu.Unlock()
-	return loginConfigured()
+	// not adminMu: it is held while a password is hashed
+	return config.Cfg.AdminPassword != "" || ownerRecord.Load() != nil
 }
 
 // Setup creates the admin account with the one-time token and signs it in.

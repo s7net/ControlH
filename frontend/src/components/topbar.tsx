@@ -4,9 +4,18 @@ import { Ic } from '../icons'
 import { ThemeToggle } from './theme-toggle'
 import { useIsDesktop } from '../hooks'
 import { useAccounts } from '../accounts'
+import { leaving, morph } from '../motion'
 
 export function Logo({ size = 22 }: { size?: number }) {
-  return <img src="/logo.svg" alt="" width={size} height={size} style={{ display: 'block', flex: 'none' }} />
+  // inline, not logo.svg: the squares follow the panel's theme, not the system's
+  return (
+    <svg className="logo" viewBox="0 0 32 32" width={size} height={size} aria-hidden="true" fill="currentColor" style={{ display: 'block', flex: 'none' }}>
+      <rect x="3" y="3" width="11.5" height="11.5" rx="3" />
+      <circle cx="23.25" cy="8.75" r="5.75" fill="var(--brand)" />
+      <rect x="3" y="17.5" width="11.5" height="11.5" rx="3" />
+      <rect x="17.5" y="17.5" width="11.5" height="11.5" rx="3" />
+    </svg>
+  )
 }
 
 const under = (path: string, root: string) => path === root || path.startsWith(`${root}/`)
@@ -109,6 +118,8 @@ function AccountSwitcher({ compact }: { compact?: boolean }) {
 
       {open && (
         <div
+          ref={leaving}
+          className="drop"
           role="listbox"
           aria-label="Projects"
           style={{
@@ -216,6 +227,7 @@ export function TopBar({
 }) {
   const desktop = useIsDesktop()
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const height = desktop ? 64 : 52
   const inProject = pathname !== '/projects' && pathname !== '/access'
   const [menu, setMenu] = useState(false)
@@ -270,7 +282,7 @@ export function TopBar({
         <button type="button" className="nav-pick" aria-expanded={menu} aria-controls="project-menu" onClick={() => setMenu((v) => !v)}>
           <here.icon />
           <span style={{ flex: 1 }}>{here.label}</span>
-          <span className="t3" style={{ display: 'inline-flex', transform: menu ? 'rotate(180deg)' : undefined }}><Ic.ChevronDown /></span>
+          <span className="t3" style={{ display: 'inline-flex', transform: menu ? 'rotate(180deg)' : undefined, transition: 'transform .25s' }}><Ic.ChevronDown /></span>
         </button>
       )}
       {inProject && (desktop || menu || !here) && (
@@ -278,9 +290,15 @@ export function TopBar({
           {PROJECT_NAV.map((item) => {
             const active = item.match(pathname)
             return (
-              <Link key={item.to} to={item.to} ref={active && desktop ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined} onClick={() => setMenu(false)} aria-current={active ? 'page' : undefined} className={active ? 'tab tab-on' : 'tab'}>
+              <Link key={item.to} to={item.to} ref={active && desktop ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined} onClick={(e) => {
+                setMenu(false)
+                if (!desktop || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+                e.preventDefault()
+                morph('nav', () => navigate(item.to))
+              }} aria-current={active ? 'page' : undefined} className={active ? 'tab tab-on' : 'tab'}>
                 <item.icon />
                 {item.label}
+                {active && desktop && <span className="nav-ind" />}
               </Link>
             )
           })}

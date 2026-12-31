@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { Ic } from '../icons'
+import { morph } from '../motion'
 import { getTheme, toggleTheme } from '../theme'
 
 /** Icon button that flips dark ↔ light. The palettes live in styles.css. */
@@ -13,7 +14,7 @@ export function ThemeToggle({ style }: { style?: CSSProperties }) {
       style={style}
       aria-label={`Switch to ${next} mode`}
       title={next === 'light' ? 'Light mode' : 'Dark mode'}
-      onClick={() => setTheme(toggleTheme())}
+      onClick={() => morph('theme', () => setTheme(toggleTheme()))}
     >
       {theme === 'light' ? <Ic.Moon /> : <Ic.Sun />}
     </button>

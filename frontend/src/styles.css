@@ -94,26 +94,26 @@
 /* ---- theme tokens, after Vercel's Geist color scales ---- */
 :root{
   color-scheme:dark;
-  --bg:#000; --card:#0A0A0A; --panel:#0A0A0A; --toast:#0A0A0A; --skel:#1F1F1F;
-  --field:#0A0A0A; --btn:#0A0A0A; --hover:#1A1A1A;
-  --fg:#EDEDED; --t2:#A1A1A1; --t3:#8F8F8F; --t4:#878787;
-  --line:#242424; --line2:#2E2E2E; --line3:#2E2E2E; --line4:#454545;
-  --line-row:#1F1F1F; --grid:#242424; --gridline:#1A1A1A;
+  --bg:#000; --card:#111; --panel:#111; --toast:#161616; --skel:#1F1F1F;
+  --field:#171717; --btn:#171717; --hover:#222; --seg:#2B2B2B;
+  --fg:#EDEDED; --t2:#A1A1A1; --t3:#999; --t4:#919191;
+  --line:#262626; --line2:#333; --line3:#333; --line4:#454545;
+  --line-row:#222; --grid:#262626; --gridline:#1F1F1F;
   --ctrl:#878787; --ctrl2:#454545;
   --accent:#E5484D; --accent-soft:#FF6166; --accent-dim:#2A1314; --accent-line:#561A1E; --danger:#DA3036;
   --on-accent:#FFF;
-  --brand:#D50C2D; --brand-hover:#B80A27; --sel:#F0344F; --sel-dim:#2A0D13; --link:#52A8FF;
+  --brand:#D50C2D; --brand-hover:#B80A27; --sel:#F0344F; --sel-dim:#26141A; --link:#52A8FF;
   --warn:#FF990A; --warn-text:#F1A10D; --warn-line:#4D2A00;
   --run:#62C073; --run-line:#1B3D23;
   --move:#52A8FF; --move-line:#0D3868;
-  --bar:#EDEDED; --bar2:#878787;
-  --scrim:rgba(0,0,0,.6); --scrim2:rgba(0,0,0,.6); --avg-line:rgba(237,237,237,.5);
+  --bar:#D4D4D4; --bar2:#7D7D7D;
+  --scrim:rgba(0,0,0,.65); --scrim2:rgba(0,0,0,.65); --avg-line:rgba(237,237,237,.5);
   --shadow:0 0 0 1px var(--line2),0 8px 30px rgba(0,0,0,.5);
 }
 html[data-theme="light"]{
   color-scheme:light;
   --bg:#FAFAFA; --card:#FFF; --panel:#FFF; --toast:#FFF; --skel:#EBEBEB;
-  --field:#FFF; --btn:#FFF; --hover:#F2F2F2;
+  --field:#FFF; --btn:#FFF; --hover:#F2F2F2; --seg:#E8E8E8;
   --fg:#171717; --t2:#4D4D4D; --t3:#666; --t4:#707070;
   --line:#EAEAEA; --line2:#DEDEDE; --line3:#DEDEDE; --line4:#C9C9C9;
   --line-row:#EBEBEB; --grid:#EAEAEA; --gridline:#F2F2F2;
@@ -218,7 +218,7 @@ a.card:hover,.card:has(>button:hover){border-color:var(--line4)}
 .num{font-family:'Geist Mono',monospace;font-feature-settings:'tnum' 1;letter-spacing:-0.02em}
 .hatch{background:var(--move)}
 .skel{background:var(--skel);border-radius:6px}
-.rowlink{display:flex;align-items:center;gap:14px;min-height:56px;padding:10px 16px;border-bottom:1px solid var(--line-row)}
+.rowlink{border-radius:0;display:flex;align-items:center;gap:14px;min-height:56px;padding:10px 16px;border-bottom:1px solid var(--line-row)}
 .grab{width:36px;height:4px;border-radius:99px;background:var(--line4);margin:10px auto 0;flex:none}
 .tile{position:relative;display:block;aspect-ratio:1/1;border:1px solid var(--line2);background:var(--field);overflow:hidden}
 .tile .f{position:absolute;left:0;right:0;bottom:0}
@@ -232,6 +232,7 @@ body{overscroll-behavior-y:none}
 .page{width:100%;max-width:520px;margin:0 auto;min-height:100vh;min-height:100dvh;position:relative;background:var(--bg)}
 .page:has(.dock){max-width:760px} /* focused screens */
 .page:has(.topbar),.page.page--d{max-width:1440px}
+.slide,.pop{--under:var(--panel)}
 .sheet-scroll{overflow-y:auto;overscroll-behavior:contain}
 button:disabled{cursor:not-allowed}
 input[type="checkbox"]{accent-color:var(--sel)}
@@ -296,7 +297,7 @@ button,.btn,.chip,.tab,.sw,.tile,.bkc,[style*="crosshair"]{user-select:none;-web
   .rt a.nm{font-size:15px}
   .rt .acts .btn{height:40px}
   .creates>.btn{min-height:40px}
-  .nav-pick{display:flex;align-items:center;gap:10px;width:100%;height:48px;padding:0 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:15px;font-weight:600;text-align:left}
+  .nav-pick{border-radius:0;display:flex;align-items:center;gap:10px;width:100%;height:48px;padding:0 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:15px;font-weight:600;text-align:left}
   .nav-pick>svg{color:var(--accent)}
   .nav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:4px;padding:8px;border-bottom:1px solid var(--line);background:var(--card)}
   .nav-grid .tab{justify-content:flex-start;height:44px;gap:10px;padding:0 10px;border:0;border-radius:8px}
@@ -315,4 +316,80 @@ button,.btn,.chip,.tab,.sw,.tile,.bkc,[style*="crosshair"]{user-select:none;-web
   .project-nav .tab{height:36px;padding:0 12px;border:0;border-radius:6px}
   .project-nav .tab:hover{background:var(--hover)}
   .project-nav .tab-on{background:var(--hover);font-weight:500}
+}
+
+fieldset.plain{border:0;margin:0;padding:0;min-width:0}
+.extras{display:grid;gap:16px}
+
+/* the bar beside (or under) the open section slides to the next one */
+.project-nav .tab{position:relative;border-bottom-color:transparent}
+.nav-ind{position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:var(--sel);view-transition-name:nav-ind}
+@media (min-width:1280px){.nav-ind{right:auto;top:9px;bottom:9px;width:3px;height:auto}}
+
+/* ---- motion ----
+   Entrances use `translate`/`scale`, so they never fight an inline transform,
+   and fill backwards only: afterwards the element is untouched. Exits play on
+   the copy that motion.ts leaves behind (data-closing). */
+@media (prefers-reduced-motion:no-preference){
+  :root{--ease:cubic-bezier(.22,1,.36,1);--ease-sheet:cubic-bezier(.32,.72,0,1)}
+  @keyframes fade{from{opacity:0}}
+  @keyframes rise{from{opacity:0;translate:0 10px}}
+  @keyframes drop{from{opacity:0;translate:0 -8px;scale:.98}}
+  @keyframes pop{from{opacity:0;translate:0 12px;scale:.97}}
+  @keyframes from-right{from{translate:100% 0}}
+  @keyframes from-bottom{from{translate:0 100%}}
+  @keyframes gone{to{opacity:0}}
+  @keyframes pop-out{to{opacity:0;translate:0 8px;scale:.98}}
+  @keyframes drop-out{to{opacity:0;translate:0 -8px;scale:.98}}
+  @keyframes to-right{to{translate:100% 0}}
+  @keyframes to-bottom{to{translate:0 100%}}
+  @keyframes grow{from{scale:1 0}}
+  @keyframes shimmer{to{background-position:-200% 0}}
+
+  .page>:not(.in-project,:has(>.topbar),.ov,.veil,.slide,.pop,.dock,[style*="fixed"],[inert]),.enter{animation:rise .4s var(--ease) backwards}
+  .cards>*,.rt tbody>tr,.row,.enter>*>*{animation:rise .45s var(--ease) backwards}
+  :is(.cards>*,.rt tbody>tr,.row,.enter>*>*):nth-child(2){animation-delay:.03s}
+  :is(.cards>*,.rt tbody>tr,.row,.enter>*>*):nth-child(3){animation-delay:.06s}
+  :is(.cards>*,.rt tbody>tr,.row,.enter>*>*):nth-child(4){animation-delay:.09s}
+  :is(.cards>*,.rt tbody>tr,.row,.enter>*>*):nth-child(5){animation-delay:.12s}
+  :is(.cards>*,.rt tbody>tr,.row,.enter>*>*):nth-child(6){animation-delay:.15s}
+  :is(.cards>*,.rt tbody>tr,.row,.enter>*>*):nth-child(n+7){animation-delay:.18s}
+
+  .veil,.ov>button{animation:fade .25s ease-out backwards}
+  .slide,.ov-sheet>[role]{animation:from-right .42s var(--ease-sheet) backwards}
+  .ov-bottom>[role]{animation:from-bottom .42s var(--ease-sheet) backwards}
+  .pop,.ov-dialog>[role]{animation:pop .32s var(--ease) backwards}
+  .drop,.nav-grid{animation:drop .24s var(--ease) backwards;transform-origin:top left}
+  .toast{animation:drop .35s var(--ease) backwards}
+
+  .veil[data-closing],.ov[data-closing]>button{animation:gone .2s ease-in forwards}
+  .slide[data-closing],.ov-sheet[data-closing]>.sheet-scroll{animation:to-right .22s ease-in forwards}
+  .ov-bottom[data-closing]>.sheet-scroll{animation:to-bottom .22s ease-in forwards}
+  .pop[data-closing],.ov-dialog[data-closing]>.sheet-scroll{animation:pop-out .18s ease-in forwards}
+  .drop[data-closing],.toast[data-closing]{animation:drop-out .18s ease-in forwards}
+
+  /* a list that was already on screen behind a sheet, and copies: hold still */
+  [data-closing] :not(.sheet-scroll,button),[inert]:not([data-closing]) .page>*,[inert]:not([data-closing]) :is(.row,.cards>*,tr),.still>*,.still :is(.row,.cards>*,tr){animation:none!important}
+
+  .btn{transition:background .18s,border-color .18s,color .18s,opacity .18s,scale .18s var(--ease)}
+  .btn:active:not(:disabled){scale:.97}
+  .chip,.tab,.row,.rowlink,.rt tbody tr,.field,.area,.nav-grid .tab{transition:background .18s,border-color .18s,color .18s}
+  .card,.tile{transition:border-color .2s,background .2s}
+  .tab:not(.project-nav .tab,.nav-grid .tab){position:relative}
+  .sw{transition:background .25s}
+  .sw::after{transition:left .3s var(--ease),background .25s}
+  .sq{transition:background .3s}
+  .hatch{transition:width .5s var(--ease)}
+  .bars>span{animation:grow .6s var(--ease) backwards;transform-origin:bottom;transition:opacity .15s,height .4s var(--ease)}
+  .bars-down>span{transform-origin:top}
+  .skel{background:linear-gradient(90deg,var(--skel) 35%,var(--hover) 50%,var(--skel) 65%) 0 0/200% 100%;animation:shimmer 1.8s linear infinite}
+  .logo circle{transform-origin:23.25px 8.75px;transition:scale .35s var(--ease)}
+  a:hover>.logo circle{scale:1.15}
+
+  ::view-transition{pointer-events:none}
+  ::view-transition-group(nav-ind){animation-duration:.35s;animation-timing-function:var(--ease)}
+  html[data-vt="nav"]::view-transition-old(root){display:none}
+  html[data-vt="nav"]::view-transition-new(root){animation:none}
+  html[data-vt="theme"] *{transition:none!important} /* the crossfade covers every color at once */
+  html[data-vt="theme"]::view-transition-old(root),html[data-vt="theme"]::view-transition-new(root){animation-duration:.35s}
 }

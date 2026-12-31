@@ -25,6 +25,7 @@ export default function Network({ detail, desktop, onChanged }: { detail: Server
   useOnChanged(() => fips.reload(true))
   const assignedFips = (fips.data?.floatingIps ?? []).filter((f) => f.serverId === detail.id)
 
+  const { canWrite } = useAccounts()
   const copy = (label: string, value: string) => {
     void copyText(value).then((ok) => toast.push(ok ? { kind: 'success', title: `${label} copied` } : { kind: 'error', title: 'Copy failed', detail: value }))
   }
@@ -68,6 +69,7 @@ export default function Network({ detail, desktop, onChanged }: { detail: Server
       <section style={{ padding: `28px ${px}px 0` }}>
         <Sec title="Reverse DNS" />
         <div className="card">
+          <fieldset className="plain" disabled={!canWrite}>
           {detail.rdns.map((row, i) => (
             <RdnsRow
               key={`${row.family}-${row.ip}`}
@@ -79,6 +81,7 @@ export default function Network({ detail, desktop, onChanged }: { detail: Server
               onSaved={onChanged}
             />
           ))}
+          </fieldset>
           {detail.rdns.length === 0 && (
             <p className="m t3" style={{ fontSize: 12, padding: 14, margin: 0 }}>
               No public IP — nothing to point.
@@ -133,13 +136,13 @@ export default function Network({ detail, desktop, onChanged }: { detail: Server
                 >
                   <Ic.Copy />
                 </button>
-                <button
+                {canWrite && <button
                   type="button"
                   className="btn btn-sm"
                   onClick={() => void unassignFip(f.id, f.ip)}
                 >
                   Unassign
-                </button>
+                </button>}
               </div>
             ))
           )}

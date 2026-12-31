@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { API, ApiError, notifyChanged } from '../api'
 import { Ic } from '../icons'
+import { leaving } from '../motion'
 import type { ActionResult, Job } from '../types'
 
 interface ToastItem {
@@ -215,6 +216,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
+            ref={leaving}
+            className="toast"
             role="status"
             style={{
               pointerEvents: 'auto',

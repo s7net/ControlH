@@ -76,7 +76,7 @@ export function ImagePicker({
               role="tab"
               aria-selected={on}
               className="m"
-              style={{ height: 40, textAlign: 'center', fontSize: 12, letterSpacing: '.1em', background: on ? 'var(--fg)' : 'var(--bg)', color: on ? 'var(--bg)' : 'var(--t2)' }}
+              style={{ height: 40, textAlign: 'center', fontSize: 12, letterSpacing: '.1em', background: on ? 'var(--seg)' : 'var(--card)', color: on ? 'var(--fg)' : 'var(--t2)' }}
               onClick={() => setTab(t)}
             >
               {t} <span style={{ opacity: 0.5 }}>{n}</span>
@@ -98,10 +98,10 @@ export function ImagePicker({
                   role="radio"
                   aria-checked={on}
                   onClick={() => onChange(imageRef(f.list[0]))}
-                  style={{ position: 'relative', height: 60, padding: '10px 12px', border: `1px solid ${on ? 'var(--sel)' : 'var(--line2)'}`, background: on ? 'var(--sel-dim)' : 'var(--bg)', textAlign: 'left' }}
+                  style={{ position: 'relative', height: 60, padding: '10px 12px', border: `1px solid ${on ? 'var(--sel)' : 'var(--line2)'}`, background: on ? 'var(--sel-dim)' : 'var(--field)', textAlign: 'left' }}
                 >
                   <span style={{ display: 'block', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{flavorLabel(f.flavor)}</span>
-                  <span className="m" style={{ display: 'block', fontSize: 12, marginTop: 4, color: on ? 'var(--sel)' : 'var(--t3)' }}>
+                  <span className="m" style={{ display: 'block', fontSize: 12, marginTop: 4, color: on ? 'var(--fg)' : 'var(--t3)' }}>
                     {shown.osVersion || shown.name}
                     {f.list.length > 1 && !on ? ` · +${f.list.length - 1}` : ''}
                   </span>
@@ -124,7 +124,7 @@ export function ImagePicker({
                       role="radio"
                       aria-checked={on}
                       className="num"
-                      style={{ height: 40, textAlign: 'center', fontSize: 13, background: on ? 'var(--fg)' : 'var(--bg)', color: on ? 'var(--bg)' : 'var(--t2)' }}
+                      style={{ height: 40, textAlign: 'center', fontSize: 13, background: on ? 'var(--seg)' : 'var(--card)', color: on ? 'var(--fg)' : 'var(--t2)' }}
                       onClick={() => onChange(imageRef(img))}
                     >
                       {img.osVersion || img.name}
@@ -152,12 +152,12 @@ export function ImagePicker({
                 aria-checked={on}
                 title={img.description || img.name}
                 onClick={() => onChange(imageRef(img))}
-                style={{ position: 'relative', height: 60, padding: '10px 12px', border: `1px solid ${on ? 'var(--sel)' : 'var(--line2)'}`, background: on ? 'var(--sel-dim)' : 'var(--bg)', textAlign: 'left', minWidth: 0 }}
+                style={{ position: 'relative', height: 60, padding: '10px 12px', border: `1px solid ${on ? 'var(--sel)' : 'var(--line2)'}`, background: on ? 'var(--sel-dim)' : 'var(--field)', textAlign: 'left', minWidth: 0 }}
               >
                 <span style={{ display: 'block', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {img.description || img.name || `#${img.id}`}
                 </span>
-                <span className="m" style={{ display: 'block', fontSize: 12, marginTop: 4, color: on ? 'var(--sel)' : 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <span className="m" style={{ display: 'block', fontSize: 12, marginTop: 4, color: on ? 'var(--fg)' : 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {sub}
                 </span>
               </button>

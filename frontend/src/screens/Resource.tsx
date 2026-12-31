@@ -29,7 +29,7 @@ export function ProjectPage({ slug, onRefresh, children }: { slug: string; onRef
         }}
       />
       <SectionTabs slug={slug} />
-      <div style={{ padding: desktop ? '26px 40px 64px' : '20px 16px 64px' }}>{children}</div>
+      <div key={slug} style={{ padding: desktop ? '26px 40px 64px' : '20px 16px 64px' }}>{children}</div>
     </div>
   )
 }
@@ -127,7 +127,7 @@ export function RevealDialog({ title, note, text, onClose }: { title: string; no
 
 /** The lists a section's forms and columns refer to (servers, locations, …).
  *  One that fails stays empty: the section itself still works. */
-function useLook(names: string[] | undefined): Look {
+export function useLook(names: string[] | undefined): Look {
   const { activeId } = useAccounts()
   const key = (names ?? []).join()
   const st = useAsync<Look>(
@@ -266,7 +266,7 @@ export default function Resource() {
 }
 
 function List({ def }: { def: Def }) {
-  const { activeId } = useAccounts()
+  const { activeId, canWrite } = useAccounts()
   const desktop = useIsDesktop()
   const [query, setQuery] = useState('')
   const path = def.query ? `${def.root}?${def.query}` : def.root
@@ -281,7 +281,7 @@ function List({ def }: { def: Def }) {
     return q ? all.filter((r) => JSON.stringify(r).toLowerCase().includes(q)) : all
   }, [st.data, query])
 
-  const createButtons = def.create?.map((a, i) => (
+  const createButtons = canWrite && def.create?.map((a, i) => (
     <button key={a.label} type="button" className={i === 0 ? 'btn btn-pri' : 'btn'} onClick={() => acts.start(a, {}, a.label)}>
       {i === 0 && <Ic.Plus />}
       {a.label}
@@ -335,7 +335,7 @@ function List({ def }: { def: Def }) {
 
 function Detail({ def, id }: { def: Def; id: string }) {
   const navigate = useNavigate()
-  const { activeId } = useAccounts()
+  const { activeId, canWrite } = useAccounts()
   const [firstId] = useState(activeId)
   const desktop = useIsDesktop()
   const st = useAsync<Row>(() => API.hetzner('GET', `${def.root}/${encodeURIComponent(id)}`).then((r) => r[def.single]), [activeId, id], {
@@ -369,7 +369,7 @@ function Detail({ def, id }: { def: Def; id: string }) {
   }
 
   const name = nameOf(def, r)
-  const all = [...(def.acts ?? []), ...commonActs(def)].filter((a) => !a.when || a.when(r, {}))
+  const all = [...(def.acts ?? []), ...commonActs(def)].filter((a) => canWrite && (!a.when || a.when(r, {})))
   const del = deleteAct(def)
   return (
     <ProjectPage slug={def.slug} onRefresh={() => st.reload(true)}>
@@ -387,7 +387,7 @@ function Detail({ def, id }: { def: Def; id: string }) {
             {a.label}
           </button>
         ))}
-        {(!del.when || del.when(r, {})) && (
+        {canWrite && (!del.when || del.when(r, {})) && (
           <button type="button" className="btn btn-sm btn-dng" onClick={() => acts.start(del, r, `Delete ${name}`, {}, () => navigate(`/${def.slug}`))}>
             Delete
           </button>
@@ -421,7 +421,7 @@ function Sections({ def, row, look, start }: { def: Def; row: Row; look: Look; s
 }
 
 function SectionView({ s, row, look, start }: { s: Section; row: Row; look: Look; start: ReturnType<typeof useActs>['start'] }) {
-  const { activeId } = useAccounts()
+  const { activeId, canWrite } = useAccounts()
   const path = s.path?.(row)
   const st = useAsync<Row[]>(
     async () => {
@@ -436,7 +436,7 @@ function SectionView({ s, row, look, start }: { s: Section; row: Row; look: Look
   useOnChanged(() => path && st.reload(true))
 
   const rows = path ? (s.rows ? s.rows(st.data ?? [], look) : (st.data ?? [])) : (s.rows?.(row, look) ?? [])
-  const adds = s.add?.filter((a) => !a.when || a.when(row, {})) ?? []
+  const adds = (canWrite && s.add?.filter((a) => !a.when || a.when(row, {}))) || []
   return (
     <section style={{ marginTop: 32 }}>
       <Sec
@@ -465,7 +465,7 @@ function SectionView({ s, row, look, start }: { s: Section; row: Row; look: Look
           ) : rows.length === 0 ? (
             <p className="t3" style={{ margin: '12px 0 16px' }}>{s.empty}</p>
           ) : (
-            <Table cols={s.cols} rows={rows} look={look} parent={row} acts={s.acts} onAct={(a, sub) => start(a, row, `${a.label} · ${s.title.replace(/s$/, '')}`, sub)} rowKey={(r, i) => r.id ?? i} />
+            <Table cols={s.cols} rows={rows} look={look} parent={row} acts={canWrite ? s.acts : undefined} onAct={(a, sub) => start(a, row, `${a.label} · ${s.title.replace(/s$/, '')}`, sub)} rowKey={(r, i) => r.id ?? i} />
           )}
         </div>
       )}
@@ -475,7 +475,7 @@ function SectionView({ s, row, look, start }: { s: Section; row: Row; look: Look
 
 /** Hetzner's sections of a resource that has its own screen (a server). */
 export function ResourceSections({ def, id }: { def: Def; id: number }) {
-  const { activeId } = useAccounts()
+  const { activeId, canWrite } = useAccounts()
   const st = useAsync<Row>(() => API.hetzner('GET', `${def.root}/${id}`).then((r) => r[def.single]), [activeId, id], { cache: { key: `hz:${activeId}:${def.root}/${id}`, ttlMs: 5000 } })
   const look = useLook(def.look)
   const acts = useActs(look)
@@ -487,7 +487,7 @@ export function ResourceSections({ def, id }: { def: Def; id: number }) {
     <>
       <Sections def={{ ...def, history: false }} row={st.data} look={look} start={acts.start} />
       <section style={{ marginTop: 32 }}>
-        <Sec title="Labels" right={<button type="button" className="btn btn-sm" onClick={() => acts.start(labels, st.data as Row, 'Labels')}>Edit</button>} />
+        <Sec title="Labels" right={canWrite && <button type="button" className="btn btn-sm" onClick={() => acts.start(labels, st.data as Row, 'Labels')}>Edit</button>} />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {Object.entries(st.data.labels ?? {}).map(([k, v]) => <Tag key={k} cls="tag">{v ? `${k}=${v}` : k}</Tag>)}
           {!Object.keys(st.data.labels ?? {}).length && <span className="t3">No labels.</span>}

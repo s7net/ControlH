@@ -33,6 +33,9 @@ func main() {
 	if err := services.InitAdmin(); err != nil {
 		log.Fatalf("[setup] %v", err)
 	}
+	if err := services.LoadAllow(); err != nil {
+		log.Fatalf("[allow] %v", err)
+	}
 	if !services.LoginConfigured() {
 		// The token itself stays out of the log: the log file is world-readable.
 		log.Printf("[setup] no admin account yet — run `ctld setup` on the server to get the setup link")
@@ -65,12 +68,17 @@ func main() {
 		},
 	})
 	app.Use(logger.New())
+	app.Use(middlewares.AllowedOnly)
+	app.Use(middlewares.ToHTTPS)
 	app.Use(middlewares.BodyLimit("/api" + handlers.UploadRoute))
 
 	apiRoutes.RegisterRoutes(app)
 	log.Println("[api] routes registered")
 	frontend.Register(app)
 	log.Println("[web] frontend registered")
+
+	app.Handler() // builds the routes, HTTPS may answer before Listen does
+	services.InitTLS(app.Server().Serve)
 
 	address := config.Cfg.ApiHost + ":" + strconv.Itoa(config.Cfg.ApiPort)
 	log.Printf("[api] listening on %s", address)

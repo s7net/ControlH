@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { API, session, takeFleetDirty } from '../api'
 import { useAccounts } from '../accounts'
 import { useAsync, useIsDesktop, useOnChanged } from '../hooks'
+import { Writer } from '../accounts'
 import { Ic } from '../icons'
 import { TopBar } from '../components/topbar'
 import { agoLabel, Blocks, Meter } from '../components/charts'
@@ -51,6 +52,8 @@ function LegacyNote({ n }: { n: number }) {
 export default function Servers() {
   const navigate = useNavigate()
   const desktop = useIsDesktop()
+  // coming back from a sheet that had this list behind it: no second entrance
+  const [still] = useState(() => !!document.querySelector('.slide, .pop'))
   const { activeId } = useAccounts()
 
   const [filter, setFilter] = useState<Filter>('all')
@@ -172,7 +175,7 @@ export default function Servers() {
   )
 
   return (
-    <div className={desktop ? 'page page--d' : 'page'}>
+    <div className={`page${desktop ? ' page--d' : ''}${still ? ' still' : ''}`}>
       <TopBar onRefresh={refresh} onSignOut={signOut} />
       {content}
     </div>
@@ -255,10 +258,10 @@ function MobileFleet({
               onChange={(e) => setQuery(e.target.value)}
             />
           </label>
-          <button type="button" className="btn btn-pri" style={{ height: 48, padding: '0 14px', flex: 'none' }} onClick={onNew}>
+          <Writer><button type="button" className="btn btn-pri" style={{ height: 48, padding: '0 14px', flex: 'none' }} onClick={onNew}>
             <Ic.Plus />
             New
-          </button>
+          </button></Writer>
         </div>
         {/* the chips can be wider than a small phone: scroll, never clip */}
         <div className="hscroll" style={{ display: 'flex', gap: 6, marginTop: 10 }}>
@@ -525,10 +528,10 @@ function DesktopFleet({
             )
           })}
         </div>
-        <button type="button" className="btn btn-pri" style={{ marginLeft: 'auto', height: 44, padding: '0 22px' }} onClick={onNew}>
+        <Writer><button type="button" className="btn btn-pri" style={{ marginLeft: 'auto', height: 44, padding: '0 22px' }} onClick={onNew}>
           <Ic.Plus />
           New server
-        </button>
+        </button></Writer>
       </section>
 
       <section style={{ padding: '16px 40px 40px' }}>
@@ -576,6 +579,7 @@ function DesktopRow({ item }: { item: FleetItem }) {
     <Link
       to={`/servers/${item.id}`}
       aria-label={aria}
+      className="row"
       style={{
         display: 'grid',
         gridTemplateColumns: DESKTOP_COLS,

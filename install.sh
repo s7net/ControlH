@@ -127,10 +127,18 @@ env_value() {
 panel_port() { local port; port=$(env_value "$1" API_PORT); echo "${port:-8787}"; }
 
 panel_url() {
-    local host
+    local host tls domain port
+    tls="$(instance_dir "$1")/data/tls/tls.json"
     host=$(env_value "$1" API_HOST)
     if [[ -z "$host" || "$host" == "0.0.0.0" ]]; then
         host=$(hostname -I 2>/dev/null | awk '{print $1}')
+    fi
+    if [[ -s "$tls" ]]; then
+        domain=$(sed -n 's/.*"domain":"\([^"]*\)".*/\1/p' "$tls")
+        port=$(sed -n 's/.*"port":\([0-9]*\).*/\1/p' "$tls")
+        [[ "$port" == 443 ]] && port=""
+        echo "https://${domain:-${host:-SERVER_IP}}${port:+:$port}"
+        return
     fi
     echo "http://${host:-SERVER_IP}:$(panel_port "$1")"
 }
@@ -345,6 +353,22 @@ cmd_logs() {
     tail -n "$lines" -f "$(instance_dir "$NAME")/$NAME.log"
 }
 
+# The way back in after limiting the panel to a CDN.
+cmd_allow_all() {
+    resolve_instance
+    rm -f "$(instance_dir "$NAME")/data/allow-only"
+    cmd_start
+    success "The panel answers every address again"
+}
+
+# The way back in when HTTPS does not open. The certificate stays in data/tls.
+cmd_https_off() {
+    resolve_instance
+    rm -f "$(instance_dir "$NAME")/data/tls/tls.json"
+    cmd_start
+    success "HTTPS is off: $(panel_url "$NAME")"
+}
+
 cmd_env() {
     local editor="${EDITOR:-nano}" env_file
     resolve_instance
@@ -409,6 +433,8 @@ cmd_help() {
     install [branch]          install the panel and print its setup link
     setup                     show the one-time setup link again
     env                       edit the settings file
+    allow-all                 let every IP address reach the panel again
+    https-off                 turn off HTTPS if you cannot open the panel
 
   ${BOLD}Other${NC}
     dir                       print the panel's folder
@@ -461,8 +487,10 @@ menu() {
                     "cmd_logs|Watch the log|$COMMAND logs"
                     "cmd_update|Update to the latest version|$COMMAND update")
             fi
-            entries+=("cmd_env|Edit settings|$COMMAND env"
-                "cmd_uninstall|Uninstall|$COMMAND uninstall")
+            entries+=("cmd_env|Edit settings|$COMMAND env")
+            [[ -e "$(instance_dir "$NAME")/data/allow-only" ]] && entries+=("cmd_allow_all|Let every IP address in again|$COMMAND allow-all")
+            [[ -e "$(instance_dir "$NAME")/data/tls/tls.json" ]] && entries+=("cmd_https_off|Turn off HTTPS|$COMMAND https-off")
+            entries+=("cmd_uninstall|Uninstall|$COMMAND uninstall")
         fi
         entries+=("cmd_help|Show every command|$COMMAND help" "quit|Quit|")
         pick "What do you want to do?" "${entries[@]}"
@@ -521,6 +549,8 @@ case "$command" in
     stop)          cmd_stop ;;
     logs)          cmd_logs "$1" ;;
     env)           cmd_env ;;
+    allow-all)     cmd_allow_all ;;
+    https-off)     cmd_https_off ;;
     dir)           resolve_instance; instance_dir "$NAME" ;;
     uninstall|remove) cmd_uninstall ;;
     script-install|script-update) cmd_script_install ;;

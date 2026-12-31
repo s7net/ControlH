@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import type { ApiError } from '../api'
+import { Writer } from '../accounts'
 import { Ic } from '../icons'
 
 /** Loading skeleton — the A column of the states board. */
@@ -66,10 +67,10 @@ export function EmptyFleet({ onNew }: { onNew: () => void }) {
       <p className="t2" style={{ fontSize: 14, lineHeight: 1.5, margin: '10px 0 0' }}>
         Pick a location, an image and a type. It takes about a minute.
       </p>
-      <button type="button" className="btn btn-pri" style={{ width: '100%', height: 54, marginTop: 26, fontSize: 13 }} onClick={onNew}>
+      <Writer><button type="button" className="btn btn-pri" style={{ width: '100%', height: 54, marginTop: 26, fontSize: 13 }} onClick={onNew}>
         <Ic.Plus />
         New server
-      </button>
+      </button></Writer>
     </div>
   )
 }

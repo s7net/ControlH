@@ -15,7 +15,7 @@ export default function Projects() {
   const navigate = useNavigate()
   const desktop = useIsDesktop()
   const toast = useToast()
-  const { accounts, activeId, loading, loaded, select, reload } = useAccounts()
+  const { accounts, activeId, loading, loaded, select, reload, me } = useAccounts()
 
   const location = useLocation()
   // Right after setup, go straight to adding the first project (an upgraded
@@ -112,7 +112,7 @@ export default function Projects() {
           </h1>
         </div>
 
-        <button
+        {me?.owner && <button
           type="button"
           className="btn btn-pri"
           style={{ height: 44, padding: desktop ? '0 22px' : '0 16px' }}
@@ -120,7 +120,7 @@ export default function Projects() {
         >
           <Ic.Plus />
           New project
-        </button>
+        </button>}
       </section>
 
       <section style={{ padding: `24px ${px}px 48px` }}>
@@ -144,7 +144,7 @@ export default function Projects() {
               Tokens are managed right here in the panel — no need to put <span className="m">HCLOUD_TOKEN</span> in{' '}
               <span className="m">.env</span>. Each token belongs to one Hetzner project; add as many as you need.
             </p>
-            <button
+            {me?.owner && <button
               type="button"
               className="btn btn-pri"
               style={{ marginTop: 20, height: 48, padding: '0 20px' }}
@@ -152,7 +152,7 @@ export default function Projects() {
             >
               <Ic.Plus />
               New project
-            </button>
+            </button>}
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 16 }}>
@@ -189,7 +189,7 @@ export default function Projects() {
                     </span>
                   </button>
 
-                  <div style={{ display: 'flex', gap: 8, padding: '10px 12px', borderTop: '1px solid var(--line)' }}>
+                  {me?.owner && <div style={{ display: 'flex', gap: 8, padding: '10px 12px', borderTop: '1px solid var(--line)' }}>
                     <button
                       type="button"
                       className="btn btn-sm"
@@ -212,17 +212,17 @@ export default function Projects() {
                     >
                       <Ic.Trash />
                     </button>
-                  </div>
+                  </div>}
                 </div>
               )
             })}
           </div>
         )}
 
-        <p className="t3" style={{ fontSize: 13, margin: '18px 0 0', lineHeight: 1.7 }}>
+        {me?.owner && <p className="t3" style={{ fontSize: 13, margin: '18px 0 0', lineHeight: 1.7 }}>
           Create a token in the Hetzner console under Security → API tokens, with read and write access. Tokens stay on
           this server and are never sent back in full to the browser.
-        </p>
+        </p>}
       </section>
 
       <AccountFormOverlay

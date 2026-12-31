@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useIsDesktop } from '../hooks'
+import { leaving } from '../motion'
 
 /**
  * Overlay — mobile: bottom sheet with a grab handle; desktop: right-hand
@@ -47,7 +48,7 @@ export function Overlay({
     return () => {
       window.removeEventListener('keydown', onKey, true)
       document.body.style.overflow = prevOverflow
-      if (!document.querySelector('[role="dialog"][aria-modal="true"]:not([data-closing])')) document.body.classList.remove('modal-open')
+      if (!document.querySelector('[role="dialog"][aria-modal="true"]')) document.body.classList.remove('modal-open')
       prevFocus?.focus?.()
     }
   }, [open])
@@ -99,6 +100,8 @@ export function Overlay({
 
   return (
     <div
+      ref={leaving}
+      className={`ov ov-${desktop ? desktopKind : 'bottom'}`}
       style={{
         position: 'fixed',
         inset: 0,

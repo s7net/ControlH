@@ -64,7 +64,7 @@ export default function ObjectStorage() {
 }
 
 function Buckets() {
-  const { active, activeId, loaded, reload } = useAccounts()
+  const { active, activeId, loaded, reload, me, canWrite } = useAccounts()
   const desktop = useIsDesktop()
   const connected = !!active?.s3KeyHint
   const st = useAsync(() => Storage.buckets(), [activeId, connected], { skip: !connected, cache: { key: `hz:${activeId}:buckets`, ttlMs: 10000 } })
@@ -106,14 +106,14 @@ function Buckets() {
           <p className="t2" style={{ lineHeight: 1.55, margin: '8px 0 20px' }}>
             Hetzner opens buckets only with S3 keys, not with the API token. Each project needs its own pair.
           </p>
-          <button type="button" className="btn btn-pri" onClick={keys}><Ic.Key />Add S3 keys</button>
+          {me?.owner ? <button type="button" className="btn btn-pri" onClick={keys}><Ic.Key />Add S3 keys</button> : <p style={{ margin: 0 }}>Ask the owner of this panel to add them.</p>}
         </div>
       ) : (
         <>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
-            <button type="button" className="btn btn-pri" onClick={create}><Ic.Plus />Create bucket</button>
-            <button type="button" className="btn" onClick={keys}>Change keys</button>
-            <button type="button" className="btn btn-dng" onClick={() => form.open({ title: 'Remove S3 keys', note: 'The panel forgets the keys. Your buckets stay as they are.', submit: 'Remove keys', danger: true, run: () => Storage.setKeys('', '').then(reload) })}>Remove keys</button>
+            {canWrite && <button type="button" className="btn btn-pri" onClick={create}><Ic.Plus />Create bucket</button>}
+            {me?.owner && <button type="button" className="btn" onClick={keys}>Change keys</button>}
+            {me?.owner && <button type="button" className="btn btn-dng" onClick={() => form.open({ title: 'Remove S3 keys', note: 'The panel forgets the keys. Your buckets stay as they are.', submit: 'Remove keys', danger: true, run: () => Storage.setKeys('', '').then(reload) })}>Remove keys</button>}
           </div>
           {st.data && st.data.failed.length > 0 && <p className="tag-warn" style={{ color: 'var(--warn-text)' }}>No answer from {st.data.failed.join(', ').toUpperCase()}. Buckets there are missing from this list.</p>}
           {st.error && !st.data ? (
@@ -132,10 +132,10 @@ function Buckets() {
                     <td data-h="Location"><span><Flag country={country(b.location)} size={18} /> <span className="num">{b.location.toUpperCase()}</span></span></td>
                     <td data-h="Created"><span>{ago(b.created)}</span></td>
                     <td data-h="">
-                      <span className="acts">
+                      {canWrite && <span className="acts">
                         <button type="button" className="btn btn-sm btn-bare btn-dng" onClick={() => form.open(emptyBucket(b))}>Empty</button>
                         <button type="button" className="btn btn-sm btn-bare btn-dng" onClick={() => form.open({ title: `Delete ${b.name}`, note: 'Only an empty bucket can be deleted.', submit: 'Delete bucket', danger: true, done: 'Bucket deleted', run: () => Storage.remove(b) })}>Delete</button>
-                      </span>
+                      </span>}
                     </td>
                   </tr>
                 ))}
@@ -171,6 +171,7 @@ const SETTINGS: { name: string; label: string; note: string }[] = [
 
 function Files({ bucket: b }: { bucket: Bucket }) {
   const toast = useToast()
+  const { canWrite } = useAccounts()
   const form = useForm()
   const [prefix, setPrefix] = useState('')
   const [more, setMore] = useState<ObjectPage[]>([])
@@ -261,18 +262,18 @@ function Files({ bucket: b }: { bucket: Bucket }) {
       <Link to="/object-storage" className="t2" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Ic.Back />Object Storage</Link>
       <h1 style={{ margin: '14px 0 0', fontSize: 28, fontWeight: 600, letterSpacing: '-0.03em', overflowWrap: 'anywhere' }}>{b.name}</h1>
       <p className="t3 m" style={{ margin: '8px 0 0', overflowWrap: 'anywhere' }}><Flag country={country(b.location)} size={16} /> https://{b.name}.{b.location}.your-objectstorage.com</p>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 18 }}>
+      {canWrite && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 18 }}>
         <button type="button" className="btn btn-sm" onClick={() => void visibility()}>Visibility</button>
         <button type="button" className="btn btn-sm" onClick={() => void versioning()}>Versioning</button>
         {SETTINGS.map((s) => <button key={s.name} type="button" className="btn btn-sm" onClick={() => void setting(s.name, s.label, s.note)}>{s.label}</button>)}
         <button type="button" className="btn btn-sm btn-dng" onClick={() => form.open(emptyBucket(b))}>Empty</button>
-      </div>
+      </div>}
 
       <section style={{ marginTop: 28 }}>
         <Sec
           title="Files"
           right={
-            <span style={{ display: 'flex', gap: 8 }}>
+            canWrite && <span style={{ display: 'flex', gap: 8 }}>
               <button type="button" className="btn btn-sm" onClick={() => form.open({ title: 'New folder', fields: [{ key: 'name', label: 'Name' }], submit: 'Create folder', run: (v) => Storage.upload(b, `${prefix}${v.name.replace(/\/+$/, '')}/`, new File([], ''), () => {}) })}>New folder</button>
               <button type="button" className="btn btn-sm btn-pri" onClick={() => input.current?.click()}>Upload</button>
               <input ref={input} type="file" multiple hidden onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; void upload(files) }} />
@@ -299,7 +300,7 @@ function Files({ bucket: b }: { bucket: Bucket }) {
                     <td data-h=""><button type="button" className="ln crumb" onClick={() => go(f)}>{f.slice(prefix.length)}</button></td>
                     <td data-h="Size"><span>Folder</span></td>
                     <td data-h="Changed"><span>—</span></td>
-                    <td data-h=""><span className="acts"><button type="button" className="btn btn-sm btn-bare btn-dng" onClick={() => remove(f)}>Delete</button></span></td>
+                    <td data-h="">{canWrite && <span className="acts"><button type="button" className="btn btn-sm btn-bare btn-dng" onClick={() => remove(f)}>Delete</button></span>}</td>
                   </tr>
                 ))}
                 {pages.flatMap((p) => p.objects).map((o) => (
@@ -311,7 +312,7 @@ function Files({ bucket: b }: { bucket: Bucket }) {
                       <span className="acts">
                         <button type="button" className="btn btn-sm btn-bare" onClick={() => void download(o.key)}>Download</button>
                         <button type="button" className="btn btn-sm btn-bare" onClick={() => share(o.key)}>Share</button>
-                        <button type="button" className="btn btn-sm btn-bare btn-dng" onClick={() => remove(o.key)}>Delete</button>
+                        {canWrite && <button type="button" className="btn btn-sm btn-bare btn-dng" onClick={() => remove(o.key)}>Delete</button>}
                       </span>
                     </td>
                   </tr>

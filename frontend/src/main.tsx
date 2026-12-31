@@ -12,7 +12,8 @@ applyTheme(getTheme())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
+    {/* false: a navigation must be finished when morph() takes its picture */}
+    <BrowserRouter useTransitions={false}>
       <ToastProvider>
         <AccountProvider>
           <App />

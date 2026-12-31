@@ -17,8 +17,7 @@ func setupPeople(t *testing.T) {
 	t.Helper()
 	old := config.Cfg
 	t.Cleanup(func() { config.Cfg = old; people = usersFile{} })
-	config.Cfg.AccountsFile = filepath.Join(t.TempDir(), "accounts.json")
-	config.Cfg.AdminUsername, config.Cfg.AdminPassword = "boss", "boss-password"
+	config.Cfg = &config.Config{AccountsFile: filepath.Join(t.TempDir(), "accounts.json"), AdminUsername: "boss", AdminPassword: "boss-password"}
 	people = usersFile{}
 }
 

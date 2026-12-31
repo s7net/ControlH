@@ -244,6 +244,8 @@ start_healthy() {
     local host _
     host=$(env_value "$1" API_HOST)
     [[ -z "$host" || "$host" == "0.0.0.0" ]] && host=127.0.0.1
+    # systemd refuses a sixth start within 10 seconds, this clears its count
+    systemctl reset-failed "$(service "$1")" 2>/dev/null
     systemctl restart "$(service "$1")" || return 1
     # at boot the panel first checks Hetzner and the proxy, up to 22 s when they are slow
     for _ in {1..60}; do

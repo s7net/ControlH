@@ -28,7 +28,7 @@ export default function BotsPage() {
   const toast = useToast()
   const { me } = useAccounts()
   const [form, setForm] = useState<Form | null>(null)
-  const [codes, setCodes] = useState<Record<string, string>>({})
+  const [codes, setCodes] = useState<Record<string, { code: string; people: number }>>({})
   // while a code is shown, the person who sends it should appear by themselves
   const bots = useAsync(() => BotAPI.list(), [me?.owner], { skip: !me?.owner, pollMs: Object.keys(codes).length ? 4000 : undefined })
 
@@ -61,7 +61,8 @@ export default function BotsPage() {
         {bots.error && !bots.data && <div style={{ marginTop: 20 }}><ErrorPanel error={bots.error} onRetry={() => bots.reload()} /></div>}
 
         {bots.data?.map((b) => {
-          const command = codes[b.kind] && `/start ${codes[b.kind]}`
+          const made = codes[b.kind]
+          const command = made?.people === b.chats.length && `/start ${made.code}` // gone once someone used it
           return (
             <section key={b.kind} style={{ marginTop: 32 }}>
               <Sec
@@ -92,7 +93,7 @@ export default function BotsPage() {
                     ))}
 
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, borderTop: '1px solid var(--line)', marginTop: 12, paddingTop: 14 }}>
-                      <button type="button" className="btn btn-sm" onClick={() => attempt('No code', async () => { const code = await BotAPI.code(b.kind); setCodes((all) => ({ ...all, [b.kind]: code })) })}><Ic.Plus />Link a person</button>
+                      <button type="button" className="btn btn-sm" onClick={() => attempt('No code', async () => { const code = await BotAPI.code(b.kind); setCodes((all) => ({ ...all, [b.kind]: { code, people: b.chats.length } })) })}><Ic.Plus />Link a person</button>
                       {b.chats.length > 0 && <button type="button" className="btn btn-sm" onClick={() => attempt('Test failed', () => BotAPI.test(b.kind), 'Test message sent')}>Send a test</button>}
                     </div>
                     {command && (

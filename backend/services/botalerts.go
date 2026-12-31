@@ -200,7 +200,7 @@ func broadcast(ctx context.Context, a alert) {
 			if !ok || !who.CanSee(a.project) {
 				continue
 			}
-			if err := sendBot(ctx, kind, rec.Token, chat.ID, screen{text: a.text, keys: a.keys}.forUser(who)); err != nil {
+			if err := sendBot(ctx, kind, rec.Token, chat.ID, screen{doc: []string{a.text}, keys: a.keys}.forUser(who)); err != nil {
 				log.Printf("[bot] %s: alert not sent: %v", kind, err)
 			} else {
 				arrived = true

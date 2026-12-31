@@ -34,6 +34,7 @@ func TestBotLinksAndManages(t *testing.T) {
 	setupPeople(t)
 	var mu sync.Mutex
 	var said, did []string
+	asked := 0 // requests that Hetzner got
 	bot := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			ChatID int64           `json:"chat_id"`
@@ -63,6 +64,9 @@ func TestBotLinksAndManages(t *testing.T) {
 	}))
 	defer bot.Close()
 	cloud := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		asked++
+		mu.Unlock()
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/servers/7/actions":
 			fmt.Fprint(w, `{"actions":[{"id":1,"command":"reboot_server","status":"success","started":"2026-12-01T00:00:00Z"}],"meta":{}}`)
@@ -184,7 +188,7 @@ func TestBotLinksAndManages(t *testing.T) {
 	if !heard("✅ ریبوت شد") {
 		t.Fatal("the end of the action was not reported", said)
 	}
-	for _, c := range []struct{ text, want string }{{"/start", "یورو"}, {"203.0.113", "Falkenstein"}, {"shop", "نتیجه"}, {"nothing", "پیدا نشد"}, {"/invoices", "فاکتور"}, {"/servers", "همه"}} {
+	for _, c := range []struct{ text, want string }{{"/start", "پروژه‌ها"}, {"203.0.113", "Falkenstein"}, {"shop", "نتیجه"}, {"nothing", "پیدا نشد"}, {"/invoices", "فاکتور"}, {"/servers", "همه"}} {
 		mu.Lock()
 		said = nil
 		mu.Unlock()
@@ -194,6 +198,15 @@ func TestBotLinksAndManages(t *testing.T) {
 	}
 	if n := len(fmt.Sprintf("y:%s:%d:create_image:%d", acc, int64(1e12), time.Now().Unix())); n > 64 {
 		t.Fatal("button data is too long:", n)
+	}
+
+	// looking at the list of projects must not use anyone's proxy
+	quiet := asked
+	send(5, "private", "message", "/start")
+	send(5, "private", "callback_query", "h")
+	send(5, "private", "callback_query", "n")
+	if asked != quiet {
+		t.Fatal("the home screen asked Hetzner")
 	}
 
 	// deleting takes the server's exact name, typed right after the question
@@ -231,9 +244,9 @@ func TestBotLinksAndManages(t *testing.T) {
 		wantScreen(ctx, acc, 7, "rescale", "", time.Now()), wantScreen(ctx, acc, 7, "rebuild", "", time.Now()),
 		wantScreen(ctx, acc, 7, "delete", "", time.Now()), wantScreen(ctx, acc, 7, "rdns", "", time.Now()), askScreen(ctx, acc, 7, "rescale", "cx32", time.Now()),
 	} {
-		checkRich(t, s)
-		if strings.Contains(s.plain(), "انجام نشد") {
-			t.Error(s.plain())
+		checkScreen(t, s)
+		if all := strings.Join(s.doc, "\n"); strings.Contains(all, "انجام نشد") {
+			t.Error(all)
 		}
 		for _, row := range s.keys {
 			for _, b := range row {
@@ -316,10 +329,10 @@ func TestBotLinksAndManages(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, s := range []screen{
-		homeScreen(ctx, owner), serversScreen(ctx, owner, "*", 0), serverScreen(ctx, acc, 7, "✅ ریبوت شد"), serverScreen(ctx, acc, 8, ""),
+		homeScreen(owner), serversScreen(ctx, owner, "*", 0), serverScreen(ctx, acc, 7, "✅ ریبوت شد"), serverScreen(ctx, acc, 8, ""),
 		askScreen(ctx, acc, 7, "poweroff", "", time.Now()), progressScreen(&follow{acc, "reboot", "shop-web", 7, 1}, 40), invoicesScreen(owner, ""),
 	} {
-		checkRich(t, s)
+		checkScreen(t, s)
 	}
 
 	// an expired link does nothing, a new one ends the one before
@@ -348,30 +361,37 @@ func TestBotLinksAndManages(t *testing.T) {
 }
 
 // Telegram refuses a message with an unclosed or unknown tag.
-func checkRich(t *testing.T, s screen) {
+func checkScreen(t *testing.T, s screen) {
 	t.Helper()
-	t.Logf("RICH %s", mustJSON(map[string]any{"html": s.rich(), "keys": s.keys, "plain": render("bale", s.plain())}))
-	d := xml.NewDecoder(strings.NewReader("<x>" + strings.NewReplacer("<br>", "").Replace(s.rich()) + "</x>"))
+	body := s.body("telegram", 1)
+	t.Logf("LOOK %s", mustJSON(body))
+	d := xml.NewDecoder(strings.NewReader("<x>" + strings.ReplaceAll(body["text"].(string), " expandable", "") + "</x>"))
 	for {
 		token, err := d.Token()
 		if err == io.EOF {
-			return
+			break
 		}
 		if err != nil {
-			t.Fatal(err, s.rich())
+			t.Fatal(err, body["text"])
 		}
-		if tag, ok := token.(xml.StartElement); ok && !slices.Contains([]string{"x", "h3", "p", "b", "code", "details", "summary", "footer"}, tag.Name.Local) {
+		if tag, ok := token.(xml.StartElement); ok && !slices.Contains([]string{"x", "b", "code", "blockquote"}, tag.Name.Local) {
 			t.Fatal("tag", tag.Name.Local)
 		}
+	}
+	if left := strings.IndexFunc(render("bale", strings.Join(s.doc, "")), func(r rune) bool { return r < 32 && r != '\n' }); left >= 0 {
+		t.Fatal("a mark is left in the text for Bale")
 	}
 }
 
 func TestRender(t *testing.T) {
-	text := bold("a<b*c") + "\n" + code("1.2.3.4")
-	if got := render("telegram", text); got != "\u200f<b>a&lt;b*c</b>\n\u200f<code>1.2.3.4</code>" {
+	text := bold("a<b*c") + "\n" + code("1.2.3.4") + "\n" + quote("x")
+	if got := render("telegram", text); got != "\u200f\u2068<b>a&lt;b*c</b>\u2069\n\u200f\u2068<code>1.2.3.4</code>\u2069\n<blockquote>\u200fx</blockquote>" {
 		t.Errorf("%q", got)
 	}
-	if got := render("bale", text); got != "\u200f*a<b∗c*\n\u200f1.2.3.4" {
+	if got := render("bale", text); got != "\u200f\u2068*a<b∗c*\u2069\n\u200f\u20681.2.3.4\u2069\n\u200fx" {
+		t.Errorf("%q", got)
+	}
+	if got := num("%.1f از %d.", 52.1, 30); got != "۵۲٫۱ از ۳۰." {
 		t.Errorf("%q", got)
 	}
 }

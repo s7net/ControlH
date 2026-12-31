@@ -102,7 +102,7 @@ func manageScreen(ctx context.Context, project string, id int64) screen {
 		keys = append(keys, []button{rebuild})
 	}
 	return screen{
-		doc:  []block{head("⚙️ مدیریت " + srv.Name), para(strings.Join(lines, "\n"))},
+		doc:  []string{bold("⚙️ مدیریت " + srv.Name), quote(strings.Join(lines, "\n"))},
 		keys: append(keys, []button{remove}, []button{backTo(srv.Name, accID, id)}),
 	}
 }
@@ -145,11 +145,11 @@ func usageScreen(ctx context.Context, project string, id int64, period string) s
 	if err != nil {
 		return errorScreen(err, here)
 	}
-	doc := []block{head("📊 مصرف " + srv.Name)}
+	doc := []string{bold("📊 مصرف " + srv.Name)}
 	if len(m.CPU.Series) == 0 {
-		doc = append(doc, para("هتزنر برای این مدت آماری ندارد."))
+		doc = append(doc, "هتزنر برای این مدت آماری ندارد.")
 	} else {
-		doc = append(doc, para("پردازنده\n"+spark(m.CPU.Series, 100)+num("\nمیانگین %.0f٪، بیشترین %.0f٪", m.CPU.Avg, m.CPU.Peak)))
+		doc = append(doc, bold("پردازنده")+"\n"+spark(m.CPU.Series, 100)+num("\nمیانگین %.0f٪، بیشترین %.0f٪", m.CPU.Avg, m.CPU.Peak))
 	}
 	for _, line := range []struct {
 		name   string
@@ -157,7 +157,7 @@ func usageScreen(ctx context.Context, project string, id int64, period string) s
 	}{{"شبکه، خروجی", m.Net.Out}, {"شبکه، ورودی", m.Net.In}} {
 		if len(line.values) > 0 {
 			top := slices.Max(line.values)
-			doc = append(doc, para(line.name+"\n"+spark(line.values, top)+num("\nمیانگین %.1f، بیشترین %.1f مگابیت در ثانیه", avg(line.values), top)))
+			doc = append(doc, bold(line.name)+"\n"+spark(line.values, top)+num("\nمیانگین %.1f، بیشترین %.1f مگابیت در ثانیه", avg(line.values), top))
 		}
 	}
 	var ranges []button
@@ -214,7 +214,7 @@ func historyScreen(ctx context.Context, project string, id int64) screen {
 		lines = []string{"هنوز کاری ثبت نشده است."}
 	}
 	return screen{
-		doc:  []block{head("کارهای اخیر " + srv.Name), para(strings.Join(lines, "\n"))},
+		doc:  []string{bold("کارهای اخیر " + srv.Name), quote(strings.Join(lines, "\n"))},
 		keys: [][]button{{backTo(srv.Name, accID, id)}},
 	}
 }
@@ -258,7 +258,7 @@ func wantScreen(ctx context.Context, project string, id int64, what, arg string,
 	cancel := []button{btn("انصراف", manage)}
 	ask := func(title, text string) screen {
 		return screen{
-			doc:  []block{head(title), para(text)},
+			doc:  []string{bold(title), text},
 			keys: [][]button{cancel},
 			ask:  &waiting{accID, what, arg, srv.Name, id, now.Add(confirmTTL)},
 		}
@@ -283,7 +283,7 @@ func wantScreen(ctx context.Context, project string, id int64, what, arg string,
 		}
 		if srv.Protection.Delete && what == "delete" || srv.Protection.Rebuild && what == "rebuild" {
 			return screen{
-				doc:  []block{head("🔒 " + srv.Name + " قفل است"), para("تا قفل حذف روشن است، سرور را نمی‌شود حذف یا از نو نصب کرد.")},
+				doc:  []string{bold("🔒 " + srv.Name + " قفل است"), "تا قفل حذف روشن است، سرور را نمی‌شود حذف یا از نو نصب کرد."},
 				keys: [][]button{{actionButton(accID, id, "lock_off")}, cancel},
 			}
 		}
@@ -318,7 +318,7 @@ func rescaleScreen(ctx context.Context, project string, srv hetzner.Server, canc
 	if len(fits) == 0 {
 		text = "الان اندازه‌ی دیگری که در این مکان موجود باشد و دیسک فعلی در آن جا شود، نیست."
 	}
-	return screen{doc: []block{head("تغییر اندازه‌ی " + srv.Name), para(text)}, keys: append(keys, cancel)}
+	return screen{doc: []string{bold("تغییر اندازه‌ی " + srv.Name), text}, keys: append(keys, cancel)}
 }
 
 func imagesScreen(ctx context.Context, project string, c *hetzner.Client, srv hetzner.Server, cancel []button) screen {
@@ -340,7 +340,7 @@ func imagesScreen(ctx context.Context, project string, c *hetzner.Client, srv he
 		keys = append(keys, []button{btn(label, fmt.Sprintf("w:%s:%d:rebuild:%d", project, srv.ID, i.ID))})
 	}
 	return screen{
-		doc:  []block{head("نصب دوباره‌ی " + srv.Name), para("یک سیستم‌عامل، اسنپ‌شات یا بکاپ انتخاب کنید. قبل از شروع یک بار دیگر می‌پرسم.")},
+		doc:  []string{bold("نصب دوباره‌ی " + srv.Name), "یک سیستم‌عامل، اسنپ‌شات یا بکاپ انتخاب کنید. قبل از شروع یک بار دیگر می‌پرسم."},
 		keys: append(keys, cancel),
 	}
 }
@@ -378,14 +378,13 @@ func typedScreen(ctx context.Context, who Identity, w waiting, text string, now 
 	}
 	if text != w.name {
 		return screen{
-			text: "اسم یکی نبود و کاری انجام نشد.",
+			doc: []string{"اسم یکی نبود و کاری انجام نشد."},
 			keys: [][]button{{btn("دوباره", strings.TrimSuffix(fmt.Sprintf("w:%s:%d:%s:%s", w.project, w.id, w.what, w.arg), ":")), backTo(w.name, w.project, w.id)}},
 		}
 	}
 	s := doAction(ctx, w.project, w.id, w.what, w.arg, now)
 	if s.follow != nil { // the end comes as a message of its own
-		s.doc, s.keys = nil, nil
-		s.text = "⏳ " + bold(w.name) + "\n" + botActions[w.what].doing + ". تمام که شد خبر می‌دهم."
+		s.doc, s.keys = []string{"⏳ " + bold(w.name) + "\n" + botActions[w.what].doing + ". تمام که شد خبر می‌دهم."}, nil
 	}
 	return s
 }
@@ -393,7 +392,7 @@ func typedScreen(ctx context.Context, who Identity, w waiting, text string, now 
 // passwordScreen is a message of its own, so it can be deleted.
 func passwordScreen(server, password string) screen {
 	return screen{
-		text: "🔑 " + bold("رمز root برای "+server) + "\n\n" + code(password) + "\n\nاین رمز جای دیگری ذخیره نشده. بعد از برداشتن، پیام را پاک کنید.",
+		doc: []string{"🔑 " + bold("رمز root برای "+server) + "\n\n" + code(password) + "\n\nاین رمز جای دیگری ذخیره نشده. بعد از برداشتن، پیام را پاک کنید."},
 		keys: [][]button{{{Text: "📋 کپی رمز", Copy: &copyText{password}}, btn("پاک کردن پیام", "x")}},
 	}
 }

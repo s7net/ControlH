@@ -290,7 +290,7 @@ func BotTest(ctx context.Context, who Identity, kind string) error {
 		if user, ok := chat.identity(); !ok || user.ID != who.ID {
 			continue
 		}
-		if err := sendBot(ctx, kind, rec.Token, chat.ID, screen{text: "✅ " + bold("اتصال برقرار است") + "\nهشدارهای ControlH همین‌جا می‌آیند."}); err != nil {
+		if err := sendBot(ctx, kind, rec.Token, chat.ID, screen{doc: []string{"✅ " + bold("اتصال برقرار است") + "\nهشدارهای ControlH همین‌جا می‌آیند."}}); err != nil {
 			return err
 		}
 		sent = true

@@ -62,7 +62,7 @@ var botCommands = []map[string]string{
 func editBot(ctx context.Context, kind, token string, chat, message int64, s screen) {
 	body := s.body(kind, chat)
 	body["message_id"] = message
-	err := deliver(ctx, kind, token, "editMessageText", "editMessageText", s, body)
+	err := callBot(ctx, kind, token, "editMessageText", body, nil)
 	if err != nil && !strings.Contains(err.Error(), "not modified") {
 		err = sendBot(ctx, kind, token, chat, s)
 		if err != nil {
@@ -132,14 +132,14 @@ func handleUpdate(bot context.Context, kind, token string, u botUpdate) {
 		var known bool
 		who, known = chatUser(kind, m.Chat.ID)
 		if linked && known {
-			answer(screen{text: "✅ " + bold(who.Username) + " وصل شد\n\nاز این به بعد خاموش شدن سرورها، ترافیک رو به پایان و فاکتورها را همین‌جا خبر می‌دهم.\n\nدکمه‌های پایین صفحه همیشه در دسترس‌اند.", menu: true})
+			answer(screen{doc: []string{"✅ " + bold(who.Username) + " وصل شد\n\nاز این به بعد خاموش شدن سرورها، ترافیک رو به پایان و فاکتورها را همین‌جا خبر می‌دهم.\n\nدکمه‌های پایین صفحه همیشه در دسترس‌اند."}, menu: true})
 		} else if !known {
 			title := "🔒 " + bold("این ربات خصوصی است")
 			if hasCode {
 				title = "⌛️ " + bold("این لینک دیگر کار نمی‌کند")
 			}
 			answer(screen{
-				text: title + "\n\nدر پنل، از بخش Profile و بعد Bots یک لینک تازه بگیرید. لینک ۵ دقیقه و یک بار کار می‌کند.\n\nیا این شناسه‌ی عددی را همان‌جا وارد کنید:\n" + code(strconv.FormatInt(m.Chat.ID, 10)),
+				doc: []string{title + "\n\nدر پنل، از بخش Profile و بعد Bots یک لینک تازه بگیرید. لینک ۵ دقیقه و یک بار کار می‌کند.\n\nیا این شناسه‌ی عددی را همان‌جا وارد کنید:\n" + code(strconv.FormatInt(m.Chat.ID, 10))},
 				keys: [][]button{{{Text: "📋 کپی شناسه", Copy: &copyText{strconv.FormatInt(m.Chat.ID, 10)}}}},
 			})
 			return
@@ -148,7 +148,7 @@ func handleUpdate(bot context.Context, kind, token string, u botUpdate) {
 		text := strings.TrimSpace(m.Text)
 		question, asked := swapWait(kind, m.Chat.ID, nil)
 		if text == "/start" { // for those who linked before there was a menu, or lost it
-			answer(screen{text: "سلام " + who.Username + " 👋", menu: true})
+			answer(screen{doc: []string{"سلام " + who.Username + " 👋"}, menu: true})
 		}
 		_ = callBot(ctx, kind, token, "sendChatAction", map[string]any{"chat_id": m.Chat.ID, "action": "typing"}, nil)
 		switch {
@@ -157,7 +157,7 @@ func handleUpdate(bot context.Context, kind, token string, u botUpdate) {
 		case text == "/invoices", text == menuInvoices:
 			answer(invoicesScreen(who, ""))
 		case text == "", text == menuHome, strings.HasPrefix(text, "/"):
-			answer(homeScreen(ctx, who))
+			answer(homeScreen(who))
 		case asked:
 			s := typedScreen(ctx, who, question, text, time.Now())
 			answer(s)
@@ -224,7 +224,7 @@ func chatName(u botUser) string {
 //	a:PROJECT:ID:ACTION[:ARG] ask, or do what needs no question
 //	y:PROJECT:ID:ACTION:UNIX[:ARG]  yes, asked at UNIX
 //	x                         delete this message
-var noAccess = screen{text: "🔒 حساب شما به این کار یا این پروژه دسترسی ندارد.", keys: [][]button{{btn("خانه", "h")}}}
+var noAccess = screen{doc: []string{"🔒 حساب شما به این کار یا این پروژه دسترسی ندارد."}, keys: [][]button{{btn("خانه", "h")}}}
 
 func press(ctx context.Context, who Identity, data string, now time.Time) screen {
 	if !mayPress(who, data) {
@@ -241,7 +241,7 @@ func press(ctx context.Context, who Identity, data string, now time.Time) screen
 		}
 		return serversScreen(ctx, who, p[1], page)
 	case len(p) < 3:
-		return homeScreen(ctx, who)
+		return homeScreen(who)
 	case p[0] == "i":
 		if acc, ok := accountStore.Get(p[1]); !ok || acc.InvoicePaid < p[2] { // an old button must not undo a newer tick
 			if _, err := accountStore.Update(ctx, p[1], "", "", "", false, nil, nil, &p[2]); err != nil {
@@ -252,7 +252,7 @@ func press(ctx context.Context, who Identity, data string, now time.Time) screen
 	}
 	id, err := strconv.ParseInt(p[2], 10, 64)
 	if err != nil {
-		return homeScreen(ctx, who)
+		return homeScreen(who)
 	}
 	part := func(i int) string {
 		if i < len(p) {
@@ -291,7 +291,7 @@ func press(ctx context.Context, who Identity, data string, now time.Time) screen
 		}
 		return doAction(ctx, p[1], id, p[3], arg, now)
 	}
-	return homeScreen(ctx, who)
+	return homeScreen(who)
 }
 
 func doAction(ctx context.Context, project string, id int64, name, arg string, now time.Time) screen {
@@ -374,7 +374,7 @@ func followAction(ctx context.Context, kind, token string, chat, message int64, 
 		editBot(ctx, kind, token, chat, message, serverScreen(ctx, f.project, f.serverID, result).forUser(who))
 		return
 	}
-	s := screen{text: bold(f.server) + "\n" + result, keys: [][]button{{btn("مشاهده‌ی سرور", fmt.Sprintf("v:%s:%d", f.project, f.serverID))}}}
+	s := screen{doc: []string{bold(f.server) + "\n" + result}, keys: [][]button{{btn("مشاهده‌ی سرور", fmt.Sprintf("v:%s:%d", f.project, f.serverID))}}}
 	if f.name == "delete" {
 		s.keys = [][]button{{btn("بازگشت به "+projectName(f.project), "s:"+f.project)}}
 	}

@@ -52,7 +52,7 @@ export default function SignIn() {
         <h1 className="d" style={{ margin: '26px 0 0', fontSize: 50 }}>
           Hector
         </h1>
-        <p className="t2" style={{ fontSize: 12, letterSpacing: '.12em', margin: '16px 0 0' }}>
+        <p className="t2" style={{ fontSize: 14, margin: '16px 0 0' }}>
           Sign in to manage your Hetzner projects.
         </p>
       </div>

@@ -92,7 +92,7 @@ export default function Network({ detail, desktop, onChanged }: { detail: Server
         <Sec
           title="Floating IPs"
           right={
-            <Link to="/floating-ips" className="m" style={{ fontSize: 12, letterSpacing: '.12em', color: 'var(--accent-soft)' }}>
+            <Link to="/floating-ips" className="m" style={{ fontSize: 12, letterSpacing: '.12em', color: 'var(--link)' }}>
               Manage all →
             </Link>
           }

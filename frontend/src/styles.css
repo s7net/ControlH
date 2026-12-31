@@ -328,6 +328,7 @@ button,.btn,.chip,.tab,.sw,.tile,.bkc,[style*="crosshair"]{user-select:none;-web
 @media (min-width:1100px){
   .menu-move{display:inline-flex}
   [data-menu="top"] .menu-move{position:sticky;right:-40px;margin:0 -40px 0 auto;padding:0 36px 0 14px;background:var(--bg)}
+  [data-menu="top"] .project-nav{scroll-padding-right:70px} /* the open section must not end up under the button */
   [data-menu="side"] .menu-move{margin-top:14px}
   [data-menu="side"] .tab-gap{margin-top:14px}
 }

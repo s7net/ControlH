@@ -102,7 +102,7 @@
   --ctrl:#878787; --ctrl2:#454545;
   --accent:#E5484D; --accent-soft:#FF6166; --accent-dim:#2A1314; --accent-line:#561A1E; --danger:#DA3036;
   --on-accent:#FFF;
-  --sel:#0070F3; --sel-dim:#0A1A33; --link:#52A8FF;
+  --brand:#D50C2D; --brand-hover:#B80A27; --sel:#F0344F; --sel-dim:#2A0D13; --link:#52A8FF;
   --warn:#FF990A; --warn-text:#F1A10D; --warn-line:#4D2A00;
   --run:#62C073; --run-line:#1B3D23;
   --move:#52A8FF; --move-line:#0D3868;
@@ -119,7 +119,7 @@ html[data-theme="light"]{
   --line-row:#EBEBEB; --grid:#EAEAEA; --gridline:#F2F2F2;
   --ctrl:#8F8F8F; --ctrl2:#C9C9C9;
   --accent:#DA3036; --accent-soft:#CB2A2F; --accent-dim:#FFEFEF; --accent-line:#FFC4C5; --danger:#DA3036;
-  --sel:#0070F3; --sel-dim:#F0F7FF; --link:#0068D6;
+  --sel:#D50C2D; --sel-dim:#FFF1F3; --link:#0068D6;
   --warn:#A35200; --warn-text:#A35200; --warn-line:#FFD58F;
   --run:#297A3A; --run-line:#B8E6C2;
   --move:#0068D6; --move-line:#B3D7FF;
@@ -148,8 +148,8 @@ input,textarea{font:inherit;color:inherit;border-radius:6px}
 .ico{width:16px;height:16px;flex:none}
 .btn{height:40px!important;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line2);background:var(--btn);color:var(--fg);font-size:14px!important;font-weight:500;white-space:nowrap;text-align:center;transition:background .15s,border-color .15s}
 .btn:hover:not(:disabled){background:var(--hover)}
-.btn-pri{background:var(--fg);border-color:var(--fg);color:var(--bg)}
-.btn-pri:hover:not(:disabled){background:var(--t2);border-color:var(--t2)}
+.btn-pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn-pri:hover:not(:disabled){background:var(--brand-hover);border-color:var(--brand-hover)}
 .btn-del{background:var(--danger);border-color:var(--danger);color:#fff}
 .btn-del:hover:not(:disabled){background:var(--danger);filter:brightness(1.12)}
 .btn-line,.btn-bare{background:transparent}
@@ -196,11 +196,12 @@ a.card:hover,.card:has(>button:hover){border-color:var(--line4)}
 .field input::placeholder{color:var(--t4)}
 .tab{height:48px;display:inline-flex;align-items:center;font-size:14px!important;color:var(--t2);border-bottom:2px solid transparent;border-radius:0;white-space:nowrap;flex:none}
 .tab:hover{color:var(--fg)}
-.tab-on{color:var(--fg);border-bottom-color:var(--fg)}
+.tab-on{color:var(--fg);border-bottom-color:var(--sel)}
+.tab-on .ico{color:var(--sel)}
 .sw{width:40px;height:24px;border-radius:99px;background:var(--ctrl2);position:relative;flex:none;display:inline-block;transition:background .15s}
 .sw::after{content:'';position:absolute;left:2px;top:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
-.sw-on{background:var(--sel)}
-.sw-on::after{left:18px}
+.sw-on{background:var(--fg)} /* not red: on is not a warning */
+.sw-on::after{left:18px;background:var(--bg)}
 .scrim{position:absolute;inset:0;background:var(--scrim)}
 .sec{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 12px}
 .sec h2{margin:0;font-size:16px!important;line-height:24px;font-weight:600;letter-spacing:-.02em!important;color:var(--fg)}
@@ -223,12 +224,12 @@ body{overscroll-behavior-y:none}
 .sheet-scroll{overflow-y:auto;overscroll-behavior:contain}
 button:disabled{cursor:not-allowed}
 input[type="checkbox"]{accent-color:var(--sel)}
-::selection{background:var(--sel);color:#fff}
+::selection{background:var(--brand);color:#fff}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* ---- fixes from the frontend review ---- */
 /* keyboard focus is visible everywhere; the design removes the input outline, so the field frame lights up instead */
-:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}
 .field:focus-within{border-color:var(--ctrl)}
 .field input:focus-visible{outline:none}
 html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}

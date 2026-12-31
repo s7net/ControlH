@@ -1,3 +1,5 @@
+<img src="frontend/public/logo.svg" alt="" width="64">
+
 # ControlH
 
 A fork of [ErfJabs/Hector](https://github.com/ErfJabs/Hector).

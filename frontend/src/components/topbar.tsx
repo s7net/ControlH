@@ -5,16 +5,8 @@ import { ThemeToggle } from './theme-toggle'
 import { useIsDesktop } from '../hooks'
 import { useAccounts } from '../accounts'
 
-/** The ControlH mark: a 22/24px square with a cut corner. */
 export function Logo({ size = 22 }: { size?: number }) {
-  return (
-    <span
-      aria-hidden="true"
-      style={{ width: size, height: size, background: 'var(--fg)', borderRadius: 5, position: 'relative', display: 'inline-block', flex: 'none' }}
-    >
-      <span style={{ position: 'absolute', right: 4, top: 4, width: 7, height: 7, borderRadius: 2, background: 'var(--bg)' }} />
-    </span>
-  )
+  return <img src="/logo.svg" alt="" width={size} height={size} style={{ display: 'block', flex: 'none' }} />
 }
 
 // Sections inside one project, like the Hetzner console's project menu.

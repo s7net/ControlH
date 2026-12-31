@@ -9,14 +9,33 @@ export function Logo({ size = 22 }: { size?: number }) {
   return <img src="/logo.svg" alt="" width={size} height={size} style={{ display: 'block', flex: 'none' }} />
 }
 
+const under = (path: string, root: string) => path === root || path.startsWith(`${root}/`)
+const entry = (to: string, label: string, icon: () => React.ReactNode, also?: string) => ({
+  to,
+  label,
+  icon,
+  match: (p: string) => under(p, to) || (!!also && under(p, also)),
+})
+
 // Sections inside one project, like the Hetzner console's project menu.
 const PROJECT_NAV = [
-  { to: '/', label: 'Servers', icon: Ic.Box, match: (p: string) => p === '/' || p.startsWith('/servers') || p === '/new' },
-  { to: '/floating-ips', label: 'Floating IPs', icon: Ic.Globe, match: (p: string) => p.startsWith('/floating-ips') },
+  { to: '/', label: 'Servers', icon: Ic.Power, match: (p: string) => p === '/' || p.startsWith('/servers') || p === '/new' },
+  entry('/volumes', 'Volumes', Ic.Disc),
+  entry('/load-balancers', 'Load Balancers', Ic.Rescale),
+  entry('/primary-ips', 'IPs', Ic.Globe, '/floating-ips'),
+  entry('/networks', 'Networks', Ic.Link),
+  entry('/firewalls', 'Firewalls', Ic.Shield),
+  entry('/dns', 'DNS', Ic.Search),
+  entry('/object-storage', 'Object Storage', Ic.Layers),
+  entry('/storage-boxes', 'Storage Boxes', Ic.Box),
+  entry('/snapshots', 'Images', Ic.Camera, '/backups'),
+  entry('/ssh-keys', 'Security', Ic.Key, '/certificates'),
+  entry('/placement-groups', 'Placement groups', Ic.Copy),
+  entry('/inference', 'Inference', Ic.Chip, '/inference-models'),
 ]
 
 function AccountSwitcher({ compact }: { compact?: boolean }) {
-  const { accounts, active, select } = useAccounts()
+  const { accounts, active, loaded, select } = useAccounts()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
@@ -37,6 +56,10 @@ function AccountSwitcher({ compact }: { compact?: boolean }) {
       window.removeEventListener('keydown', onKey)
     }
   }, [open])
+
+  if (accounts.length === 0 && !loaded) {
+    return <span className="skel" role="status" aria-label="Loading projects" style={{ width: 110, height: 32 }} />
+  }
 
   if (accounts.length === 0) {
     return (
@@ -206,10 +229,16 @@ export function TopBar({
               <span
                 style={{ fontSize: 14, fontWeight: 500 }}
               >
-                {inProject ? 'Projects' : 'ControlH'}
+                ControlH
               </span>
             )}
           </Link>
+          {desktop && inProject && (
+            <>
+              <span className="t3" aria-hidden="true">/</span>
+              <Link to="/projects" style={{ fontSize: 14, fontWeight: 500 }}>Projects</Link>
+            </>
+          )}
           {inProject && (
             <>
               <span className="t3" aria-hidden="true">/</span>

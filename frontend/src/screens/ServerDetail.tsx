@@ -4,6 +4,7 @@ import { API, activeAccount, cache } from '../api'
 import { useAsync, useIsDesktop, useOnChanged } from '../hooks'
 import { Ic } from '../icons'
 import { ErrorPanel, SkeletonFleet } from '../components/states'
+import { Flag } from '../components/ui'
 import { age, euro, statusShape, uptime } from '../format'
 import type { Fleet, MetricsView, ServerDetail as Detail } from '../types'
 import Servers from './Servers'
@@ -163,7 +164,7 @@ export default function ServerDetail() {
               <div>
                 <h1 style={{ margin: 0, fontSize: 38, fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1 }}>{detail.name}</h1>
                 <div className="m t3" style={{ fontSize: 12, letterSpacing: '.06em', marginTop: 10 }}>
-                  {meta}
+                  <Flag country={detail.location.country} size={16} /> {meta}
                 </div>
               </div>
             </div>
@@ -219,7 +220,7 @@ export default function ServerDetail() {
         </div>
         <h1 style={{ margin: '10px 0 0', fontSize: 30, fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1.05 }}>{detail.name}</h1>
         <div className="m t3" style={{ fontSize: 12, letterSpacing: '.06em', marginTop: 8 }}>
-          {meta}
+          <Flag country={detail.location.country} size={16} /> {meta}
         </div>
       </div>
       <nav aria-label="Server sections" className="hscroll" style={{ display: 'flex', gap: 22, padding: '0 16px', marginTop: 10, borderBottom: '1px solid var(--line)' }}>

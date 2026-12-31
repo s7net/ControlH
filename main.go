@@ -14,6 +14,8 @@ import (
 	"hector/backend/config"
 	"hector/backend/hetzner"
 	"hector/backend/services"
+	"hector/backend/transport/api/handlers"
+	"hector/backend/transport/api/middlewares"
 	apiRoutes "hector/backend/transport/api/routes"
 	"hector/frontend"
 )
@@ -46,6 +48,7 @@ func main() {
 
 	app := fiber.New(fiber.Config{
 		DisableStartupMessage: true,
+		StreamRequestBody:     true, // object uploads must not sit in memory
 		// A handler that already wrote its response before returning an error
 		// keeps it; everything unwritten gets the usual status treatment.
 		ErrorHandler: func(c *fiber.Ctx, err error) error {
@@ -62,6 +65,7 @@ func main() {
 		},
 	})
 	app.Use(logger.New())
+	app.Use(middlewares.BodyLimit("/api" + handlers.UploadRoute))
 
 	apiRoutes.RegisterRoutes(app)
 	log.Println("[api] routes registered")

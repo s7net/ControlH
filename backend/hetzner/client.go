@@ -19,6 +19,9 @@ import (
 
 const BaseURL = "https://api.hetzner.cloud/v1"
 
+// UnifiedBaseURL serves Storage Boxes and Inference with the same token.
+const UnifiedBaseURL = "https://api.hetzner.com/v1"
+
 // ErrNoToken means no Hetzner API token/account is configured; every call fails fast with it.
 var ErrNoToken = errors.New("no Hetzner project configured")
 
@@ -281,6 +284,22 @@ func (c *Client) do(ctx context.Context, method, path string, body any, out any)
 		}
 	}
 	return nil
+}
+
+// Raw sends one request as is and returns Hetzner's JSON unchanged. unified
+// selects api.hetzner.com instead of the Cloud API.
+func (c *Client) Raw(ctx context.Context, unified bool, method, path string, body json.RawMessage) (json.RawMessage, error) {
+	target := *c
+	if unified && c.baseURL == BaseURL {
+		target.baseURL = UnifiedBaseURL
+	}
+	var payload any
+	if len(body) > 0 {
+		payload = body
+	}
+	var out json.RawMessage
+	err := target.do(ctx, method, path, payload, &out)
+	return out, err
 }
 
 // listAll walks pagination and returns every item of a collection.

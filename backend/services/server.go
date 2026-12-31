@@ -244,7 +244,20 @@ func ServerCreate(ctx context.Context, accountID string, req types.CreateRequest
 		PublicNet: &hetzner.ServerCreatePublicNet{
 			EnableIPv4: req.EnableIPv4,
 			EnableIPv6: req.EnableIPv6,
+			IPv4:       req.PrimaryIPv4,
+			IPv6:       req.PrimaryIPv6,
 		},
+		Networks:       req.Networks,
+		Volumes:        req.Volumes,
+		PlacementGroup: req.PlacementGroup,
+		Labels:         req.Labels,
+	}
+	if len(req.Volumes) > 0 {
+		automount := true
+		body.Automount = &automount
+	}
+	for _, id := range req.Firewalls {
+		body.Firewalls = append(body.Firewalls, hetzner.ServerCreateFirewall{Firewall: id})
 	}
 
 	res, err := c.ServerCreate(ctx, body)

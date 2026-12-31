@@ -63,6 +63,7 @@ export function notifyChanged() {
   cache.expire('server:')
   cache.expire('snapshots:')
   cache.expire('floating-ips')
+  cache.expire('hz:')
   window.dispatchEvent(new Event('hector:changed'))
 }
 
@@ -170,7 +171,109 @@ function normalizeMetrics(m: MetricsView): MetricsView {
   }
 }
 
+// ---- Hetzner pass-through ------------------------------------------------
+// The panel forwards /api/hetzner/* to Hetzner unchanged, so these are raw
+// Hetzner objects (snake_case).
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Row = Record<string, any>
+
+/** Every item of a Hetzner collection, all pages. */
+async function hetznerList(path: string): Promise<Row[]> {
+  const [root, query = ''] = path.split('?')
+  const key = root.split('/').pop() as string
+  // the parts of one Storage Box come in a single answer, without pages
+  if (/^storage_boxes\/[^/]+\//.test(root)) return (await api<Row>('GET', `/api/hetzner/${path}`))[key] ?? []
+  const out: Row[] = []
+  let page: number | null = 1
+  while (page) {
+    const res: Row = await api<Row>('GET', `/api/hetzner/${root}?${query ? `${query}&` : ''}per_page=50&page=${page}`)
+    out.push(...(res[key] ?? []))
+    page = res.meta?.pagination?.next_page ?? null
+  }
+  return out
+}
+
+/** One Hetzner action in the panel's own shape, for the progress toast. */
+export function toAction(a: Row): ActionResult['action'] {
+  const ms = a.started && a.finished ? Date.parse(a.finished) - Date.parse(a.started) : 0
+  return {
+    id: a.id,
+    command: a.command,
+    status: a.status,
+    progress: a.progress ?? 0,
+    started: a.started,
+    finished: a.finished,
+    durationS: Math.round(ms / 1000),
+    errorCode: a.error?.code ?? '',
+    errorMessage: a.error?.message ?? '',
+  }
+}
+
+export interface Bucket {
+  name: string
+  location: string
+  created: string
+}
+
+export interface ObjectPage {
+  objects: { key: string; size: number; lastModified: string }[]
+  folders: string[]
+  next: string
+}
+
+const at = (b: { location: string; name: string }, extra: Record<string, string> = {}) =>
+  new URLSearchParams({ location: b.location, bucket: b.name, ...extra }).toString()
+
+export const Storage = {
+  setKeys: (accessKey: string, secretKey: string) => api<AccountInfo>('PUT', '/api/storage/keys', { accessKey, secretKey }),
+  buckets: () =>
+    api<{ buckets: Bucket[]; failed: string[] | null }>('GET', '/api/storage/buckets').then((r) => ({ buckets: r.buckets ?? [], failed: r.failed ?? [] })),
+  create: (req: { location: string; name: string; public: boolean; lock: boolean }) => api('POST', '/api/storage/buckets', req),
+  remove: (b: Bucket) => api('DELETE', `/api/storage/buckets?${at(b)}`),
+  config: (b: Bucket, name: string) => api<{ value: string }>('GET', `/api/storage/config?${at(b, { name })}`).then((r) => r.value),
+  setConfig: (b: Bucket, name: string, value: string) => api('PUT', `/api/storage/config?${at(b, { name })}`, { value }),
+  objects: (b: Bucket, prefix: string, token = '') => api<ObjectPage>('GET', `/api/storage/objects?${at(b, { prefix, token })}`),
+  /** Deletes a file, a folder (key ends in "/") or, with '' , everything. */
+  removeObjects: async (b: Bucket, key: string) => {
+    let total = 0
+    for (;;) {
+      const r = await api<{ deleted: number; more: boolean }>('DELETE', `/api/storage/objects?${at(b, key ? { key } : { all: '1' })}`)
+      total += r.deleted
+      if (!r.more) return total
+    }
+  },
+  link: (b: Bucket, key: string, minutes: number) =>
+    api<{ url: string }>('GET', `/api/storage/link?${at(b, { key, minutes: String(minutes) })}`).then((r) => r.url),
+  /** XMLHttpRequest because fetch reports no upload progress. */
+  upload: (b: Bucket, key: string, file: File, onProgress: (pct: number) => void) =>
+    new Promise<void>((resolve, reject) => {
+      const x = new XMLHttpRequest()
+      x.open('PUT', `/api/storage/object?${at(b, { key, type: file.type || 'application/octet-stream' })}`)
+      x.setRequestHeader('Authorization', `Bearer ${session.get() ?? ''}`)
+      x.setRequestHeader('X-Account-Id', activeAccount.get())
+      x.setRequestHeader('Content-Type', 'application/octet-stream')
+      x.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100))
+      x.onerror = () => reject(new ApiError(0, 'unreachable', 'The upload was interrupted.'))
+      x.onload = () => {
+        if (x.status < 300) return resolve()
+        let e: { message?: string; code?: string } = {}
+        try {
+          e = JSON.parse(x.responseText)
+        } catch {
+          /* a reverse proxy's HTML error page */
+        }
+        reject(new ApiError(x.status, e.code ?? '', e.message ?? (x.status === 413 ? 'The reverse proxy refused a file this large.' : `Upload failed (${x.status})`)))
+      }
+      x.send(file)
+    }),
+}
+
 export const API = {
+  hetzner: (method: string, path: string, body?: unknown) => api<Row>(method, `/api/hetzner/${path}`, body),
+  hetznerList,
+
+
   health: () => api<{ loginConfigured: boolean }>('GET', '/api/health'),
   setup: (token: string, username: string, password: string) =>
     api<{ token: string }>('POST', '/api/setup', { token, username, password }),

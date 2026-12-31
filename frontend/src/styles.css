@@ -247,6 +247,37 @@ body.modal-open [role="dialog"][aria-modal="true"]{user-select:text;-webkit-user
 button,.btn,.chip,.tab,.sw,.tile,.bkc,[style*="crosshair"]{user-select:none;-webkit-user-select:none}
 .dock{padding-bottom:calc(24px + env(safe-area-inset-bottom)) !important}
 
+.field select{flex:1;min-width:0;height:100%;background:transparent;border:0;outline:0;color:var(--fg);font:inherit;font-size:14px}
+.field select option{background:var(--card)}
+.area{display:block;width:100%;padding:10px 12px;border:1px solid var(--line2);background:var(--field);font-size:13px;line-height:1.55;resize:vertical;outline:0}
+.area:focus{border-color:var(--ctrl)}
+@media (pointer:coarse){.field select,.area{font-size:16px}}
+.picks{display:flex;flex-direction:column;max-height:190px;overflow-y:auto;padding:4px 12px;border:1px solid var(--line2);border-radius:6px;background:var(--field)}
+.picks>*{display:flex;align-items:center;gap:10px;min-height:36px;font-size:14px}
+/* resource lists (screens/Resource.tsx): a table, or stacked cards on phones */
+.rt{width:100%;border-collapse:collapse;font-size:14px}
+.rt th{padding:0 16px 10px 0;text-align:left;font-size:13px;font-weight:400;color:var(--t3);white-space:nowrap;border-bottom:1px solid var(--line3)}
+.rt td{padding:12px 16px 12px 0;border-bottom:1px solid var(--line-row);overflow-wrap:anywhere}
+.rt th:last-child,.rt td:last-child{padding-right:0}
+.rt tr:last-child td{border-bottom:0}
+.rt tbody tr.go{cursor:pointer}
+.rt tbody tr.go:hover{background:var(--card)}
+.rt .acts{display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap}
+.rt a.nm{font-weight:600}
+.ln{font-weight:500;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line4)}
+.box{padding:4px 16px 0}.box .rt th{padding-top:12px}
+@media (max-width:1099px){
+  .rt thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .rt,.rt tbody,.rt tr,.rt td{display:block}
+  .rt tr{padding:12px 0;border-bottom:1px solid var(--line-row)}
+  .rt tr:last-child{border-bottom:0}
+  .rt td{display:flex;justify-content:space-between;gap:16px;padding:4px 0;border:0;text-align:right}
+  .rt td::before{content:attr(data-h);flex:none;color:var(--t3);text-align:left}
+  .rt td[data-h=""]::before{content:none}
+  .rt .acts{flex:1}
+}
+.flag{display:inline-block;flex:none;border-radius:2px;box-shadow:0 0 0 1px var(--line2);vertical-align:-2px}
+
 /* project menu: a tab row, or a left sidebar once the server table fits beside it */
 .project-nav{display:flex;gap:20px;padding:0 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .project-nav .tab{height:44px;gap:10px}

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { copyText } from '../../hooks'
 import { Ic } from '../../icons'
 import { agoLabel, AvgLine, CpuBars, StretchBlocks } from '../../components/charts'
-import { Sec } from '../../components/ui'
+import { Flag, Sec } from '../../components/ui'
 import { compact, downsample, commandLabel, ago, duration, perfClass, storageLabel, tb } from '../../format'
 import type { MetricsView, ServerDetail } from '../../types'
 
@@ -56,7 +56,7 @@ export default function Overview({ detail, desktop, m }: { detail: ServerDetail;
               <HwCell label="Disk" value={`${detail.type.diskGb} GB`} />
             </div>
             <div className="m t3" style={{ fontSize: 12, marginTop: 8 }}>
-              {detail.type.cpuType} · {detail.type.arch} · {storageLabel(detail.type.storage)} · {(detail.datacenter || detail.location.code).toUpperCase()}
+              {detail.type.cpuType} · {detail.type.arch} · {storageLabel(detail.type.storage)} · <Flag country={detail.location.country} size={16} /> {(detail.datacenter || detail.location.code).toUpperCase()}
             </div>
           </div>
           <div>
@@ -186,7 +186,7 @@ export default function Overview({ detail, desktop, m }: { detail: ServerDetail;
           <HW label="Disk" value={String(detail.type.diskGb)} unit="GB" sub={storageLabel(detail.type.storage)} />
           <HW label="Type" value={detail.type.name.toUpperCase()} small sub={perfClass(detail.type.category, detail.type.name)} />
           <HW label="Image" value={detail.image.replace(/ [0-9.]+$/, '')} text sub="System" suffix={detail.image.match(/[0-9.]+$/)?.[0]} />
-          <HW label="Location" value={detail.location.code} small sub={`${detail.location.city} · ${detail.location.country}`} />
+          <HW label="Location" value={detail.location.code} flag={detail.location.country} small sub={`${detail.location.city} · ${detail.location.country}`} />
         </div>
       </section>
 
@@ -256,10 +256,12 @@ function HW({
   small,
   text,
   suffix,
+  flag,
 }: {
   label: string
   value: string
   sub: string
+  flag?: string
   unit?: string
   small?: boolean
   text?: boolean
@@ -277,6 +279,7 @@ function HW({
         ) : (
           <span className="num" style={{ fontSize: small ? 22 : 30, display: 'block' }}>
             {value}
+            {flag && <> <Flag country={flag} size={24} /></>}
             {unit && <span className="t3" style={{ fontSize: 14 }}> {unit}</span>}
           </span>
         )}

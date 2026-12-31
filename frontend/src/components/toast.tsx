@@ -26,7 +26,8 @@ interface ToastAPI {
   update: (id: number, patch: Partial<ToastItem>) => void
   dismiss: (id: number) => void
   /** Track a running Hetzner action until it finishes. */
-  trackAction: (title: string, action: ActionResult['action']) => void
+  /** `get` reads the action's state; by default from the Cloud API. */
+  trackAction: (title: string, action: ActionResult['action'], get?: () => Promise<ActionResult['action']>) => void
   /** Track a multi-step backend job (rescale). */
   trackJob: (serverId: number, title: string, job: Job) => void
   runTracked: (title: string, promise: Promise<ActionResult>) => Promise<ActionResult | null>
@@ -97,7 +98,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   )
 
   const trackAction = useCallback(
-    (title: string, action: ActionResult['action']) => {
+    (title: string, action: ActionResult['action'], get = () => API.actionGet(action.id)) => {
       const id = push({ kind: 'progress', title, progress: action.progress, tag: `${action.progress}%` })
       if (action.status !== 'running') {
         settle(id, action.status === 'success', action.durationS, action.errorCode, action.errorMessage)
@@ -108,7 +109,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         for (;;) {
           await sleep(1500)
           try {
-            const a = await API.actionGet(action.id)
+            const a = await get()
             failures = 0
             update(id, { progress: a.progress, tag: `${a.progress}%` })
             if (a.status !== 'running') {

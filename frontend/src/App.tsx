@@ -11,6 +11,8 @@ import NewServer from './screens/NewServer'
 import Created from './screens/Created'
 import Projects from './screens/Projects'
 import FloatingIPs from './screens/FloatingIPs'
+import Resource from './screens/Resource'
+import ObjectStorage from './screens/ObjectStorage'
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   if (!session.get()) return <Navigate to="/signin" replace />
@@ -117,6 +119,12 @@ export default function App() {
           </RequireAuth>
         }
       />
+      {['/object-storage', '/object-storage/:location/:bucket'].map((path) => (
+        <Route key={path} path={path} element={<RequireAuth><ObjectStorage /></RequireAuth>} />
+      ))}
+      {['/:section', '/:section/:id'].map((path) => (
+        <Route key={path} path={path} element={<RequireAuth><Resource /></RequireAuth>} />
+      ))}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </ErrorBoundary>

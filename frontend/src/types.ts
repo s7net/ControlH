@@ -209,6 +209,8 @@ export interface AccountInfo {
   tokenHint: string
   proxy: string
   hasProxy: boolean
+  /** masked S3 access key; '' = Object Storage not connected */
+  s3KeyHint: string
   createdAt: string
 }
 

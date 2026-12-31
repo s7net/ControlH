@@ -19,6 +19,7 @@ func toAccountInfo(a accounts.Account) types.AccountInfo {
 		TokenHint: accounts.TokenHint(a.Token),
 		Proxy:     redactedProxy,
 		HasProxy:  a.Proxy != "",
+		S3KeyHint: s3Hint(a),
 		CreatedAt: a.CreatedAt,
 	}
 }

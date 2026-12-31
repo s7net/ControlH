@@ -5,6 +5,8 @@ import { useAccounts } from '../../accounts'
 import { copyText, useAsync, useOnChanged } from '../../hooks'
 import { Ic } from '../../icons'
 import { Sec, Tag } from '../../components/ui'
+import { ResourceSections } from '../Resource'
+import { serverExtras } from '../../resources'
 import { useToast } from '../../components/toast'
 import type { FloatingIPsView, ServerDetail } from '../../types'
 
@@ -87,6 +89,10 @@ export default function Network({ detail, desktop, onChanged }: { detail: Server
           PTR records. Leave a field empty to reset it to the Hetzner default.
         </p>
       </section>
+
+      <div style={{ padding: `0 ${px}px` }}>
+        <ResourceSections def={serverExtras} id={detail.id} />
+      </div>
 
       <section style={{ padding: `28px ${px}px 40px` }}>
         <Sec

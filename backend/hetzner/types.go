@@ -300,9 +300,21 @@ type ServerCreateRequest struct {
 	StartAfterCreate *bool                  `json:"start_after_create,omitempty"`
 	Backups          *bool                  `json:"backups,omitempty"`
 	PublicNet        *ServerCreatePublicNet `json:"public_net,omitempty"`
+	Networks         []int64                `json:"networks,omitempty"`
+	Volumes          []int64                `json:"volumes,omitempty"`
+	Automount        *bool                  `json:"automount,omitempty"`
+	Firewalls        []ServerCreateFirewall `json:"firewalls,omitempty"`
+	PlacementGroup   int64                  `json:"placement_group,omitempty"`
+	Labels           map[string]string      `json:"labels,omitempty"`
+}
+
+type ServerCreateFirewall struct {
+	Firewall int64 `json:"firewall"`
 }
 
 type ServerCreatePublicNet struct {
-	EnableIPv4 bool `json:"enable_ipv4"`
-	EnableIPv6 bool `json:"enable_ipv6"`
+	EnableIPv4 bool  `json:"enable_ipv4"`
+	EnableIPv6 bool  `json:"enable_ipv6"`
+	IPv4       int64 `json:"ipv4,omitempty"` // an existing Primary IP; 0 = a new one
+	IPv6       int64 `json:"ipv6,omitempty"`
 }

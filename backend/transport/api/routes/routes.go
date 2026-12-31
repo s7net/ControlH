@@ -10,6 +10,9 @@ import (
 )
 
 func RegisterRoutes(app *fiber.App) {
+	// for uptime monitors and a quick look in the browser
+	app.Get("/up", func(c *fiber.Ctx) error { return c.SendString("Online") })
+
 	api := app.Group("/api")
 
 	// public
@@ -48,4 +51,18 @@ func RegisterRoutes(app *fiber.App) {
 	auth.Post("/floating-ips/:id/actions/:action", handlers.FloatingIPAction)
 
 	auth.Get("/actions/:id", handlers.ActionGet)
+
+	// every other Hetzner resource, passed through (services.CloudCall decides)
+	auth.All("/hetzner/*", handlers.HetznerCall)
+
+	auth.Put("/storage/keys", handlers.StorageKeys)
+	auth.Get("/storage/buckets", handlers.BucketsList)
+	auth.Post("/storage/buckets", handlers.BucketCreate)
+	auth.Delete("/storage/buckets", handlers.BucketDelete)
+	auth.Get("/storage/config", handlers.BucketConfigGet)
+	auth.Put("/storage/config", handlers.BucketConfigSet)
+	auth.Get("/storage/objects", handlers.ObjectsList)
+	auth.Delete("/storage/objects", handlers.ObjectsDelete)
+	auth.Get("/storage/link", handlers.ObjectLink)
+	auth.Put(handlers.UploadRoute, handlers.ObjectUpload)
 }

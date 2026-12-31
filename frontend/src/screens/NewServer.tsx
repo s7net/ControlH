@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { API, CATALOG_CACHE, notifyChanged } from '../api'
 import { useAsync, useIsDesktop } from '../hooks'
 import { Ic } from '../icons'
-import { Sw } from '../components/ui'
+import { Flag, Sw } from '../components/ui'
 import { useToast } from '../components/toast'
 import { ErrorPanel } from '../components/states'
 import { euro, randomServerName, tierOf, toServerName, validServerName, type Tier } from '../format'
@@ -174,7 +174,7 @@ export default function NewServer() {
               onClick={() => setLoc(l.name)}
               style={{ position: 'relative', height: 92, padding: 12, textAlign: 'left', border: `1px solid ${on ? 'var(--sel)' : 'var(--line2)'}`, background: on ? 'var(--sel-dim)' : 'var(--bg)' }}
             >
-              <span className="num" style={{ display: 'block', fontSize: 20 }}>{l.code}</span>
+              <span className="num" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 20 }}>{l.code}<Flag country={l.country} size={24} /></span>
               <span className="t2" style={{ display: 'block', fontSize: 12, marginTop: 6 }}>{l.city}, {l.country}</span>
               <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>{l.zone}</span>
             </button>
@@ -199,7 +199,7 @@ export default function NewServer() {
               onClick={() => setLoc(l.name)}
               style={{ position: 'relative', height: 104, padding: 12, textAlign: 'left', border: `1px solid ${on ? 'var(--sel)' : 'var(--line2)'}`, background: on ? 'var(--sel-dim)' : 'var(--bg)' }}
             >
-              <span className="num" style={{ display: 'block', fontSize: 22 }}>{l.code}</span>
+              <span className="num" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 22 }}>{l.code}<Flag country={l.country} size={28} /></span>
               <span className="t2" style={{ display: 'block', fontSize: 13, marginTop: 6 }}>{l.city}, {l.country}</span>
               <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>{l.zone}</span>
             </button>
@@ -433,7 +433,7 @@ export default function NewServer() {
               </button>
             </div>
             <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column' }}>
-              <SheetRow k="Location" v={`${locCodeName} · ${location.city}`} />
+              <SheetRow k="Location" v={<><Flag country={location.country} size={16} /> {locCodeName} · {location.city}</>} />
               <SheetRow k="Image" v={effectiveImage?.description ?? '—'} />
               <SheetRow k="Type" v={selectedType ? `${selectedType.name.toUpperCase()} · ${selectedType.cores} / ${Math.round(selectedType.memoryGb)} GB / ${selectedType.diskGb} GB` : '—'} />
             </div>
@@ -586,7 +586,7 @@ export default function NewServer() {
       <div className="dock" style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 520, bottom: 0, padding: '14px 16px 24px', background: 'var(--bg)', borderTop: '1px solid var(--line)', zIndex: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 12 }}>
           <span className="m" style={{ fontSize: 12, letterSpacing: '.08em', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: missing ? 'var(--accent-soft)' : 'var(--t2)' }}>
-            {missing ? missing : summary}
+            {missing ? missing : <><Flag country={location.country} size={16} /> {summary}</>}
           </span>
           <span className="num" style={{ fontSize: 18, flex: 'none' }}>
             {euro(price)}
@@ -613,7 +613,7 @@ function SectionNo({ title }: { title: string }) {
   )
 }
 
-function SheetRow({ k, v }: { k: string; v: string }) {
+function SheetRow({ k, v }: { k: string; v: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, padding: '10px 0', borderBottom: '1px solid var(--line-row)' }}>
       <span className="eb" style={{ fontSize: 12, flex: 'none' }}>{k}</span>

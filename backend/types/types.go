@@ -248,6 +248,14 @@ type CreateRequest struct {
 	Backups          bool    `json:"backups"`
 	EnableIPv4       bool    `json:"enableIpv4"`
 	EnableIPv6       bool    `json:"enableIpv6"`
+
+	PrimaryIPv4    int64             `json:"primaryIpv4"`
+	PrimaryIPv6    int64             `json:"primaryIpv6"`
+	Networks       []int64           `json:"networks"`
+	Volumes        []int64           `json:"volumes"`
+	Firewalls      []int64           `json:"firewalls"`
+	PlacementGroup int64             `json:"placementGroup"`
+	Labels         map[string]string `json:"labels"`
 }
 
 type CreateResult struct {
@@ -290,6 +298,7 @@ type AccountInfo struct {
 	TokenHint string    `json:"tokenHint"`
 	Proxy     string    `json:"proxy"`
 	HasProxy  bool      `json:"hasProxy"`
+	S3KeyHint string    `json:"s3KeyHint"` // "" = Object Storage not connected
 	CreatedAt time.Time `json:"createdAt"`
 }
 

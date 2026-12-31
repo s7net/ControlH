@@ -53,6 +53,10 @@ func fail(c *fiber.Ctx, err error) error {
 		status, code = fiber.StatusBadRequest, "invalid_input"
 	case errors.Is(err, services.ErrActionNotAllowed):
 		status, code = fiber.StatusBadRequest, "action_not_allowed"
+	case errors.Is(err, services.ErrBadRequest):
+		status, code = fiber.StatusBadRequest, "invalid_input"
+	case errors.Is(err, services.ErrS3KeysMissing):
+		status, code = fiber.StatusConflict, "s3_keys_missing"
 	case errors.Is(err, services.ErrJobRunning):
 		status, code = fiber.StatusConflict, "job_running"
 	case errors.As(err, &urlErr) || errors.As(err, &netErr):

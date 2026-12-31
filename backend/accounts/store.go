@@ -30,6 +30,8 @@ type Account struct {
 	Name      string    `json:"name"`
 	Token     string    `json:"token"`
 	Proxy     string    `json:"proxy,omitempty"`
+	S3Access  string    `json:"s3Access,omitempty"`
+	S3Secret  string    `json:"s3Secret,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 
@@ -283,6 +285,25 @@ func (s *Store) Update(ctx context.Context, id, name, token, proxy string, updat
 		s.clients[next.ID] = nextClient
 	}
 	return next, nil
+}
+
+// SetS3 stores the project's Object Storage keys; empty keys remove them.
+func (s *Store) SetS3(id, access, secret string) (Account, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.accounts {
+		if s.accounts[i].ID != id {
+			continue
+		}
+		prev := s.accounts[i]
+		s.accounts[i].S3Access, s.accounts[i].S3Secret = access, secret
+		if err := s.saveLocked(); err != nil {
+			s.accounts[i] = prev
+			return Account{}, err
+		}
+		return s.accounts[i], nil
+	}
+	return Account{}, ErrNotFound
 }
 
 // Delete removes an account and its cached client.

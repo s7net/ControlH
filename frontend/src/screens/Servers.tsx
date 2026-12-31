@@ -10,6 +10,7 @@ import { Ic } from '../icons'
 import { TopBar } from '../components/topbar'
 import { agoLabel, Blocks, Meter } from '../components/charts'
 import { EmptyFleet, ErrorPanel, SkeletonFleet } from '../components/states'
+import { Flag } from '../components/ui'
 import { euro, flags, maskIp, metaLine, pct, specLine, statusShape, tb } from '../format'
 import type { Fleet, FleetItem } from '../types'
 
@@ -339,7 +340,7 @@ function FleetCard({ item }: { item: FleetItem }) {
         </span>
       </div>
       <div className="m t3" style={{ fontSize: 12, letterSpacing: '.06em', margin: '6px 0 0 20px' }}>
-        {metaLine(item)}
+        <Flag country={item.location.country} size={16} /> {metaLine(item)}
       </div>
       {tags.length > 0 && (
         <div style={{ display: 'flex', gap: 6, margin: '10px 0 0 20px', flexWrap: 'wrap' }}>
@@ -611,7 +612,7 @@ function DesktopRow({ item }: { item: FleetItem }) {
         <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 3 }}>{specLine(item)}</span>
       </span>
       <span>
-        <span className="num" style={{ display: 'block', fontSize: 14 }}>{item.location.code}</span>
+        <span className="num" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}><Flag country={item.location.country} size={18} />{item.location.code}</span>
         <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 3 }}>{item.location.city}</span>
       </span>
       <span className="m" style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingRight: 12 }}>

@@ -7,7 +7,8 @@ import { Ic } from '../icons'
 import { TopBar } from '../components/topbar'
 import { Overlay } from '../components/sheets'
 import { ErrorPanel, SkeletonFleet } from '../components/states'
-import { Sec, Spinner, Sw, Tag } from '../components/ui'
+import { Flag, Sec, Spinner, Sw, Tag } from '../components/ui'
+import { SectionTabs } from './Resource'
 import { useToast } from '../components/toast'
 import { age, euro } from '../format'
 import type { Catalog, Fleet, FloatingIPItem, FloatingIPsView } from '../types'
@@ -138,6 +139,7 @@ export default function FloatingIPs() {
   return (
     <div className={desktop ? 'page page--d' : 'page'}>
       <TopBar onRefresh={refresh} onSignOut={signOut} />
+      <SectionTabs slug="floating-ips" />
 
       {fips.loading && !fips.data ? (
         <section style={{ padding: desktop ? '26px 40px 0' : '14px 16px 0' }}>
@@ -359,7 +361,7 @@ export default function FloatingIPs() {
                       </span>
 
                       <span>
-                        <span className="num" style={{ display: 'block', fontSize: 14 }}>{f.location.code}</span>
+                        <span className="num" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}><Flag country={f.location.country} size={18} />{f.location.code}</span>
                         <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 3 }}>{f.location.city}</span>
                       </span>
 
@@ -432,7 +434,7 @@ export default function FloatingIPs() {
 
                       <div className="m t3" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginTop: 8, marginLeft: 20 }}>
                         <span>
-                          {f.location.code} · {f.serverId !== null ? (f.serverName || `Server #${f.serverId}`) : 'Unassigned'}
+                          <Flag country={f.location.country} size={16} /> {f.location.code} · {f.serverId !== null ? (f.serverName || `Server #${f.serverId}`) : 'Unassigned'}
                         </span>
                         <span>{f.price > 0 ? `${euro(f.price)}/mo` : '—'}</span>
                       </div>
@@ -820,7 +822,7 @@ function FloatingIPDetailSheet({
             </h2>
           </div>
           <div className="m t3" style={{ fontSize: 12, letterSpacing: '.08em', marginTop: 6, marginLeft: 20 }}>
-            {item.type.replace('ip', 'IP')} · {item.location.code} ({item.location.city}) · {item.price > 0 ? `${euro(item.price)}/mo` : '—'} · Age {age(item.created)}
+            {item.type.replace('ip', 'IP')} · <Flag country={item.location.country} size={16} /> {item.location.code} ({item.location.city}) · {item.price > 0 ? `${euro(item.price)}/mo` : '—'} · Age {age(item.created)}
           </div>
         </div>
         <button type="button" className="btn btn-ico btn-bare" aria-label="Close" onClick={onClose}>

@@ -64,8 +64,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setLoaded(true)
       return list
     } catch {
-      setLoaded(true)
-      return []
+      return [] // still not loaded: "no projects" would be a guess
     } finally {
       setLoading(false)
     }
@@ -103,8 +102,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo<AccountContextValue>(
-    () => ({ accounts, activeId: active?.id ?? '', active, loading, loaded, select, reload }),
-    [accounts, active, loading, loaded, select, reload],
+    () => ({ accounts, activeId: active?.id ?? (loaded ? '' : activeId), active, loading, loaded, select, reload }),
+    [accounts, active, activeId, loading, loaded, select, reload],
   )
 
   return <AccountCtx.Provider value={value}>{children}</AccountCtx.Provider>

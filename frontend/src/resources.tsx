@@ -166,7 +166,7 @@ const rdns = (root: string, rows: (r: Row) => Row[], anyIp?: (r: Row) => boolean
           { key: 'ip', label: 'IPv6 address', placeholder: '2001:db8::1' },
           { key: 'dns_ptr', label: 'Points to', placeholder: 'mail.example.com' },
         ],
-        run: (r, v) => send(r, v.ip, v.dns_ptr),
+        run: (r: Row, v: Values) => send(r, v.ip, v.dns_ptr),
       },
     ].filter(() => anyIp) as Act[],
     acts: [

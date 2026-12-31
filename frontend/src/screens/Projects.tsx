@@ -437,7 +437,7 @@ function AccountFormOverlay({
         {proxy.type && (
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '14px 12px', marginTop: 14 }}>
             <ProxyInput id="host" label="Host" value={proxy.host} placeholder="proxy.example.com" onChange={(host) => {
-              const all = readProxy(host) // a whole proxy address was pasted
+              const all = host.length > proxy.host.length + 1 ? readProxy(host) : null // pasted, not typed
               editProxy(all ? { ...all, type: all.type || proxy.type } : { host })
             }} />
             <ProxyInput id="port" label="Port" value={proxy.port} placeholder={{ socks5: '1080', http: '8080', https: '443' }[proxy.type]} numeric onChange={(port) => editProxy({ port })} />

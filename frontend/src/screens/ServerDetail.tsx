@@ -1,16 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { API, activeAccount, cache, session } from '../api'
+import { API, activeAccount, cache } from '../api'
 import { useAccounts, Writer } from '../accounts'
 import { useAsync, useIsDesktop, useOnChanged } from '../hooks'
-import { leaving } from '../motion'
 import { Ic } from '../icons'
 import { ErrorPanel, SkeletonFleet } from '../components/states'
-import { TopBar } from '../components/topbar'
 import { Flag } from '../components/ui'
-import { age, euro, statusShape, uptime } from '../format'
+import { statusShape, uptime } from '../format'
 import type { Fleet, MetricsView, ServerDetail as Detail } from '../types'
-import Servers from './Servers'
+import { ProjectPage } from './Resource'
 import Overview from './tabs/Overview'
 import Metrics from './tabs/Metrics'
 import Network from './tabs/Network'
@@ -31,12 +29,12 @@ export default function ServerDetail() {
   const { canWrite } = useAccounts()
   const [overlay, setOverlay] = useState<null | 'power' | 'delete'>(null)
 
-  // The fleet list already carries this server — seed the sheet from it so
+  // The fleet list already carries this server — seed the page from it so
   // a click paints instantly and costs no extra request. While open, the
   // single poll is the metrics call: the charts plus the detail extras
   // (rDNS, actions, on-since, a fresh base item) ride in it.
   const seed = useMemo(() => cache.peek<Fleet>(`fleet:${activeAccount.get()}`)?.servers.find((s) => s.id === serverId) ?? null, [serverId])
-  const range = desktop ? '24H' : '1H'
+  const range = '24H'
   const st = useAsync<Detail>(() => API.server(serverId), [serverId], {
     // direct opens (no list data in memory) still fetch the detail once
     skip: !!seed,
@@ -63,195 +61,72 @@ export default function ServerDetail() {
 
   const close = () => navigate('/')
 
-  // Desktop sheet: Escape closes it (open Power/Delete/Manage dialogs catch
-  // Escape first in the capture phase, so only the top layer closes).
-  useEffect(() => {
-    if (!desktop) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') navigate('/')
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [desktop, navigate])
+  const backLink = (
+    <button type="button" className="server-back" onClick={close}>
+      <Ic.Back />
+      Servers
+    </button>
+  )
 
   if (!detail) {
     return (
-      <div className={desktop ? 'page page--d' : 'page'}>
-        <div style={{ padding: desktop ? '20px 28px 0' : '12px 8px 0' }}>
-          <button type="button" className="btn btn-ico btn-bare" aria-label="Back to servers" onClick={close}>
-            <Ic.Back />
-          </button>
-        </div>
-        <div style={{ padding: desktop ? '14px 40px 0' : '8px 16px 0' }}>
-          {st.error ? <ErrorPanel error={st.error} onRetry={reload} /> : <SkeletonFleet desktop={desktop} />}
-        </div>
-      </div>
+      <ProjectPage slug="servers" onRefresh={reload}>
+        {backLink}
+        {st.error ? <ErrorPanel error={st.error} onRetry={reload} /> : <SkeletonFleet desktop={desktop} />}
+      </ProjectPage>
     )
   }
 
   const shape = statusShape(detail.status)
-  const meta = `${detail.type.name.toUpperCase()} · ${detail.location.code}${detail.datacenter ? ` ${detail.datacenter.split('-')[1] ?? ''}` : ''} · ${detail.image} · ${detail.priceUnknown ? 'Price unknown' : `${euro(detail.price)}/mo`}`
-  // "ON FOR" needs a start/reboot action in the recent history; the age
-  // (created) is always known.
-  const clock = [
-    detail.status === 'running' && detail.onSince ? `On for ${uptime(detail.onSince)}` : '',
-    `Age ${age(detail.created)}`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-
-  const tabContent = (
-    <>
-      {tab === 'overview' && <Overview detail={detail} desktop={desktop} onPower={() => setOverlay('power')} m={metrics.data} />}
-      {tab === 'metrics' && <Metrics serverId={serverId} detail={detail} desktop={desktop} />}
-      {tab === 'network' && <Network detail={detail} desktop={desktop} onChanged={reload} />}
-      {tab === 'manage' && canWrite && (
-        <div style={{ padding: desktop ? '0 12px' : 0 }}> {/* in line with the other tabs */}
-          <Manage
-            detail={detail}
-            onChanged={reload}
-            onRescale={() => navigate(`/servers/${serverId}/rescale`)}
-            onDelete={() => setOverlay('delete')}
-          />
-        </div>
-      )}
-    </>
-  )
-
-  if (desktop) {
-    // Desktop: the list stays behind a scrim and the detail lives in a
-    // right-hand sheet (board: D · Server sheet).
-    return (
-      <div className="page page--d" style={{ minHeight: '100vh' }}>
-        {/* inert: the list behind the scrim can't be tabbed into or clicked */}
-        <div aria-hidden="true" inert>
-          <Servers />
-        </div>
-        <div ref={leaving} className="veil" style={{ position: 'fixed', inset: 0, background: 'var(--scrim2)', zIndex: 30 }} onClick={close} />
-        <aside
-          role="dialog"
-          aria-label={detail.name}
-          className="sheet-scroll slide"
-          ref={leaving}
-          style={{
-            position: 'fixed',
-            top: 0,
-            right: 0,
-            bottom: 0,
-            width: 700,
-            background: 'var(--panel)',
-            borderLeft: '1px solid var(--line3)',
-            zIndex: 40,
-            overflowY: 'auto',
-          }}
-        >
-          <div style={{ padding: '20px 28px 0' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span className={shape.sq} style={{ width: 12, height: 12 }} />
-                <span className="m" style={{ color: shape.running ? 'var(--run)' : shape.busy ? 'var(--move)' : 'var(--t3)', fontSize: 12, letterSpacing: '.14em' }}>
-                  {shape.label}
-                </span>
-                <span className="m t3" style={{ fontSize: 12 }}>
-                  · {clock} · #{detail.id}
-                </span>
-              </div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <Writer><button type="button" className="btn btn-line" onClick={() => navigate(`/servers/${serverId}/console`)}>
-                  <Ic.Console />
-                  Console
-                </button></Writer>
-                <Writer><button type="button" className="btn btn-line" onClick={() => setOverlay('power')}>
-                  <Ic.Power />
-                  Power
-                </button></Writer>
-                <button type="button" className="btn btn-ico btn-line" aria-label="Close" onClick={close}>
-                  <Ic.X />
-                </button>
-              </div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 8 }}>
-              <div>
-                <h1 style={{ margin: 0, fontSize: 38, fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1 }}>{detail.name}</h1>
-                <div className="m t3" style={{ fontSize: 12, letterSpacing: '.06em', marginTop: 10 }}>
-                  <Flag country={detail.location.country} size={16} /> {meta}
-                </div>
-              </div>
-            </div>
-          </div>
-          <nav aria-label="Server sections" style={{ display: 'flex', gap: 28, padding: '0 28px', marginTop: 14, borderBottom: '1px solid var(--line)' }}>
-            {TABS.filter((t) => t !== 'manage' || canWrite).map((t) => (
-              <button key={t} type="button" aria-current={t === tab ? 'page' : undefined} className={t === tab ? 'tab tab-on' : 'tab'} onClick={() => navigate(`/servers/${serverId}/${t}`, { replace: true })}>
-                {t.charAt(0).toUpperCase() + t.slice(1)}
-              </button>
-            ))}
-          </nav>
-          <div key={tab} className="enter" style={{ paddingBottom: 40 }}>{tabContent}</div>
-        </aside>
-
-        <PowerSheet
-          open={overlay === 'power'}
-          onClose={() => setOverlay(null)}
-          detail={detail}
-          desktop
-          onSent={reload}
-        />
-        <DeleteSheet
-          open={overlay === 'delete'}
-          onClose={() => setOverlay(null)}
-          detail={detail}
-          desktop
-          onDeleted={() => navigate('/')}
-        />
-      </div>
-    )
-  }
+  const rescale = () => navigate(`/servers/${serverId}/rescale`)
 
   return (
-    <div className="page">
-      <TopBar
-        onRefresh={reload}
-        onSignOut={() => {
-          session.clear()
-          navigate('/signin', { replace: true })
-        }}
-      />
-      <div style={{ padding: '16px 16px 0' }}>
-        <button type="button" className="t2" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 32, fontSize: 14 }} onClick={close}>
-          <Ic.Back />
-          Servers
-        </button>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
-          <h1 style={{ flex: 1, minWidth: 0, margin: 0, fontSize: 28, fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1.15, overflowWrap: 'anywhere' }}>{detail.name}</h1>
-          <Writer><button type="button" className="btn btn-ico" aria-label="Console" style={{ flex: 'none', height: 40 }} onClick={() => navigate(`/servers/${serverId}/console`)}>
-            <Ic.Console />
-          </button></Writer>
-          <Writer><button type="button" className="btn" style={{ flex: 'none', height: 40 }} onClick={() => setOverlay('power')}>
-            <Ic.Power />
-            Power
-          </button></Writer>
+    <ProjectPage slug="servers" onRefresh={reload}>
+      {backLink}
+      <header className="server-head">
+        <div>
+          <h1>{detail.name}</h1>
+          <p>
+            <span style={{ color: shape.running ? 'var(--run)' : shape.busy ? 'var(--move)' : 'var(--t2)' }}>
+              <i className={shape.sq} />
+              {shape.label}
+              {/* known only while a start or reboot is in the recent history */}
+              {detail.status === 'running' && detail.onSince && ` for ${uptime(detail.onSince)}`}
+            </span>
+            <span>{detail.type.name.toUpperCase()}</span>
+            <span><Flag country={detail.location.country} size={16} />{detail.location.city}</span>
+            <span>{detail.image}</span>
+          </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 13 }}>
-          <span className={shape.sq} style={{ width: 8, height: 8, flex: 'none' }} />
-          <span style={{ fontWeight: 500, color: shape.running ? 'var(--run)' : shape.busy ? 'var(--move)' : 'var(--t3)' }}>{shape.label}</span>
-          <span className="t3">{clock}</span>
-        </div>
-        <div className="t3" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, lineHeight: 1.5, marginTop: 6 }}>
-          <Flag country={detail.location.country} size={16} />
-          <span>{meta} · #{detail.id}</span>
-        </div>
-      </div>
-      <nav aria-label="Server sections" className="hscroll" style={{ display: 'flex', gap: 22, padding: '0 16px', marginTop: 10, borderBottom: '1px solid var(--line)' }}>
+        <Writer>
+          <div className="server-acts">
+            <button type="button" className="btn" onClick={() => navigate(`/servers/${serverId}/console`)}>
+              <Ic.Console />
+              Console
+            </button>
+            <button type="button" className="btn" onClick={() => setOverlay('power')}>
+              <Ic.Power />
+              Power
+            </button>
+          </div>
+        </Writer>
+      </header>
+      <nav aria-label="Server sections" className="hscroll server-tabs">
         {TABS.filter((t) => t !== 'manage' || canWrite).map((t) => (
           <button key={t} type="button" aria-current={t === tab ? 'page' : undefined} className={t === tab ? 'tab tab-on' : 'tab'} onClick={() => navigate(`/servers/${serverId}/${t}`, { replace: true })}>
             {t.charAt(0).toUpperCase() + t.slice(1)}
           </button>
         ))}
       </nav>
-      <div key={tab} className="enter" style={{ paddingBottom: 48 }}>{tabContent}</div>
+      <div key={tab} className="enter">
+        {tab === 'overview' && <Overview detail={detail} m={metrics.data} error={metrics.error} onRescale={canWrite ? rescale : undefined} />}
+        {tab === 'metrics' && <Metrics serverId={serverId} detail={detail} />}
+        {tab === 'network' && <Network detail={detail} onChanged={reload} />}
+        {tab === 'manage' && canWrite && <Manage detail={detail} onChanged={reload} onRescale={rescale} onDelete={() => setOverlay('delete')} />}
+      </div>
 
-      <PowerSheet open={overlay === 'power'} onClose={() => setOverlay(null)} detail={detail} onSent={reload} />
-      <DeleteSheet open={overlay === 'delete'} onClose={() => setOverlay(null)} detail={detail} onDeleted={() => navigate('/')} />
-    </div>
+      <PowerSheet open={overlay === 'power'} onClose={() => setOverlay(null)} detail={detail} desktop={desktop} onSent={reload} />
+      <DeleteSheet open={overlay === 'delete'} onClose={() => setOverlay(null)} detail={detail} desktop={desktop} onDeleted={close} />
+    </ProjectPage>
   )
 }

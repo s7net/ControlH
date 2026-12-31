@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { API } from '../../api'
 import { useAsync } from '../../hooks'
-import { Ic } from '../../icons'
 import { AvgLine, CpuBars, MirrorBars } from '../../components/charts'
 import { Sec } from '../../components/ui'
 import type { MetricsView, ServerDetail } from '../../types'
@@ -18,7 +17,7 @@ const avgOf = (vals: number[]) => (vals.length ? vals.reduce((a, b) => a + b, 0)
 
 /** 03 · Metrics — cpu, disk and network. Hetzner reports exactly these
  *  three; memory would need an agent on the server. */
-export default function Metrics({ serverId, detail, desktop }: { serverId: number; detail: ServerDetail; desktop: boolean }) {
+export default function Metrics({ serverId, detail }: { serverId: number; detail: ServerDetail }) {
   const [range, setRange] = useState('24H')
   // one inspected column index shared by all three charts (same time axis)
   const [picked, setPicked] = useState<number | null>(null)
@@ -29,13 +28,10 @@ export default function Metrics({ serverId, detail, desktop }: { serverId: numbe
   // show nothing from the previous range while the new one loads
   const m = st.data && st.data.range === range ? st.data : null
 
-  const pad = desktop ? '22px 28px 0' : '16px 16px 0'
-  const padSec = desktop ? { padding: '32px 28px 0' } : { padding: '32px 16px 0' }
-
   return (
     <>
-      <section style={{ padding: pad, marginTop: 16 }}>
-        <div className="grid1" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }} role="group" aria-label="Time range">
+      <section>
+        <div className="grid1" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', maxWidth: 400, borderRadius: 8 }} role="group" aria-label="Time range">
           {Object.keys(RANGES).map((k) => {
             const on = k === range
             return (
@@ -45,7 +41,7 @@ export default function Metrics({ serverId, detail, desktop }: { serverId: numbe
                 className="m"
                 aria-pressed={on}
                 style={{
-                  height: 44,
+                  height: 36,
                   textAlign: 'center',
                   fontSize: 12,
                   letterSpacing: '.1em',
@@ -64,8 +60,8 @@ export default function Metrics({ serverId, detail, desktop }: { serverId: numbe
         </div>
       </section>
 
-      <section style={padSec}>
-        <Sec title={`CPU usage ÷ ${detail.type.cores} cores`} right={<span className="m t3" style={{ fontSize: 12 }}>Step {RANGES[range].step}</span>} />
+      <section className="card chart">
+        <Sec title={`CPU, all ${detail.type.cores} cores`} right={<span className="m t3" style={{ fontSize: 12 }}>Step {RANGES[range].step}</span>} />
         <div style={{ display: 'flex', gap: 18, marginBottom: 14 }}>
           <Metric n="Now" v={m ? `${Math.round(m.cpu.now)}%` : '—'} />
           <Metric n="Avg" v={m ? `${Math.round(m.cpu.avg)}%` : '—'} />
@@ -86,12 +82,13 @@ export default function Metrics({ serverId, detail, desktop }: { serverId: numbe
         <Readout m={m} i={picked} text={(mm, i) => `CPU ${fmt(mm.cpu.series[i], 1)}%`} />
       </section>
 
-      <section style={padSec}>
+      <div className="duo">
+      <section className="card chart">
         <Sec
-          title="Disk throughput"
+          title="Disk"
           right={
             <span className="m" style={{ fontSize: 12, letterSpacing: '.1em', color: 'var(--fg)' }}>
-              MB/s <span className="t3">· IOPS</span>
+              MB/s
             </span>
           }
         />
@@ -100,19 +97,20 @@ export default function Metrics({ serverId, detail, desktop }: { serverId: numbe
           <Legend color="var(--bar2)" label="Write" value={m ? avgOf(m.disk.write).toFixed(1) : '—'} />
         </div>
         {m ? (
-          <MirrorBars up={m.disk.read} down={m.disk.write} height={60} picked={picked} onPick={setPicked} />
+          <MirrorBars up={m.disk.read} down={m.disk.write} height={70} picked={picked} onPick={setPicked} />
         ) : (
-          <div className="skel" style={{ height: 121 }} />
+          <div className="skel" style={{ height: 141 }} />
         )}
+        <Axis labels={RANGES[range].axis} />
         <Readout m={m} i={picked} text={(mm, i) => `Read ${fmt(mm.disk.read[i], 2)} · write ${fmt(mm.disk.write[i], 2)} MB/s`} />
       </section>
 
-      <section style={padSec}>
+      <section className="card chart">
         <Sec
-          title="Net bandwidth"
+          title="Network"
           right={
             <span className="m" style={{ fontSize: 12, letterSpacing: '.1em', color: 'var(--fg)' }}>
-              Mbit/s <span className="t3">· PPS</span>
+              Mbit/s
             </span>
           }
         />
@@ -129,15 +127,12 @@ export default function Metrics({ serverId, detail, desktop }: { serverId: numbe
         <Readout m={m} i={picked} text={(mm, i) => `In ${fmt(mm.net.in[i], 2)} · out ${fmt(mm.net.out[i], 2)} Mbit/s`} />
       </section>
 
-      <section style={desktop ? { padding: '32px 28px 40px' } : { padding: '32px 16px 40px' }}>
-        <div className="card" style={{ padding: 14, display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-          <span className="t3">
-            <Ic.Warn />
-          </span>
-          <p className="t2" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
-            Hetzner reports CPU, disk and network only. Memory and disk-fill need an agent on the server, so they aren't shown here.
-          </p>
-        </div>
+      </div>
+
+      <section style={{ marginTop: 16 }}>
+        <p className="t3" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
+          Hetzner measures CPU, disk and network only. Memory and free disk space need a program on the server.
+        </p>
         {st.error && (
           <p className="m" style={{ fontSize: 12, color: 'var(--accent-soft)', marginTop: 12 }}>
             {st.error.message}
@@ -188,7 +183,7 @@ function Readout({ m, i, text }: { m: MetricsView | null; i: number | null; text
       aria-live="polite"
       style={{ fontSize: 12, height: 16, marginTop: 8, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: on ? 'var(--fg)' : 'var(--t4)' }}
     >
-      {on ? `${columnTime(m, i)} · ${text(m, i)}` : 'Tap a bar to read it'}
+      {on ? `${columnTime(m, i)} · ${text(m, i)}` : 'Point at a bar to read it'}
     </div>
   )
 }

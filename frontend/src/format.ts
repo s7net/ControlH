@@ -257,34 +257,11 @@ export function commandLabel(command: string): string {
   return map[command] ?? command
 }
 
-/** CPU sparkline for the detail header: 60 points → 24 columns. */
-export function downsample(series: number[], n: number): number[] {
-  if (series.length <= n) return series
-  const out: number[] = []
-  for (let i = 0; i < n; i++) {
-    out.push(series[Math.round((i * (series.length - 1)) / (n - 1))])
-  }
-  return out
-}
-
 /** "1.2k" for pps values. */
 export function compact(v: number): string {
   if (v >= 1000) return `${(v / 1000).toFixed(1)}k`
   if (v >= 10) return String(Math.round(v))
   return v.toFixed(1)
-}
-
-/** Server type prefix → the human performance class ("REGULAR PERF."). */
-export function perfClass(category: string, typeName: string): string {
-  const c = (category || '').toLowerCase()
-  if (c.includes('cost')) return 'Cost-opt.'
-  if (c.includes('dedicated')) return 'Dedicated'
-  if (c.includes('regular')) return 'Regular perf.'
-  const n = typeName.toLowerCase()
-  if (n.startsWith('ccx')) return 'Dedicated'
-  if (n.startsWith('cpx')) return 'Regular perf.'
-  if (n.startsWith('cax') || n.startsWith('cx')) return 'Cost-opt.'
-  return ''
 }
 
 export type Tier = 'Regular' | 'Cost-opt.' | 'Dedicated'

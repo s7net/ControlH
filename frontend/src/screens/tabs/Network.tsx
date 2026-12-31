@@ -14,10 +14,9 @@ import type { FloatingIPsView, ServerDetail } from '../../types'
  * Network tab — today it shows public addresses and reverse DNS only
  * (growth path: "TODAY THIS TAB SHOWS PUBLIC ADDRESSES + rDNS ONLY").
  */
-export default function Network({ detail, desktop, onChanged }: { detail: ServerDetail; desktop?: boolean; onChanged: () => void }) {
+export default function Network({ detail, onChanged }: { detail: ServerDetail; onChanged: () => void }) {
   const toast = useToast()
   const { activeId } = useAccounts()
-  const px = desktop ? 28 : 16
 
   const fips = useAsync<FloatingIPsView>(() => API.floatingIPs(false), [activeId], {
     cache: { key: `floating-ips:${activeId}`, ttlMs: 15000 },
@@ -42,7 +41,8 @@ export default function Network({ detail, desktop, onChanged }: { detail: Server
 
   return (
     <>
-      <section style={{ padding: `20px ${px}px 0` }}>
+      <div className="duo">
+      <section>
         <Sec title="Public" />
         <div className="card">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 6px 12px 14px', borderBottom: '1px solid var(--line)' }}>
@@ -66,7 +66,7 @@ export default function Network({ detail, desktop, onChanged }: { detail: Server
         </div>
       </section>
 
-      <section style={{ padding: `28px ${px}px 0` }}>
+      <section>
         <Sec title="Reverse DNS" />
         <div className="card">
           <fieldset className="plain" disabled={!canWrite}>
@@ -93,11 +93,11 @@ export default function Network({ detail, desktop, onChanged }: { detail: Server
         </p>
       </section>
 
-      <div style={{ padding: `0 ${px}px` }}>
-        <ResourceSections def={serverExtras} id={detail.id} />
       </div>
 
-      <section style={{ padding: `28px ${px}px 40px` }}>
+      <ResourceSections def={serverExtras} id={detail.id} />
+
+      <section style={{ marginTop: 32 }}>
         <Sec
           title="Floating IPs"
           right={
@@ -197,7 +197,7 @@ function RdnsRow({
   return (
     <div style={{ padding: '12px 14px', borderBottom: last ? undefined : '1px solid var(--line)' }}>
       <div className="eb" style={{ marginBottom: 8 }}>
-        {family} · {ip}
+        {family}, {ip}
       </div>
       <form
         className="field"

@@ -1,297 +1,151 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { copyText } from '../../hooks'
 import { Ic } from '../../icons'
-import { agoLabel, AvgLine, CpuBars, StretchBlocks } from '../../components/charts'
+import { agoLabel, AvgLine, CpuBars, MirrorBars } from '../../components/charts'
 import { Flag, Sec } from '../../components/ui'
-import { compact, downsample, commandLabel, ago, duration, perfClass, storageLabel, tb } from '../../format'
+import { commandLabel, ago, duration, euro, storageLabel, tb } from '../../format'
 import type { MetricsView, ServerDetail } from '../../types'
 
-/** 01 · Overview — the instrument panel: now, hardware, traffic, signals,
- *  addresses, lifecycle. */
-export default function Overview({ detail, desktop, m }: { detail: ServerDetail; desktop: boolean; onPower?: () => void; m: MetricsView | null }) {
-  const range = desktop ? '24H' : '1H'
+const AXIS = ['−24 h', '−16', '−8', 'Now']
 
-  const cpuSeries = m?.cpu.series ?? detail.cpu?.series ?? []
-  // seconds between samples: the metrics step, or the detail sparkline's 300 s
-  const stepS = m?.step ?? 300
-  // mobile "now" chart: tap a column to read it (24 columns sampled from the series)
+/** What the server is doing first, what it is beside that. */
+export default function Overview({ detail, m, error, onRescale }: { detail: ServerDetail; m: MetricsView | null; error: Error | null; onRescale?: () => void }) {
+  // one inspected column for all three charts: they share the time axis
   const [picked, setPicked] = useState<number | null>(null)
-  const cols = downsample(cpuSeries, 24)
-  const origIndex = (i: number) => (cpuSeries.length > cols.length ? Math.round((i * (cpuSeries.length - 1)) / (cols.length - 1)) : i)
-  const pickedOn = picked !== null && picked < cols.length
-  const cpuNow = m?.cpu.now ?? detail.cpu?.now ?? 0
-  const cpuAvg = m?.cpu.avg ?? 0
-  const cpuPeak = m?.cpu.peak ?? 0
-  const diskRead = m?.disk.read.at(-1) ?? 0
-  const diskWrite = m?.disk.write.at(-1) ?? 0
-  const netIn = m?.net.in.at(-1) ?? 0
-  const netOut = m?.net.out.at(-1) ?? 0
+  const n = m?.cpu.series.length ?? 0
+  const at = picked !== null && picked < n ? picked : null
+  const when = at === null ? 'Now' : agoLabel(at, n, m?.step ?? 0)
+  const value = (series: number[] | undefined) => ((at === null ? series?.at(-1) : series?.[at]) ?? 0).toFixed(1)
 
-  const frac = detail.traffic.includedBytes > 0 ? detail.traffic.outBytes / detail.traffic.includedBytes : 0
-  const signals = buildSignals(detail)
+  const { outBytes, inBytes, includedBytes } = detail.traffic
+  const frac = includedBytes > 0 ? outBytes / includedBytes : 0
 
-  if (desktop) {
-    return (
-      <>
-        <section style={{ padding: '22px 28px 0' }}>
-          <Sec
-            title={`CPU · ${range === '24H' ? '24 h' : '60 min'} · ÷ ${detail.type.cores} cores`}
-            right={
-              <span className="m t3" style={{ fontSize: 12 }}>
-                Now <span style={{ color: 'var(--fg)' }}>{Math.round(cpuNow)}%</span> · Avg{' '}
-                <span style={{ color: 'var(--fg)' }}>{Math.round(cpuAvg)}%</span> · Peak{' '}
-                <span style={{ color: 'var(--accent)' }}>{Math.round(cpuPeak)}%</span>
-              </span>
-            }
-          />
-          <CpuChart series={cpuSeries} avg={cpuAvg} height={128} stepS={stepS} axis={range === '24H' ? ['−24 h', '−16', '−8', 'Now'] : ['−60', '−30', 'Now']} />
-        </section>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 20, padding: '24px 28px 0' }}>
-          <div>
-            <Sec title="Hardware" />
-            <div className="grid1" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
-              <HwCell label="vCPU" value={String(detail.type.cores)} />
-              <HwCell label="Memory" value={`${Math.round(detail.type.memoryGb)} GB`} />
-              <HwCell label="Disk" value={`${detail.type.diskGb} GB`} />
-            </div>
-            <div className="m t3" style={{ fontSize: 12, marginTop: 8 }}>
-              {detail.type.cpuType} · {detail.type.arch} · {storageLabel(detail.type.storage)} · <Flag country={detail.location.country} size={16} /> {(detail.datacenter || detail.location.code).toUpperCase()}
-            </div>
-          </div>
-          <div>
-            <Sec title="Traffic · this period" right={<span className="m t3" style={{ fontSize: 12 }}>In {tb(detail.traffic.inBytes)} TB</span>} />
-            <div className="num" style={{ fontSize: 26 }}>
-              {tb(detail.traffic.outBytes)}
-              <span className="t3" style={{ fontSize: 14 }}> / {tb(detail.traffic.includedBytes)} TB out</span>
-            </div>
-            <div style={{ marginTop: 12 }}>
-              <BigMeter frac={frac} />
-            </div>
-          </div>
-        </div>
-
-        <section style={{ padding: '24px 28px 0' }}>
-          <Sec title="Signals" />
-          <div className="grid1" style={{ gridTemplateColumns: 'repeat(8, minmax(0, 1fr))' }}>
-            {signals.map((s) => (
-              <div key={s.label} style={{ padding: 12, height: 92, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                <span className="t2">{s.icon}</span>
-                <span>
-                  <span className="eb" style={{ fontSize: 12, display: 'block' }}>{s.label}</span>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: s.tone }}>{s.value}</span>
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 20, padding: '24px 28px 0' }}>
-          <div>
-            <Sec title="Addresses" />
-            <div className="card">
-              <AddrRow label="IPv4" value={detail.ipv4 || '—'} sub={detail.rdns.find((r) => r.family === 'IPv4')?.dnsPtr || (detail.ipv4 ? 'NO rDNS' : 'NO IPv4')} />
-              <AddrRow label="IPv6" value={detail.ipv6 || '—'} sub={detail.rdns.find((r) => r.family === 'IPv6')?.dnsPtr || (detail.ipv6 ? 'NO rDNS' : 'NO IPv6')} last />
-            </div>
-          </div>
-          <div>
-            <Sec title="Latest actions" right={<span className="src">{detail.actionsTotal} total</span>} />
-            <div className="card">
-              {detail.actions.length === 0 && (
-                <p className="m t3" style={{ fontSize: 12, padding: '0 12px', margin: 0, height: 52, display: 'flex', alignItems: 'center' }}>
-                  No actions recorded yet.
-                </p>
-              )}
-              {detail.actions.slice(0, 2).map((a) => (
-                <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 12px', height: 52, borderBottom: '1px solid var(--line)' }}>
-                  <span className={a.status === 'error' ? 'sq sq-err' : a.status === 'running' ? 'sq sq-move' : 'sq sq-run'} style={{ width: 8, height: 8 }} />
-                  <span style={{ flex: 1, fontSize: 13 }}>
-                    {commandLabel(a.command)} <span className="m t3" style={{ fontSize: 12 }}>· {duration(a.durationS)}</span>
-                  </span>
-                  <span className="m t3" style={{ fontSize: 12 }}>{ago(a.started)}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </>
+  const chart = (height: number, draw: (m: MetricsView) => ReactNode) =>
+    !m ? (
+      error ? <p className="t3 no-chart" style={{ height }}>{error.message}</p> : <div className="skel" style={{ height }} />
+    ) : n === 0 ? (
+      <p className="t3 no-chart" style={{ height }}>No samples yet. Hetzner starts reporting a few minutes after boot.</p>
+    ) : (
+      draw(m)
     )
-  }
-
-  // ---- mobile ----------------------------------------------------------
 
   return (
     <>
-      <section style={{ padding: '20px 16px 0' }}>
-        <Sec title="Now" />
-        <div className="grid1" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
-          <div style={{ gridColumn: 'span 2', padding: 14 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <span className="eb">CPU · ÷ {detail.type.cores} cores</span>
-              <span className="m t3" style={{ fontSize: 12 }}>
-                {pickedOn ? (
-                  <span style={{ color: 'var(--fg)' }}>
-                    {agoLabel(origIndex(picked), cpuSeries.length, stepS)} · {cols[picked].toFixed(1)}%
-                  </span>
-                ) : (
-                  `Avg ${Math.round(cpuAvg)}% · Peak ${Math.round(cpuPeak)}%`
-                )}
-              </span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14, marginTop: 12 }}>
-              <span className="num" style={{ fontSize: 44, lineHeight: 0.85, fontWeight: 500 }}>
-                {Math.round(cpuNow)}
-                <span className="t3" style={{ fontSize: 20 }}>%</span>
-              </span>
-              <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end' }}>
-                <StretchBlocks series={cols} picked={pickedOn ? picked : null} onPick={(i) => setPicked(i === picked ? null : i)} />
-              </div>
-            </div>
-            <div className="m t3" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginTop: 8, paddingLeft: 74 }}>
-              <span>−60</span>
-              <span>−30</span>
-              <span>Now</span>
-            </div>
+      <Notices detail={detail} frac={frac} />
+      <div className="server-grid">
+        <div className="server-main">
+          <section className="card chart">
+            <header>
+              <Reading label={`CPU, ${when.toLowerCase()}`} big>{m ? Math.round(at === null ? m.cpu.now : m.cpu.series[at]) : '–'}<small>%</small></Reading>
+              <Reading label="Average">{m ? Math.round(m.cpu.avg) : '–'}<small>%</small></Reading>
+              <Reading label="Peak" tone="var(--accent)">{m ? Math.round(m.cpu.peak) : '–'}<small>%</small></Reading>
+            </header>
+            {chart(190, (m) => <CpuBars series={m.cpu.series} height={190} picked={at} onPick={setPicked}><AvgLine value={m.cpu.avg} /></CpuBars>)}
+            <div className="chart-axis">{AXIS.map((a) => <span key={a}>{a}</span>)}</div>
+          </section>
+
+          <div className="duo">
+            <section className="card chart">
+              <header>
+                <Reading label="Disk read" mark="var(--bar)">{value(m?.disk.read)}<small>MB/s</small></Reading>
+                <Reading label="Disk write" mark="var(--bar2)">{value(m?.disk.write)}<small>MB/s</small></Reading>
+              </header>
+              {chart(97, (m) => <MirrorBars up={m.disk.read} down={m.disk.write} height={48} picked={at} onPick={setPicked} />)}
+            </section>
+            <section className="card chart">
+              <header>
+                <Reading label="Network in" mark="var(--bar)">{value(m?.net.in)}<small>Mbit/s</small></Reading>
+                <Reading label="Network out" mark="var(--bar2)">{value(m?.net.out)}<small>Mbit/s</small></Reading>
+              </header>
+              {chart(97, (m) => <MirrorBars up={m.net.in} down={m.net.out} height={48} picked={at} onPick={setPicked} />)}
+            </section>
           </div>
-          <div style={{ padding: 14 }}>
-            <div className="eb">Disk R / W</div>
-            <div className="num" style={{ fontSize: 18, marginTop: 10 }}>
-              {diskRead.toFixed(1)}
-              <span className="t3"> / </span>
-              {diskWrite.toFixed(1)}
-            </div>
-            <div className="m t3" style={{ fontSize: 12, marginTop: 4 }}>
-              MB/s · {Math.round((m?.disk.iopsRead ?? 0) + (m?.disk.iopsWrite ?? 0))} IOPS
-            </div>
-          </div>
-          <div style={{ padding: 14 }}>
-            <div className="eb">Net in / out</div>
-            <div className="num" style={{ fontSize: 18, marginTop: 10 }}>
-              {netIn.toFixed(1)}
-              <span className="t3"> / </span>
-              {netOut.toFixed(1)}
-            </div>
-            <div className="m t3" style={{ fontSize: 12, marginTop: 4 }}>
-              Mbit/s · {compact((m?.net.ppsIn ?? 0) + (m?.net.ppsOut ?? 0))} pps
-            </div>
-          </div>
-        </div>
-      </section>
 
-      <section style={{ padding: '28px 16px 0' }}>
-        <Sec title="Hardware" />
-        <div className="grid1" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
-          <HW label="vCPU" value={String(detail.type.cores)} sub={`${detail.type.cpuType} · ${detail.type.arch}`} />
-          <HW label="Memory" value={`${Math.round(detail.type.memoryGb)}`} unit="GB" sub="RAM" />
-          <HW label="Disk" value={String(detail.type.diskGb)} unit="GB" sub={storageLabel(detail.type.storage)} />
-          <HW label="Type" value={detail.type.name.toUpperCase()} small sub={perfClass(detail.type.category, detail.type.name)} />
-          <HW label="Image" value={detail.image.replace(/ [0-9.]+$/, '')} text sub="System" suffix={detail.image.match(/[0-9.]+$/)?.[0]} />
-          <HW label="Location" value={detail.location.code} flag={detail.location.country} small sub={`${detail.location.city} · ${detail.location.country}`} />
-        </div>
-      </section>
+          <section className="card chart">
+            <header>
+              <Reading label="Traffic out this month" big>{tb(outBytes)}<small>of {tb(includedBytes)} TB</small></Reading>
+              <Reading label="In, not billed">{tb(inBytes)}<small>TB</small></Reading>
+            </header>
+            <TrafficMeter frac={frac} />
+          </section>
 
-      <section style={{ padding: '28px 16px 0' }}>
-        <Sec title="Traffic · this period" />
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-          <span className="num" style={{ fontSize: 34 }}>
-            {tb(detail.traffic.outBytes)}
-            <span className="t3" style={{ fontSize: 16 }}> / {tb(detail.traffic.includedBytes)} TB out</span>
-          </span>
-          <span className="m t3" style={{ fontSize: 12 }}>{(frac * 100).toFixed(1)}%</span>
+          <Actions detail={detail} />
         </div>
-        <div style={{ marginTop: 12 }}>
-          <BigMeter frac={frac} />
-        </div>
-        <div className="m t3" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginTop: 8 }}>
-          <span>1 cell = {tb(detail.traffic.includedBytes / 20)} TB</span>
-          <span>In {tb(detail.traffic.inBytes)} TB · not billed</span>
-        </div>
-      </section>
 
-      <section style={{ padding: '28px 16px 0' }}>
-        <Sec title="Signals" />
-        <div className="grid1" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
-          {signals.map((s) => (
-            <div key={s.label} style={{ padding: '10px 8px 10px 10px', height: 88, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <span className="t2">{s.icon}</span>
-              <span>
-                <span className="eb" style={{ fontSize: 12, display: 'block' }}>{s.label}</span>
-                <span style={{ fontSize: 13, fontWeight: 600, color: s.tone }}>{s.value}</span>
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
+        <section className="server-connect">
+          <Sec title="Connect" />
+          <Connect detail={detail} />
+        </section>
 
-      <section style={{ padding: '28px 16px 0' }}>
-        <Sec title="Addresses" />
-        <div className="card">
-          <AddrRow label="IPv4" value={detail.ipv4 || '—'} sub={detail.rdns.find((r) => r.family === 'IPv4')?.dnsPtr || (detail.ipv4 ? 'NO rDNS' : 'NO IPv4')} />
-          <AddrRow label="IPv6" value={detail.ipv6 || '—'} sub={detail.rdns.find((r) => r.family === 'IPv6')?.dnsPtr || (detail.ipv6 ? 'NO rDNS' : 'NO IPv6')} last />
-        </div>
-      </section>
-
-      <Lifecycle detail={detail} />
+        <section className="server-specs">
+          <Sec title="Specs" right={onRescale && <button type="button" className="btn btn-sm btn-bare" style={{ marginRight: -10 }} onClick={onRescale}>Rescale</button>} />
+          <dl className="card specs">
+            <Spec k="Type">{detail.type.name.toUpperCase()}{detail.type.deprecated && ', no longer sold'}</Spec>
+            <Spec k="vCPU">{detail.type.cores} {detail.type.cpuType}, {detail.type.arch}</Spec>
+            <Spec k="Memory">{Math.round(detail.type.memoryGb)} GB</Spec>
+            <Spec k="Disk">{detail.type.diskGb} GB {storageLabel(detail.type.storage)}</Spec>
+            <Spec k="Image">{detail.image || 'None'}</Spec>
+            <Spec k="Location"><Flag country={detail.location.country} size={16} /> {detail.location.city}, {(detail.datacenter || detail.location.code).toUpperCase()}</Spec>
+            <Spec k="Price">{detail.priceUnknown ? 'Unknown' : `${euro(detail.price)} per month`}</Spec>
+            <Spec k="Backups">{detail.backups ? 'On' : 'Off'}</Spec>
+            <Spec k="Delete lock">{detail.protectDelete ? 'On' : 'Off'}</Spec>
+            <Spec k="Rebuild lock">{detail.protectRebuild ? 'On' : 'Off'}</Spec>
+            <Spec k="Created">{new Date(detail.created).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</Spec>
+            <Spec k="ID">{detail.id}</Spec>
+          </dl>
+        </section>
+      </div>
     </>
   )
 }
 
 // ---- pieces ------------------------------------------------------------
 
-function HwCell({ label, value }: { label: string; value: string }) {
+/** Only what is out of the ordinary: a normal server shows nothing here. */
+function Notices({ detail: d, frac }: { detail: ServerDetail; frac: number }) {
+  const list = [
+    d.ipBlocked && 'Hetzner has blocked an IP of this server. Look for an email from them.',
+    d.busy ? `Hetzner is working on it: ${commandLabel(d.busy.command)}, ${d.busy.progress}%.` : d.locked && 'Locked while Hetzner works on it.',
+    d.rescue && 'Rescue mode is on. The next reboot starts the rescue system.',
+    d.iso && 'An ISO is mounted. The server may start from it instead of its disk.',
+    frac >= 0.8 && (frac > 1 ? 'This month’s traffic is used up. Hetzner bills what goes over it.' : `${Math.round(frac * 100)}% of this month’s traffic is used.`),
+  ].filter(Boolean)
+  if (!list.length) return null
   return (
-    <div style={{ padding: '10px 12px', height: 70 }}>
-      <span className="eb" style={{ fontSize: 12 }}>{label}</span>
-      <span className="num" style={{ display: 'block', fontSize: 22, marginTop: 6 }}>{value}</span>
+    <ul className="notices">
+      {list.map((text) => <li key={String(text)}><Ic.Warn />{text}</li>)}
+    </ul>
+  )
+}
+
+function Reading({ label, mark, big, tone, children }: { label: string; mark?: string; big?: boolean; tone?: string; children: ReactNode }) {
+  return (
+    <div className={big ? 'reading reading-big' : 'reading'}>
+      <span>{mark && <i style={{ background: mark }} />}{label}</span>
+      <b style={{ color: tone }}>{children}</b>
     </div>
   )
 }
 
-/** Mobile hardware tile (1:1). */
-function HW({
-  label,
-  value,
-  sub,
-  unit,
-  small,
-  text,
-  suffix,
-  flag,
-}: {
-  label: string
-  value: string
-  sub: string
-  flag?: string
-  unit?: string
-  small?: boolean
-  text?: boolean
-  suffix?: string
-}) {
+function Spec({ k, children }: { k: string; children: ReactNode }) {
+  return <div><dt>{k}</dt><dd>{children}</dd></div>
+}
+
+function Connect({ detail }: { detail: ServerDetail }) {
+  const ptr = (family: string) => detail.rdns.find((r) => r.family === family)?.dnsPtr
+  // Hetzner gives a whole /64; its first address is the one a server answers on
+  const host = detail.ipv4 || detail.ipv6.replace(/::\/64$/, '::1')
   return (
-    <div style={{ padding: 12, minHeight: 108, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-      <span className="eb">{label}</span>
-      <span>
-        {text ? (
-          <span style={{ fontSize: 16, fontWeight: 600, display: 'block', lineHeight: 1.15 }}>
-            {value}
-            {suffix ? ` ${suffix}` : ''}
-          </span>
-        ) : (
-          <span className="num" style={{ fontSize: small ? 22 : 30, display: 'block' }}>
-            {value}
-            {flag && <> <Flag country={flag} size={24} /></>}
-            {unit && <span className="t3" style={{ fontSize: 14 }}> {unit}</span>}
-          </span>
-        )}
-        <span className="m t3" style={{ fontSize: 12 }}>{sub}</span>
-      </span>
+    <div className="card connect">
+      {detail.ipv4 && <CopyRow label="IPv4" value={detail.ipv4} sub={ptr('IPv4')} />}
+      {detail.ipv6 && <CopyRow label="IPv6" value={detail.ipv6} sub={ptr('IPv6')} />}
+      {host ? <CopyRow label="SSH" value={`ssh root@${host}`} /> : <p className="t3">No public address.</p>}
     </div>
   )
 }
 
-function AddrRow({ label, value, sub, last }: { label: string; value: string; sub: string; last?: boolean }) {
+function CopyRow({ label, value, sub }: { label: string; value: string; sub?: string }) {
   const [copied, setCopied] = useState(false)
-  const copyable = !!value && value !== '—'
   const copy = () => {
     void copyText(value).then((ok) => {
       if (!ok) return
@@ -300,206 +154,53 @@ function AddrRow({ label, value, sub, last }: { label: string; value: string; su
     })
   }
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 6px 12px 14px', borderBottom: last ? undefined : '1px solid var(--line)' }}>
-      <span className="eb" style={{ width: 34 }}>{label}</span>
-      <span style={{ flex: 1, minWidth: 0 }}>
-        <span className="m" style={{ fontSize: 15, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</span>
-        {/* one fixed line in both states: a long PTR or "COPIED" never resizes the row */}
-        <span
-          className="m"
-          style={{ display: 'block', fontSize: 12, lineHeight: '14px', height: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: copied ? 'var(--run)' : 'var(--t3)' }}
-          title={sub}
-        >
-          {copied ? 'Copied' : sub}
-        </span>
+    <div>
+      <span className="t3">{label}</span>
+      <span>
+        <b className="m" title={value}>{value}</b>
+        {sub && <small title={sub}>{sub}</small>}
       </span>
-      {copyable && (
-        <button type="button" className="btn btn-ico btn-bare" aria-label={copied ? `${label} copied` : `Copy ${label}`} onClick={copy}>
-          {copied ? <Ic.Check /> : <Ic.Copy />}
-        </button>
-      )}
+      <button type="button" className="btn btn-ico btn-bare" aria-label={copied ? `${label} copied` : `Copy ${label}`} onClick={copy}>
+        {copied ? <Ic.Check /> : <Ic.Copy />}
+      </button>
     </div>
   )
 }
 
-function BigMeter({ frac, height = 22 }: { frac: number; height?: number }) {
+function TrafficMeter({ frac }: { frac: number }) {
+  const k = frac > 0 ? Math.max(1, Math.round(frac * 20)) : 0
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(20, minmax(0, 1fr))', gap: 3 }}>
-      {Array.from({ length: 20 }).map((_, i) => {
-        const k = frac > 0 ? Math.max(1, Math.round(frac * 20)) : 0
-        const cls = i < k ? (frac >= 0.8 ? 'tm warn' : 'tm on') : 'tm'
-        return <span key={i} className={cls} style={{ height }} />
-      })}
+      {Array.from({ length: 20 }, (_, i) => <span key={i} className={i < k ? (frac >= 0.8 ? 'tm warn' : 'tm on') : 'tm'} style={{ height: 20 }} />)}
     </div>
   )
 }
 
-/** Desktop CPU columns — pickable like the metrics tab: hover/click a
- *  column to read its time and value. */
-function CpuChart({ series, avg, height, axis, stepS }: { series: number[]; avg: number; height: number; axis: string[]; stepS: number }) {
-  const [picked, setPicked] = useState<number | null>(null)
-  const on = picked !== null && picked < series.length
-  return (
-    <>
-      <CpuBars series={series} height={height} picked={on ? picked : null} onPick={setPicked}>
-        <AvgLine value={avg} />
-      </CpuBars>
-      <div className="m t3" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginTop: 6 }}>
-        {axis.map((a) => (
-          <span key={a}>{a}</span>
-        ))}
-      </div>
-      <div className="m" style={{ fontSize: 12, height: 16, marginTop: 6, color: on ? 'var(--fg)' : 'var(--t4)' }}>
-        {on ? `${agoLabel(picked, series.length, stepS)} · CPU ${series[picked].toFixed(1)}%` : 'Hover a bar to read it'}
-      </div>
-    </>
-  )
-}
-
-interface Signal {
-  label: string
-  value: string
-  tone?: string
-  icon: React.ReactNode
-}
-
-function buildSignals(d: ServerDetail): Signal[] {
-  return [
-    { label: 'Power', value: d.status === 'running' ? 'On' : 'Off', tone: d.status === 'running' ? 'var(--run)' : undefined, icon: <Ic.Power /> },
-    { label: 'Locked', value: d.locked ? 'Yes' : 'No', tone: d.locked ? 'var(--warn)' : undefined, icon: <Ic.Lock /> },
-    { label: 'Rescue', value: d.rescue ? 'On' : 'Off', tone: d.rescue ? 'var(--warn)' : undefined, icon: <Ic.Rescue /> },
-    { label: 'ISO', value: d.iso ? 'Mounted' : 'None', tone: d.iso ? 'var(--warn)' : undefined, icon: <Ic.Disc /> },
-    // public_net.ipv4/ipv6.blocked — Hetzner blocks an IP after abuse reports.
-    { label: 'IP block', value: d.ipBlocked ? 'Blocked' : 'Clear', tone: d.ipBlocked ? 'var(--warn)' : undefined, icon: <Ic.Globe /> },
-    { label: 'Backups', value: d.backups ? 'On' : 'Off', icon: <Ic.Box /> },
-    { label: 'Protect', value: d.protectDelete || d.protectRebuild ? 'On' : 'Off', icon: <Ic.Shield /> },
-    { label: 'Type', value: d.type.deprecated ? 'Legacy' : 'Current', tone: d.type.deprecated ? 'var(--warn)' : undefined, icon: <Ic.Chip /> },
-  ]
-}
-
-/** 06 · Lifecycle — the loaded actions on a created → now ruler (tap a
- *  tick to see which action it is) and the list, newest first. */
-function Lifecycle({ detail }: { detail: ServerDetail }) {
+function Actions({ detail }: { detail: ServerDetail }) {
   const [all, setAll] = useState(false)
-  const [picked, setPicked] = useState<number | null>(null)
-  const created = new Date(detail.created).getTime()
-  const now = Date.now()
-  const span = Math.max(1, now - created)
-
   // newest first, whatever order the API used
   const actions = [...detail.actions].sort((a, b) => new Date(b.started).getTime() - new Date(a.started).getTime())
-  const shown = all ? actions : actions.slice(0, 5)
-  const pickedAction = actions.find((a) => a.id === picked) ?? null
-  const tone = (s: string) => (s === 'error' ? 'var(--accent)' : s === 'running' ? 'var(--move)' : 'var(--t2)')
-  // marks on the created → now ruler, oldest → newest (left → right)
-  const ticks = actions
-    .slice(0, 20)
-    .map((a) => ({ a, pos: Math.min(96, Math.max(2, ((new Date(a.started).getTime() - created) / span) * 100)) }))
-    .sort((p, q) => p.pos - q.pos)
-
-  const startLabel = new Date(detail.created)
-    .toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
-
   return (
-    <section style={{ padding: '28px 16px 40px' }}>
-      <Sec title="Lifecycle" />
-      {/* One hit surface for the whole ruler: a tap picks the NEAREST mark.
-          (Per-mark buttons overlapped — the picked one sat on top and ate
-          the taps meant for its neighbours.) Tapping a cluster again cycles
-          through the marks under the finger; ←/→ walk the actions. */}
-      <div
-        role="slider"
-        tabIndex={0}
-        aria-label="Lifecycle actions"
-        aria-valuemin={0}
-        aria-valuemax={Math.max(0, ticks.length - 1)}
-        aria-valuenow={Math.max(0, ticks.findIndex((t) => t.a.id === picked))}
-        aria-valuetext={pickedAction ? `${commandLabel(pickedAction.command)}, ${ago(pickedAction.started)}` : 'none'}
-        onClick={(e) => {
-          const r = e.currentTarget.getBoundingClientRect()
-          const x = e.clientX - r.left
-          const near = ticks
-            .map((t) => ({ id: t.a.id, d: Math.abs((t.pos / 100) * r.width - x) }))
-            .filter((t) => t.d <= 16)
-            .sort((p, q) => p.d - q.d)
-          if (!near.length) return setPicked(null)
-          const at = near.findIndex((t) => t.id === picked)
-          setPicked(near[at === -1 ? 0 : (at + 1) % near.length].id)
-        }}
-        onKeyDown={(e) => {
-          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-          e.preventDefault()
-          const i = ticks.findIndex((t) => t.a.id === picked)
-          const next = i === -1 ? (e.key === 'ArrowLeft' ? ticks.length - 1 : 0) : Math.min(ticks.length - 1, Math.max(0, i + (e.key === 'ArrowRight' ? 1 : -1)))
-          if (ticks[next]) setPicked(ticks[next].a.id)
-        }}
-        style={{ position: 'relative', height: 54, cursor: 'pointer', outlineOffset: 4 }}
-      >
-        <div style={{ position: 'absolute', left: 0, right: 0, top: 22, height: 1, background: 'var(--line3)' }} />
-        <span style={{ position: 'absolute', left: 0, top: 16, width: 12, height: 12, background: 'var(--fg)' }} />
-        <span style={{ position: 'absolute', right: 0, top: 16, width: 12, height: 12, background: 'var(--accent)' }} />
-        {ticks.map(({ a, pos }) => {
-          const on = a.id === picked
-          return (
-            <span
-              key={a.id}
-              style={{
-                position: 'absolute',
-                top: on ? 16 : 18,
-                left: `calc(${pos}% - ${on ? 6 : 4}px)`,
-                width: on ? 12 : 8,
-                height: on ? 12 : 8,
-                background: on ? 'var(--fg)' : tone(a.status),
-                boxShadow: on ? '0 0 0 2px var(--bg)' : undefined,
-                zIndex: on ? 2 : 1,
-                pointerEvents: 'none',
-              }}
-            />
-          )
-        })}
-        <span className="m t3" style={{ position: 'absolute', left: 0, top: 38, fontSize: 12 }}>{startLabel}</span>
-        <span className="m t3" style={{ position: 'absolute', right: 0, top: 38, fontSize: 12 }}>
-          Now · {Math.floor(span / 86400000)} d
-        </span>
-      </div>
-      <div className="m" style={{ fontSize: 12, marginTop: 8, height: 16, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: pickedAction ? 'var(--fg)' : 'var(--t4)' }}>
-        {pickedAction
-          ? `${commandLabel(pickedAction.command)} · ${pickedAction.status === 'error' ? `Failed · ${pickedAction.errorCode || 'error'}` : duration(pickedAction.durationS)} · ${ago(pickedAction.started).toUpperCase()}`
-          : 'Tap a mark to see the action'}
-      </div>
-      <div className="card" style={{ marginTop: 10 }}>
-        {shown.map((a) => (
-          <button
-            key={a.id}
-            type="button"
-            onClick={() => setPicked(a.id === picked ? null : a.id)}
-            style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', padding: '12px 14px', borderBottom: '1px solid var(--line-row)', background: a.id === picked ? 'var(--skel)' : undefined }}
-          >
+    <section style={{ marginTop: 16 }}>
+      <Sec title="Recent actions" />
+      <div className="card">
+        {(all ? actions : actions.slice(0, 5)).map((a) => (
+          <div key={a.id} className="rowlink" style={{ minHeight: 48, fontSize: 14 }}>
             <span className={a.status === 'error' ? 'sq sq-err' : a.status === 'running' ? 'sq sq-move' : 'sq sq-run'} />
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ fontSize: 14, fontWeight: 500, display: 'block' }}>{commandLabel(a.command)}</span>
-              <span className="m t3" style={{ fontSize: 12 }}>
-                {a.status === 'error' ? `${a.command} · failed · ${a.errorCode || 'error'}` : `${a.command} · ${duration(a.durationS)}`}
-              </span>
+              {commandLabel(a.command)}
+              {a.status === 'error' && <span className="red" style={{ marginLeft: 12, fontSize: 13 }}>Failed: {a.errorMessage || a.errorCode || 'error'}</span>}
             </span>
-            <span className="m t3" style={{ fontSize: 12, textAlign: 'right' }}>{ago(a.started)}</span>
-          </button>
+            <span className="t3" style={{ fontSize: 13 }}>{a.status === 'success' && `took ${duration(a.durationS)}`}</span>
+            <span className="t3" style={{ fontSize: 13, minWidth: 72, textAlign: 'right' }}>{ago(a.started)}</span>
+          </div>
         ))}
         {actions.length > 5 && !all && (
-          <button
-            type="button"
-            className="m t2"
-            style={{ width: '100%', height: 44, fontSize: 12, letterSpacing: '.12em', textAlign: 'center' }}
-            onClick={() => setAll(true)}
-          >
+          <button type="button" className="rowlink t2" style={{ width: '100%', minHeight: 44, fontSize: 14 }} onClick={() => setAll(true)}>
             Show {actions.length} latest{detail.actionsTotal > actions.length ? ` of ${detail.actionsTotal}` : ''}
           </button>
         )}
-        {actions.length === 0 && (
-          <p className="m t3" style={{ fontSize: 12, padding: 14, margin: 0 }}>
-            No actions recorded yet.
-          </p>
-        )}
+        {actions.length === 0 && <p className="t3" style={{ fontSize: 14, padding: 16, margin: 0 }}>Nothing yet.</p>}
       </div>
     </section>
   )

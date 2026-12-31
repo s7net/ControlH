@@ -2,7 +2,7 @@
 // design system prescribes ("data marks" section of the foundations board).
 
 /** One column = 5 stacked cells; lit from the bottom, hot above 85%. */
-function BlockColumn({ value, stretch, dim }: { value: number; stretch?: boolean; dim?: boolean }) {
+function BlockColumn({ value, dim }: { value: number; dim?: boolean }) {
   const lit = value > 0 ? Math.max(1, Math.round((value / 100) * 5)) : 0
   const cells = []
   for (let r = 4; r >= 0; r--) {
@@ -10,7 +10,7 @@ function BlockColumn({ value, stretch, dim }: { value: number; stretch?: boolean
     cells.push(<span key={r} className={on ? (value >= 85 ? 'bk hot' : 'bk on') : 'bk'} />)
   }
   return (
-    <div className={stretch ? 'bkc bkL' : 'bkc'} style={dim ? { opacity: 0.3 } : undefined}>
+    <div className="bkc" style={dim ? { opacity: 0.3 } : undefined}>
       {cells}
     </div>
   )
@@ -43,18 +43,6 @@ export function Blocks({ series, picked = null, onPick }: { series: number[] } &
     <div {...h} style={{ display: 'flex', gap: 1, alignItems: 'flex-end', padding: '4px 0', margin: '-4px 0', ...h.style }}>
       {series.map((v, i) => (
         <BlockColumn key={i} value={v} dim={picked !== null && picked !== i} />
-      ))}
-    </div>
-  )
-}
-
-/** The overview chart: columns stretch to fill width (bkc bkL). */
-export function StretchBlocks({ series, picked = null, onPick }: { series: number[] } & Pickable) {
-  const h = pickHandlers(series.length, onPick)
-  return (
-    <div {...h} style={{ display: 'flex', gap: 2, alignItems: 'flex-end', flex: 1, ...h.style }}>
-      {series.map((v, i) => (
-        <BlockColumn key={i} value={v} stretch dim={picked !== null && picked !== i} />
       ))}
     </div>
   )

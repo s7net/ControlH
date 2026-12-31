@@ -99,8 +99,8 @@ export default function BotsPage() {
       <section style={{ marginTop: 40 }}>
         <Sec title="What the bot does" />
         <ul className="grid1 bot-does">
-          <li><Ic.Power /><b>Server alerts</b><span>When one turns on or off, is created or deleted.</span></li>
-          <li><Ic.Warn /><b>Traffic alerts</b><span>At 80% and 100% of a server's monthly traffic.</span></li>
+          <li><Ic.Power /><b>Server alerts</b><span>When one turns on or off, is created or deleted. Not in projects with their own proxy.</span></li>
+          <li><Ic.Warn /><b>Traffic alerts</b><span>At 80% and 100% of a server's monthly traffic. Not in projects with their own proxy.</span></li>
           <li><Ic.Calendar /><b>Invoice reminders</b><span>From 3 days before, until it is ticked as paid.</span></li>
           <li><Ic.Shield /><b>Your own access</b><span>In the chat you see and change only what you can in this panel.</span></li>
         </ul>

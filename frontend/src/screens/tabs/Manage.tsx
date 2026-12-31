@@ -3,7 +3,7 @@ import { API, CATALOG_CACHE, notifyChanged } from '../../api'
 import { copyText, useAsync, useIsDesktop } from '../../hooks'
 import { toServerName } from '../../format'
 import { Ic } from '../../icons'
-import { Spinner, Sw } from '../../components/ui'
+import { Sec, Spinner, Sw } from '../../components/ui'
 import { Overlay } from '../../components/sheets'
 import { BTN, ConfirmDialog, DialogButtons } from '../../components/confirm'
 import { ImagePicker, imageRef } from '../../components/images'
@@ -127,13 +127,15 @@ export default function Manage({
 
   return (
     <>
+      <div className="duo">
+      <div>
       <Group title="Identity">
         <NameField detail={detail} onSaved={onChanged} />
       </Group>
 
       <Group title="Compute">
         <Row icon={<Ic.Rescale />} title="Rescale" sub="Change the server type" right={detail.type.name.toUpperCase()} chevron onClick={onRescale} />
-        <Row icon={<Ic.Layers />} title="Rebuild" sub="Reinstall · erases the disk" chevron onClick={() => setDialog('rebuild')} disabled={frozen} />
+        <Row icon={<Ic.Layers />} title="Rebuild" sub="Reinstall, erases the disk" chevron onClick={() => setDialog('rebuild')} disabled={frozen} />
         <Row icon={<Ic.Disc />} title="Mount ISO" sub="Boot an installer image" right={detail.iso ? 'Mounted' : 'None'} chevron onClick={() => setDialog('iso')} disabled={frozen} />
       </Group>
 
@@ -147,14 +149,16 @@ export default function Manage({
         <Row icon={<Ic.Key />} title="Reset root password" sub="Needs qemu-guest-agent" chevron onClick={askPassword} disabled={frozen} />
       </Group>
 
+      </div>
+      <div>
       <Group title="Data">
         <Row
           icon={<Ic.Box />}
           title="Backups"
-          sub={`Daily · 7 kept · +${backupPct}%`}
+          sub={`Daily, 7 kept, adds ${backupPct}% to the price`}
           trailing={<Sw on={detail.backups} label="Backups" disabled={frozen} onToggle={askBackups} />}
         />
-        <Row icon={<Ic.Camera />} title="Create snapshot" sub="Disk image · billed per GB" chevron onClick={() => setDialog('snapshot')} disabled={frozen} />
+        <Row icon={<Ic.Camera />} title="Create snapshot" sub="Disk image, billed per GB" chevron onClick={() => setDialog('snapshot')} disabled={frozen} />
       </Group>
 
       <Group title="Protection">
@@ -166,12 +170,16 @@ export default function Manage({
         />
       </Group>
 
-      <section style={{ padding: '34px 16px 40px' }}>
-        <button type="button" className="btn btn-dng" style={{ width: '100%', height: 48 }} onClick={onDelete}>
-          <Ic.Trash />
-          Delete server
-        </button>
-      </section>
+      <Group title="Delete">
+        <Row
+          icon={<Ic.Trash />}
+          title="Delete server"
+          sub="Its disk is erased for good"
+          trailing={<button type="button" className="btn btn-dng" onClick={onDelete}>Delete</button>}
+        />
+      </Group>
+      </div>
+      </div>
 
       <ConfirmDialog
         open={!!confirm}
@@ -242,13 +250,9 @@ export default function Manage({
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section style={{ padding: '26px 0 0' }}>
-      <div className="sec" style={{ padding: '0 16px', marginBottom: 6 }}>
-        <h2>
-          {title}
-        </h2>
-      </div>
-      <div style={{ borderTop: '1px solid var(--line-row)' }}>{children}</div>
+    <section className="manage-group">
+      <Sec title={title} />
+      <div className="card">{children}</div>
     </section>
   )
 }
@@ -274,7 +278,7 @@ function Row({
 }) {
   const inner = (
     <>
-      <span style={{ color: 'var(--t2)', width: 36, height: 36, border: '1px solid var(--line2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
+      <span style={{ color: 'var(--t2)', width: 36, height: 36, border: '1px solid var(--line2)', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
         {icon}
       </span>
       <span style={{ flex: 1, minWidth: 0 }}>
@@ -331,7 +335,7 @@ function NameField({ detail, onSaved }: { detail: ServerDetail; onSaved: () => v
   }
 
   return (
-    <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--line-row)' }}>
+    <div style={{ padding: 16 }}>
       <label className="lbl" htmlFor="nm">
         Name
       </label>

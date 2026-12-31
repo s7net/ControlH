@@ -37,7 +37,7 @@ jobs:
           npm run build
 
       - name: Test
-        run: go test -v ./...
+        run: go test ./...
 
       - name: Cross-compile Go binaries
         run: |

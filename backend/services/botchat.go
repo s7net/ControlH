@@ -102,7 +102,7 @@ func handleUpdate(bot context.Context, kind, token string, u botUpdate) {
 		if hasCode && link(kind, strings.TrimSpace(code), BotChat{ID: m.Chat.ID, Name: chatName(m.From)}) {
 			answer(screen{text: "✅ " + bold("وصل شد") + "\n\nاز این به بعد خاموش شدن سرورها، ترافیک رو به پایان و فاکتورها را همین‌جا خبر می‌دهم."})
 		} else if !linked(kind, m.Chat.ID) {
-			answer(screen{text: "🔒 " + bold("این ربات خصوصی است") + "\n\nبرای وصل شدن، در پنل به Profile و بعد Bots بروید، Link a person را بزنید و کد را این‌جا بفرستید."})
+			answer(screen{text: "🔒 " + bold("این ربات خصوصی است") + "\n\nبرای وصل شدن، از بخش Profile و بعد Bots در پنل یک کد بگیرید و این‌جا بفرستید."})
 			return
 		}
 		turn(kind, m.Chat.ID, 1)

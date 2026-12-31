@@ -129,7 +129,7 @@ func projectName(id string) string {
 }
 
 func errorScreen(err error, back string) screen {
-	return screen{text: "⚠️ " + bold("انجام نشد") + "\n" + err.Error(), keys: [][]button{{btn("‹ بازگشت", back), btn("خانه", "h")}}}
+	return screen{text: "⚠️ " + bold("انجام نشد") + "\n" + err.Error(), keys: [][]button{{btn("↩ بازگشت", back), btn("خانه", "h")}}}
 }
 
 // ---- servers of one project or of all ------------------------------------
@@ -208,7 +208,7 @@ func countLine(list []botServer) string {
 	}
 	line := num("🟢 %d روشن", on)
 	if on < len(list) {
-		line += num("   🔴 %d خاموش", len(list)-on)
+		line += num(" · 🔴 %d خاموش", len(list)-on)
 	}
 	return line
 }
@@ -381,7 +381,7 @@ func serverScreen(ctx context.Context, project string, id int64, note string) sc
 	if note != "" {
 		text = note + "\n\n"
 	}
-	text += statusMark(srv.Status) + " " + bold(srv.Name) + " · " + statusName(srv.Status) + "\n" + projectName(accID) + "\n\n"
+	text += statusMark(srv.Status) + " " + bold(srv.Name) + " · " + statusName(srv.Status) + "\nپروژه: " + projectName(accID) + "\n\n"
 
 	facts := []string{fmt.Sprintf("%s · %d vCPU · %g GB RAM · %d GB", strings.ToUpper(item.Type.Name), item.Type.Cores, item.Type.MemoryGB, srv.PrimaryDiskSize)}
 	if item.Location.City != "" {
@@ -422,7 +422,7 @@ func serverScreen(ctx context.Context, project string, id int64, note string) sc
 			keys = append(keys, []button{{Text: "📋 کپی IP", Copy: &copyText{ip}}})
 		}
 	}
-	return screen{text: text, keys: append(keys, []button{btn("‹ "+projectName(accID), "s:"+accID), btn("↻ به‌روزرسانی", fmt.Sprintf("v:%s:%d", accID, id))})}
+	return screen{text: text, keys: append(keys, []button{btn("↩ "+projectName(accID), "s:"+accID), btn("↻ به‌روزرسانی", fmt.Sprintf("v:%s:%d", accID, id))})}
 }
 
 func askScreen(ctx context.Context, project string, id int64, name string, now time.Time) screen {
@@ -435,7 +435,7 @@ func askScreen(ctx context.Context, project string, id int64, name string, now t
 		return errorScreen(err, "s:"+accID)
 	}
 	a := botActions[name]
-	facts := projectName(accID)
+	facts := "پروژه: " + projectName(accID)
 	if ip4, ip6 := addresses(*srv); ip4+ip6 != "" {
 		facts += "\n" + code(cmp.Or(ip4, ip6))
 	}
@@ -455,7 +455,7 @@ func askScreen(ctx context.Context, project string, id int64, name string, now t
 func progressScreen(f *follow, percent int) screen {
 	return screen{
 		text:   "⏳ " + bold(f.server) + "\n" + botActions[f.name].doing + "…\n\n" + bar(float64(percent)) + num("  %d٪", percent),
-		keys:   [][]button{{btn("‹ "+projectName(f.project), "s:"+f.project)}},
+		keys:   [][]button{{btn("↩ "+projectName(f.project), "s:"+f.project)}},
 		follow: f,
 	}
 }

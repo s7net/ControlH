@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { API } from '../api'
 import { useAccounts } from '../accounts'
 import { daysToInvoice, isoDay, lastInvoice } from '../format'
+import { Ic } from '../icons'
 import type { AccountInfo } from '../types'
 import { dueText } from './invoiceday'
 import { useToast } from './toast'
@@ -32,17 +33,24 @@ export function InvoiceLine({ acc }: { acc: AccountInfo }) {
     }
   }
 
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + left)
+  const date = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
+
   return (
-    <div className="invoice">
-      <span className={paid && left <= 3 ? 'cal-soon' : undefined}>
-        {paid ? `Next invoice ${dueText(left)}` : ago === 0 ? 'Invoice today' : `Invoice came ${ago === 1 ? 'yesterday' : `${ago} days ago`}, not paid yet`}
+    <div className={paid ? (left <= 3 ? 'invoice soon' : 'invoice') : 'invoice due'}>
+      <span className="invoice-ico"><Ic.Calendar /></span>
+      <span className="invoice-text">
+        <b>{paid ? `Next invoice ${dueText(left)}` : ago === 0 ? 'Invoice today' : `Invoice came ${ago === 1 ? 'yesterday' : `${ago} days ago`}`}</b>
+        <span>{paid ? date(next) : `${date(due)}, not paid yet`}</span>
       </span>
       {me?.owner && (
-        <label>
-          <input type="checkbox" checked={paid} disabled={busy} onChange={() => void tick()} />
-          {paid ? 'Last one paid' : 'Paid'}
+        <label title={paid ? `The invoice of ${date(due)} is paid` : undefined}>
+          <input type="checkbox" className="sr" checked={paid} disabled={busy} onChange={() => void tick()} />
+          <span className="tick" aria-hidden="true"><Ic.Check /></span>
+          {paid ? 'Paid' : 'Mark as paid'}
         </label>
       )}
+      {paid && <span className="invoice-bar" aria-hidden="true"><i style={{ width: `${Math.round((ago / (ago + left || 1)) * 100)}%` }} /></span>}
     </div>
   )
 }

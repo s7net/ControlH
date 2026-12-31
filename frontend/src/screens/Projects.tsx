@@ -385,7 +385,7 @@ function AccountFormOverlay({
     <Overlay open={open} onClose={onClose} kind="dialog" label={editing ? 'Edit project' : 'New project'} width={520}>
       <form onSubmit={(e) => void submit(e)} style={{ padding: 22 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span className="eb">{editing ? 'Edit project' : 'New project'}</span>
+          <h2 className="form-title">{editing ? 'Edit project' : 'New project'}</h2>
           <button type="button" className="btn btn-ico btn-bare" aria-label="Close" onClick={onClose}>
             <Ic.X />
           </button>
@@ -431,18 +431,17 @@ function AccountFormOverlay({
           </div>
         </div>
 
-        <div style={{ marginTop: 16 }}>
-          <label className="lbl" htmlFor="acc-proxy">Connect to Hetzner through</label>
-          <div className="field">
-            <select id="acc-proxy" value={proxy.type} onChange={(e) => editProxy({ type: e.target.value as ProxyFields['type'] })}>
-              <option value="">Panel default</option>
-              <option value="socks5">SOCKS5 proxy</option>
-              <option value="http">HTTP proxy</option>
-              <option value="https">HTTPS proxy</option>
-            </select>
+        <fieldset className="form-group">
+          <legend>Connection to Hetzner</legend>
+          <div className="segs">
+            {([['', 'Default'], ['socks5', 'SOCKS5'], ['http', 'HTTP'], ['https', 'HTTPS']] as const).map(([type, label]) => (
+              <label key={type}>
+                <input type="radio" className="sr" name="acc-proxy" checked={proxy.type === type} onChange={() => editProxy({ type })} />
+                {label}
+              </label>
+            ))}
           </div>
-          {!proxy.type && <p className="t3" style={{ fontSize: 12, margin: '6px 0 0', lineHeight: 1.5 }}>Directly, or through PROXY_URL if the server's settings file has one.</p>}
-        </div>
+          {!proxy.type && <p className="t3" style={{ fontSize: 12.5, margin: '10px 0 0', lineHeight: 1.5 }}>Directly, or through PROXY_URL if the server's settings file has one.</p>}
 
         {proxy.type && (
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '14px 12px', marginTop: 14 }}>
@@ -459,28 +458,31 @@ function AccountFormOverlay({
           </div>
         )}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16 }}>
+        <div className={tested && tested !== 'loading' ? (reached ? 'try try-ok' : 'try try-bad') : 'try'}>
           <button type="button" className="btn btn-sm" style={{ flex: 'none' }} disabled={tested === 'loading' || busy} onClick={() => void test()}>
             {tested === 'loading' ? <Spinner /> : <Ic.Refresh />}
             Test connection
           </button>
-          <span role="status" style={{ fontSize: 12.5, lineHeight: 1.5, minWidth: 0, overflowWrap: 'anywhere', color: reached ? 'var(--run)' : 'var(--accent-soft)' }}>
+          <span role="status">
+            {!tested && <span className="t3">See if Hetzner answers before you save.</span>}
             {tested && tested !== 'loading' && (reached
               ? `Hetzner answers in ${tested.latencyMs} ms${tested.exitIp ? `, from ${tested.exitIp}` : ''}.${noToken ? ' Add the token to check it too.' : ''}`
               : tested.error || `HTTP ${tested.status}`)}
           </span>
         </div>
+        </fieldset>
 
-        <div style={{ marginTop: 20 }}>
-          <label className="lbl" htmlFor="acc-invoice">Next Hetzner invoice (optional)</label>
+        <fieldset className="form-group">
+          <legend>Reminder and note <span className="t3">Optional</span></legend>
+          <label className="lbl" htmlFor="acc-invoice">Next Hetzner invoice</label>
           <InvoiceDay key={key} id="acc-invoice" value={invoiceDay} onChange={setInvoiceDay} />
-        </div>
 
         <div style={{ marginTop: 16 }}>
-          <label className="lbl" htmlFor="acc-note">Note (optional)</label>
+          <label className="lbl" htmlFor="acc-note">Note</label>
           <textarea id="acc-note" className="area" dir="auto" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
           <p className="t3" style={{ fontSize: 12, margin: '6px 0 0', lineHeight: 1.5 }}>Every admin who can open this project sees it. Don't put passwords here.</p>
         </div>
+        </fieldset>
 
         {error && (
           <div

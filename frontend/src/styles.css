@@ -345,25 +345,91 @@ button,.btn,.chip,.tab,.sw,.tile,.bkc,[style*="crosshair"]{user-select:none;-web
 @media (max-width:1279px){:root{--side:184px}html[data-menu="side"] .project-nav{padding:16px 8px}}
 html[data-menu="mini"]{--side:64px}
 
-.project-note{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;flex:none;margin-top:12px;font-size:13px;line-height:1.55;text-align:start;white-space:pre-line;overflow-wrap:anywhere}
+.project-note{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;flex:none;margin-top:14px;font-size:13px;line-height:1.6;text-align:start;white-space:pre-line;overflow-wrap:anywhere;color:var(--fg)}
+/* invoice date: a calendar that shades the days still to go */
 .cal-field{width:100%;font-size:14px;text-align:left;cursor:pointer}
+.cal-field:hover{border-color:var(--line4)}
 .cal-field>svg{color:var(--t3);flex:none}
 .cal-left{margin-left:auto;font-size:13px;color:var(--t2)}
 .cal-soon{color:var(--warn)}
-.cal{margin-top:8px;padding:8px 12px 10px;border:1px solid var(--line2);border-radius:10px;background:var(--field)}
-.cal-head{display:flex;align-items:center;justify-content:space-between;font-size:14px}
-.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;justify-items:center;margin-top:4px}
-.cal-week{font-size:12px;color:var(--t3);line-height:28px}
-.cal-day{text-align:center;width:36px;height:36px;border-radius:50%;font-size:13px;font-variant-numeric:tabular-nums;color:var(--t2);transition:background .18s,color .18s}
-.cal-day:hover{background:var(--hover);color:var(--fg)}
-.cal-today{box-shadow:inset 0 0 0 1px var(--line3);color:var(--fg)}
-.cal-day:disabled{color:var(--t3);opacity:.45;background:none}
-.cal-on,.cal-on:hover{background:var(--brand);color:#fff;font-weight:600}
-.cal-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;margin-top:6px;font-size:12px}
-.invoice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;font-size:13px;color:var(--t2)}
-.invoice label{display:inline-flex;align-items:center;gap:8px;min-height:32px;cursor:pointer}
-.invoice input{width:16px;height:16px;margin:0}
-.card>.invoice{padding:6px 20px;border-top:1px solid var(--line)}
+.cal{margin-top:8px;padding:12px;border:1px solid var(--line2);border-radius:12px;background:var(--card)}
+.cal-head{display:flex;align-items:center;gap:4px;font-size:14px}
+.cal-head b{flex:1;padding-left:8px;font-weight:600}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px;margin-top:6px}
+.cal-week{font-size:12px;color:var(--t3);line-height:28px;text-align:center}
+.cal-day{height:36px;text-align:center;border-radius:8px;font-size:13px;font-variant-numeric:tabular-nums;transition:background .18s,color .18s}
+.cal-day:hover:not(:disabled){background:var(--hover)}
+.cal-day:disabled{color:var(--t3);opacity:.45}
+.cal-between{background:var(--sel-dim);border-radius:0}
+.cal-today{box-shadow:inset 0 0 0 1px var(--ctrl)}
+.cal-on,.cal-on:hover:not(:disabled){background:var(--brand);color:#fff;font-weight:600}
+.cal-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;margin-top:10px;padding:8px 0 0 8px;border-top:1px solid var(--line);font-size:12.5px}
+/* invoice of a project: on its card and above its servers */
+.invoice{position:relative;overflow:hidden;display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:13px;line-height:18px}
+.card>.invoice{padding:12px 16px;border-width:1px 0 0;border-radius:0}
+.card>.invoice:last-child{border-radius:0 0 11px 11px}
+.invoice-ico{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--hover);color:var(--t2);flex:none}
+.invoice-text{flex:1 1 130px;min-width:0;display:grid}
+.invoice-text b{font-weight:500}
+.invoice-text span{color:var(--t3)}
+.soon .invoice-ico,.due .invoice-ico{color:var(--warn)}
+.due .invoice-text span{color:var(--warn-text)}
+.invoice label{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0 10px 0 8px;border:1px solid var(--line2);border-radius:8px;color:var(--t2);cursor:pointer;transition:background .18s,color .18s}
+.invoice label:hover{background:var(--hover);color:var(--fg)}
+.invoice label:has(:focus-visible),.segs label:has(:focus-visible){outline:2px solid var(--link);outline-offset:2px}
+.invoice label:has(:disabled){opacity:.5;cursor:wait}
+.due label{color:var(--fg)}
+.tick{display:grid;place-items:center;width:16px;height:16px;border-radius:4px;border:1.5px solid var(--ctrl);color:transparent}
+.tick .ico{width:12px;height:12px;stroke-width:3}
+:checked+.tick{background:var(--run);border-color:var(--run);color:var(--bg)}
+.invoice-bar{position:absolute;inset:auto 0 0;height:2px;background:var(--line)}
+.invoice-bar i{display:block;height:100%;background:var(--ctrl)}
+.soon .invoice-bar i{background:var(--warn)}
+/* project form */
+.form-title{margin:0;font-size:18px;font-weight:600;letter-spacing:-.02em}
+.form-group{min-width:0;margin:22px 0 0;padding:18px 0 0;border:0;border-top:1px solid var(--line)}
+.form-group legend{float:left;width:100%;margin-bottom:14px;padding:0;font-weight:600}
+.form-group legend+*{clear:both}
+.form-group legend .t3{float:right;font-size:13px;font-weight:400}
+.segs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:3px;border:1px solid var(--line2);border-radius:8px;background:var(--field)}
+.segs label{display:grid;place-items:center;min-height:34px;border-radius:6px;font-size:13px;color:var(--t2);cursor:pointer;transition:background .18s,color .18s}
+.segs label:hover{color:var(--fg)}
+.segs label:has(:checked){background:var(--seg);color:var(--fg);font-weight:500}
+.try{display:flex;align-items:center;gap:12px;margin-top:16px;padding:10px 12px 10px 10px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;line-height:1.5}
+.try>span{min-width:0;overflow-wrap:anywhere}
+.try-ok{border-color:var(--run-line);color:var(--run)}
+.try-bad{border-color:var(--accent-line);color:var(--accent-soft)}
+/* bots */
+.bots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;align-items:start;margin-top:28px}
+.bot>header{display:flex;align-items:center;gap:12px;padding:20px 20px 0}
+.bot>header>div{flex:1;min-width:0;overflow-wrap:anywhere;line-height:20px}
+.bot h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.bot-mark{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;flex:none}
+.bot-mark svg{width:24px;height:24px}
+.bot-body{padding:20px}
+.bot-error{display:flex;gap:10px;margin:16px 20px 0;padding:10px 12px;border-radius:8px;background:var(--accent-dim);color:var(--accent-soft);font-size:13px;line-height:18px}
+.bot-error span{min-width:0;overflow-wrap:anywhere}
+.bot>footer{display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px;border-top:1px solid var(--line)}
+.steps{list-style:none;margin:0 0 20px;padding:0;counter-reset:s;line-height:24px}
+.steps li{position:relative;padding:0 0 16px 36px;counter-increment:s}
+.steps li:last-child{padding-bottom:0}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:var(--hover);color:var(--t2);font-size:12px;font-weight:500;text-align:center}
+.steps li:not(:last-child)::after{content:'';position:absolute;left:11.5px;top:28px;bottom:4px;width:1px;background:var(--line2)}
+.steps .field{margin-top:8px}
+.people{list-style:none;margin:-4px 0 16px;padding:0}
+.people li{display:flex;align-items:center;gap:12px;min-height:48px}
+.people bdi{flex:1;text-align:left;min-width:0;overflow-wrap:anywhere}
+.face{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--hover);color:var(--t2);font-size:13px;font-weight:600;flex:none}
+.link-code{display:grid;gap:12px}
+a.btn{border-radius:6px}
+.link-code p{margin:0;font-size:13px;line-height:20px;color:var(--t2)}
+.link-code .m{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.link-code .wait{display:flex;align-items:baseline;gap:8px;color:var(--t3)}
+.bot-does{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin:0;padding:0;list-style:none}
+.bot-does li{display:grid;gap:4px;align-content:start;padding:18px;font-size:13px;line-height:19px}
+.bot-does .ico{margin-bottom:8px;color:var(--t3)}
+.bot-does b{font-size:14px;font-weight:500}
+.bot-does span{color:var(--t2)}
 fieldset.plain{border:0;margin:0;padding:0;min-width:0}
 .extras{display:grid;gap:16px}
 

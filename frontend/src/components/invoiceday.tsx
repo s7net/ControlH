@@ -36,11 +36,11 @@ export function InvoiceDay({ id, value, onChange }: { id: string; value: number;
       {open && (
         <div className="cal">
           <div className="cal-head">
-            <button type="button" className="btn btn-ico btn-bare" aria-label="Previous month" disabled={ahead === 0} onClick={() => setAhead(0)}>
+            <b aria-live="polite">{first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</b>
+            <button type="button" className="btn btn-sm btn-ico btn-bare" aria-label="Previous month" disabled={ahead === 0} onClick={() => setAhead(0)}>
               <span style={{ display: 'inline-flex', transform: 'rotate(90deg)' }}><Ic.ChevronDown /></span>
             </button>
-            <b aria-live="polite">{first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</b>
-            <button type="button" className="btn btn-ico btn-bare" aria-label="Next month" disabled={ahead === 1} onClick={() => setAhead(1)}>
+            <button type="button" className="btn btn-sm btn-ico btn-bare" aria-label="Next month" disabled={ahead === 1} onClick={() => setAhead(1)}>
               <span style={{ display: 'inline-flex', transform: 'rotate(-90deg)' }}><Ic.ChevronDown /></span>
             </button>
           </div>
@@ -49,15 +49,17 @@ export function InvoiceDay({ id, value, onChange }: { id: string; value: number;
             {Array.from({ length: days }, (_, i) => {
               const day = i + 1
               const on = value > 0 && day === Math.min(value, days)
+              const date = new Date(first.getFullYear(), first.getMonth(), day)
+              const between = value > 0 && date > now && date < next // the days still to go
               const today = ahead === 0 && day === now.getDate()
               return (
                 <button
                   key={day}
                   type="button"
-                  className={`cal-day${on ? ' cal-on' : ''}${today ? ' cal-today' : ''}`}
+                  className={`cal-day${on ? ' cal-on' : ''}${today ? ' cal-today' : ''}${between ? ' cal-between' : ''}`}
                   style={day === 1 ? { gridColumnStart: ((first.getDay() + 6) % 7) + 1 } : undefined}
                   aria-pressed={on}
-                  aria-label={new Date(first.getFullYear(), first.getMonth(), day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+                  aria-label={date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
                   disabled={ahead === 0 && day < now.getDate()}
                   onClick={() => { onChange(day); setAhead(monthOf(day)) }}
                 >

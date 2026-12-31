@@ -103,8 +103,6 @@ func getEnvInt(key string, def int) int {
 	return v
 }
 
-// loadDotEnv reads KEY=VALUE lines from path if it exists. Existing
-// environment variables always win. Missing file is fine.
 // RemoveFromDotEnv drops keys from the .env file. It changes nothing and
 // reports false when the file does not set the first one.
 func RemoveFromDotEnv(keys ...string) (bool, error) {
@@ -136,6 +134,8 @@ func RemoveFromDotEnv(keys ...string) (bool, error) {
 	return true, os.Rename(path+".tmp", path)
 }
 
+// loadDotEnv reads KEY=VALUE lines from path if it exists. Existing
+// environment variables always win. Missing file is fine.
 func loadDotEnv(path string) {
 	f, err := os.Open(path)
 	if err != nil {

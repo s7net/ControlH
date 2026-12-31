@@ -49,8 +49,12 @@ func TestOwnCertificate(t *testing.T) {
 			go func() { _, _ = io.WriteString(c, "hi"); c.Close() }()
 		}
 	}
-	InitTLS(serve)
-	t.Cleanup(func() { _ = TLSSet(TLSConfig{}, "", "") })
+	stop := func() {
+		if s := tlsActive.Swap(nil); s != nil {
+			s.stop()
+		}
+	}
+	t.Cleanup(stop)
 
 	works := func(port int) bool {
 		c, err := tls.Dial("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), &tls.Config{InsecureSkipVerify: true})
@@ -68,35 +72,31 @@ func TestOwnCertificate(t *testing.T) {
 	port := freePort(t)
 	cfg := TLSConfig{Mode: "cloudflare", Port: port}
 
-	if TLSSet(cfg, cert, otherKey) == nil || TLSSet(cfg, oldCert, oldKey) == nil || TLSPort() != 0 {
+	if TLSSet(cfg, cert, otherKey) == nil || TLSSet(cfg, oldCert, oldKey) == nil || TLSSet(TLSConfig{Mode: "x", Port: port}, cert, key) == nil {
 		t.Fatal("a wrong or expired certificate must be refused")
 	}
-	if err := TLSSet(cfg, cert, key); err != nil || !works(port) {
-		t.Fatal("HTTPS does not answer", err)
+	if InitTLS(serve); TLSPort() != 0 {
+		t.Fatal("refused settings were saved")
+	}
+	if err := TLSSet(cfg, cert, key); err != nil {
+		t.Fatal(err)
+	}
+	if InitTLS(serve); !works(port) || TLSPort() != port {
+		t.Fatal("HTTPS does not answer")
 	}
 	if st, err := os.Stat(tlsPath("key.pem")); err != nil || st.Mode().Perm() != 0o600 {
 		t.Fatal("the private key must be readable by its owner only", err)
 	}
-	info := TLS()
-	if !info.Running || info.Expires == nil || len(info.Names) != 1 {
-		t.Fatalf("%+v", info)
-	}
 
-	// a change that fails keeps HTTPS running as it was
+	// a change that fails keeps the saved settings
+	stop()
 	taken, _ := net.Listen("tcp", ":0")
 	defer taken.Close()
-	if TLSSet(TLSConfig{Mode: "custom", Port: taken.Addr().(*net.TCPAddr).Port}, cert, key) == nil || !works(port) || TLSPort() != port {
+	if TLSSet(TLSConfig{Mode: "custom", Port: taken.Addr().(*net.TCPAddr).Port}, cert, key) == nil {
+		t.Fatal("a port in use must be refused")
+	}
+	if InitTLS(serve); !works(port) {
 		t.Fatal("a failed change broke HTTPS")
-	}
-
-	// and it comes back after a restart
-	tlsActive.Swap(nil).stop()
-	InitTLS(serve)
-	if !works(port) {
-		t.Fatal("HTTPS did not come back")
-	}
-	if err := TLSSet(TLSConfig{}, "", ""); err != nil || TLSPort() != 0 || works(port) {
-		t.Fatal("HTTPS did not turn off", err)
 	}
 }
 

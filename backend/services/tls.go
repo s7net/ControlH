@@ -14,7 +14,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -24,11 +23,12 @@ import (
 
 // HTTPS for the panel itself, next to its plain HTTP port. The certificate
 // comes from Let's Encrypt or is pasted in (a Cloudflare Origin certificate or
-// any other). Everything is in data/tls.
+// any other). Everything is in data/tls. `ctld https` changes it, the panel
+// reads it at start.
 
 var ErrTLSInput = errors.New("HTTPS was not turned on")
 
-const issueTimeout = 80 * time.Second // Cloudflare gives up on a request after 100
+const issueTimeout = 80 * time.Second
 
 var domainName = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$`)
 
@@ -47,7 +47,6 @@ type tlsServer struct {
 }
 
 var (
-	tlsMu     sync.Mutex
 	tlsActive atomic.Pointer[tlsServer]
 	// tlsServe answers requests on a listener until it is closed.
 	tlsServe func(net.Listener) error
@@ -79,10 +78,8 @@ func HTTPSURL(host, uri string, port int) string {
 }
 
 // InitTLS starts HTTPS if it was turned on. A problem never stops the panel:
-// plain HTTP stays up so the owner can fix it there.
+// plain HTTP stays up.
 func InitTLS(serve func(net.Listener) error) {
-	tlsMu.Lock()
-	defer tlsMu.Unlock()
 	tlsServe = serve
 	raw, err := os.ReadFile(tlsPath("tls.json"))
 	if err != nil {
@@ -142,7 +139,7 @@ func newTLSServer(cfg TLSConfig, cert, key []byte) (*tlsServer, error) {
 		}
 		s.config = &tls.Config{Certificates: []tls.Certificate{pair}, NextProtos: []string{"http/1.1"}}
 	default:
-		return nil, ErrBadRequest
+		return nil, fmt.Errorf("%w: unknown choice %q", ErrTLSInput, cfg.Mode)
 	}
 	s.config.MinVersion = tls.VersionTLS12
 	return s, nil
@@ -168,121 +165,52 @@ func (s *tlsServer) start() error {
 }
 
 func (s *tlsServer) stop() {
-	if s == nil {
-		return
-	}
 	s.listener.Close()
 	s.helper.Close()
 }
 
-// certificate gets the certificate a browser would see, which for a new
-// Let's Encrypt domain means requesting it.
-func (s *tlsServer) certificate(ctx context.Context) (*tls.Certificate, error) {
-	if len(s.config.Certificates) > 0 {
-		return &s.config.Certificates[0], nil
+// issue requests a new domain's certificate from Let's Encrypt.
+func (s *tlsServer) issue(ctx context.Context) error {
+	if s.Mode != "letsencrypt" {
+		return nil
 	}
-	type answer struct {
-		cert *tls.Certificate
-		err  error
-	}
-	done := make(chan answer, 1)
+	done := make(chan error, 1)
 	go func() {
-		cert, err := s.config.GetCertificate(&tls.ClientHelloInfo{
+		_, err := s.config.GetCertificate(&tls.ClientHelloInfo{
 			ServerName:   s.Domain,
 			CipherSuites: []uint16{tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256},
 		})
-		done <- answer{cert, err}
+		done <- err
 	}()
 	select {
-	case a := <-done:
-		return a.cert, a.err
+	case err := <-done:
+		return err
 	case <-ctx.Done():
-		return nil, errors.New("no answer in time")
+		return errors.New("no answer in time")
 	}
 }
 
-// TLSInfo is what the owner sees. The private key never leaves the server.
-type TLSInfo struct {
-	TLSConfig
-	Running bool       `json:"running"`
-	Expires *time.Time `json:"expires"`
-	Names   []string   `json:"names"`
-}
-
-func TLS() TLSInfo {
-	info := TLSInfo{Names: []string{}}
-	s := tlsActive.Load()
-	if s == nil {
-		if raw, err := os.ReadFile(tlsPath("tls.json")); err == nil { // on, but it did not start
-			_ = json.Unmarshal(raw, &info.TLSConfig)
-		}
-		return info
-	}
-	info.TLSConfig, info.Running = s.TLSConfig, true
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	if cert, err := s.certificate(ctx); err == nil && cert.Leaf != nil {
-		info.Expires, info.Names = &cert.Leaf.NotAfter, cert.Leaf.DNSNames
-	}
-	return info
-}
-
-// TLSSet turns HTTPS on, changes it, or turns it off (mode ""). If the new
-// settings do not work, the previous ones stay.
+// TLSSet tries the settings and saves them for the next start. The panel must
+// be stopped, it may hold the same ports. If they do not work, the saved ones stay.
 func TLSSet(cfg TLSConfig, cert, key string) error {
-	tlsMu.Lock()
-	defer tlsMu.Unlock()
-	old := tlsActive.Load()
-
-	if cfg.Mode == "" {
-		if err := os.Remove(tlsPath("tls.json")); err != nil && !os.IsNotExist(err) {
-			return fmt.Errorf("turn off HTTPS: %w", err)
-		}
-		tlsActive.Store(nil)
-		old.stop()
-		return nil
-	}
-
 	cfg.Domain = strings.ToLower(strings.TrimSpace(cfg.Domain))
-	if cfg.Mode != "letsencrypt" {
-		cfg.Domain = ""
-	}
-	next, err := newTLSServer(cfg, []byte(cert), []byte(key))
+	s, err := newTLSServer(cfg, []byte(cert), []byte(key))
 	if err != nil {
 		return err
 	}
-	old.stop() // it may hold the same ports
-	restore := func() {
-		if old == nil {
-			return
-		}
-		again := &tlsServer{TLSConfig: old.TLSConfig, config: old.config, helper: &http.Server{Addr: old.helper.Addr, Handler: old.helper.Handler, ReadHeaderTimeout: old.helper.ReadHeaderTimeout, IdleTimeout: old.helper.IdleTimeout}}
-		if err := again.start(); err != nil {
-			log.Printf("[tls] HTTPS is off: %v", err)
-			tlsActive.Store(nil)
-			return
-		}
-		tlsActive.Store(again)
+	tlsServe = func(ln net.Listener) error { // only the certificate check talks to it
+		return http.Serve(ln, http.NotFoundHandler())
 	}
-	if err := next.start(); err != nil {
-		restore()
+	if err := s.start(); err != nil {
 		return err
 	}
+	defer s.stop()
 	ctx, cancel := context.WithTimeout(context.Background(), issueTimeout)
 	defer cancel()
-	if _, err := next.certificate(ctx); err != nil {
-		next.stop()
-		restore()
-		log.Printf("[tls] Let's Encrypt, %s: %v", cfg.Domain, err)
+	if err := s.issue(ctx); err != nil {
 		return fmt.Errorf("%w: Let's Encrypt gave no certificate for %s. Check that the domain points to this server and that ports 80 and 443 are open in every firewall. Details: %v", ErrTLSInput, cfg.Domain, err)
 	}
-	if err := saveTLS(cfg, cert, key); err != nil {
-		next.stop()
-		restore()
-		return err
-	}
-	tlsActive.Store(next)
-	return nil
+	return saveTLS(cfg, cert, key)
 }
 
 func saveTLS(cfg TLSConfig, cert, key string) error {

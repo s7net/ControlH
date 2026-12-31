@@ -37,10 +37,6 @@ func RegisterRoutes(app *fiber.App) {
 	auth.Post("/users", middlewares.Owner, handlers.UserSave)
 	auth.Put("/users/:id", middlewares.Owner, handlers.UserSave)
 	auth.Delete("/users/:id", middlewares.Owner, handlers.UserDelete)
-	auth.Get("/allow", middlewares.Owner, handlers.AllowGet)
-	auth.Put("/allow", middlewares.Owner, handlers.AllowSet)
-	auth.Get("/tls", middlewares.Owner, handlers.TLSGet)
-	auth.Put("/tls", middlewares.Owner, handlers.TLSSet)
 
 	auth.Get("/accounts", handlers.AccountsList)
 	auth.Post("/accounts", middlewares.Owner, handlers.AccountAdd)

@@ -353,6 +353,172 @@ cmd_logs() {
     tail -n "$lines" -f "$(instance_dir "$NAME")/$NAME.log"
 }
 
+# Runs one of the panel program's own commands, see cli.go.
+panel_run() {
+    local dir
+    dir=$(instance_dir "$NAME")
+    # an older build would ignore the command and start a second panel
+    grep -aq "usage: hector https|allow|ranges" "$dir/$SCRIPT_NAME" || { echo "This panel is too old for that. Update it first: $COMMAND update"; return 1; }
+    ( cd "$dir" && "./$SCRIPT_NAME" "$@" )
+}
+
+# ask "Question" "default": the answer is in $ANSWER.
+ask() {
+    interactive || error "Missing: $1" "See: $COMMAND help"
+    read -erp "  $1${2:+ [$2]}: " ANSWER
+    ANSWER="${ANSWER:-$2}"
+}
+
+edit_file() {
+    local editor="${EDITOR:-nano}"
+    interactive || error "This opens an editor and needs a terminal" "Name a file instead, see: $COMMAND help"
+    command -v "${editor%% *}" > /dev/null || editor=vi
+    $editor "$1"
+}
+
+# The panel must not hold the ports while the new settings are tried.
+apply_https() { systemctl stop "$(service "$NAME")" && panel_run https "$@"; }
+
+https_answers() {
+    local host="${1:-localhost}"
+    curl -fsk -m 5 --resolve "$host:$2:127.0.0.1" -o /dev/null "https://$host:$2/api/health"
+}
+
+cmd_https() {
+    local mode="$1" port domain="" work tls running="" rc args entries expires
+    resolve_instance
+    tls="$(instance_dir "$NAME")/data/tls"
+    if [[ -z "$mode" ]]; then
+        entries=("letsencrypt|Let's Encrypt|free, renews itself"
+            "cloudflare|Cloudflare Origin certificate|works only through Cloudflare"
+            "custom|My own certificate|")
+        if [[ -s "$tls/tls.json" ]]; then
+            success "HTTPS is on: $(panel_url "$NAME")"
+            if ! grep -q '"mode":"letsencrypt"' "$tls/tls.json"; then
+                expires=$(openssl x509 -noout -enddate -in "$tls/cert.pem" 2>/dev/null)
+                [[ -n "$expires" ]] && echo "    The certificate is valid until ${expires#*=}"
+            fi
+            entries+=("off|Turn off HTTPS|")
+        fi
+        pick "Where does the HTTPS certificate come from?" "${entries[@]}"
+        [[ -n "$PICKED" ]] || return 0
+        mode="$PICKED"
+        set -- "$mode"
+    fi
+    case "$mode" in
+        off) cmd_https_off; return ;;
+        letsencrypt)
+            domain="$2" port="$3"
+            echo "  The domain must point to this server, with ports 80 and 443 open."
+            echo "  ${DIM}By continuing you accept the terms of Let's Encrypt.${NC}"
+            if [[ -z "$domain" ]]; then
+                ask "Domain, such as panel.example.com"
+                domain="$ANSWER"
+                ask "HTTPS port" 443
+                port="$ANSWER"
+            fi
+            port="${port:-443}"
+            args=("$mode" "$domain" "$port")
+            ;;
+        cloudflare|custom)
+            port="$4"
+            work=$(mktemp -d) || error "Could not create a temporary folder"
+            # shellcheck disable=SC2064
+            trap "rm -rf '$work'" EXIT
+            if [[ -z "$2" ]]; then
+                [[ "$mode" == cloudflare ]] && echo "  Create it in Cloudflare: SSL/TLS, Origin Server, Create Certificate."
+                ask "Press Enter to open an editor and paste the certificate and its private key"
+                printf '%s\n' "#: Paste the certificate and the private key below, one after the other." "#: Then save and close the editor (nano: Ctrl+O, Enter, Ctrl+X)." "" > "$work/pasted.pem"
+                edit_file "$work/pasted.pem"
+                set -- "$mode" "$work/pasted.pem" "$work/pasted.pem"
+                ask "HTTPS port" 443
+                port="$ANSWER"
+            fi
+            [[ -n "$3" ]] || error "Name the certificate file and the private key file" "$COMMAND https $mode cert.pem key.pem"
+            [[ -r "$2" ]] || error "Cannot read $2"
+            [[ -r "$3" ]] || error "Cannot read $3"
+            # one block type per file, whatever they were pasted into
+            sed -n '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/p' "$2" > "$work/cert.pem"
+            sed -n '/-----BEGIN .*PRIVATE KEY-----/,/-----END .*PRIVATE KEY-----/p' "$3" > "$work/key.pem"
+            port="${port:-443}"
+            args=("$mode" "$work/cert.pem" "$work/key.pem" "$port")
+            ;;
+        *) error "There is no choice '$mode'" "Use letsencrypt, cloudflare, custom or off" ;;
+    esac
+    is_running "$NAME" && running=1
+    trap '' INT HUP # the panel is stopped meanwhile and must come back
+    if [[ "$mode" == letsencrypt ]]; then
+        step "Getting the certificate, up to 80 seconds" apply_https "${args[@]}"; rc=$?
+    else
+        step "Checking the certificate" apply_https "${args[@]}"; rc=$?
+    fi
+    if [[ -n "$running" ]]; then
+        step "Starting the panel" start_healthy "$NAME" || error "The panel did not start" "Read more: $COMMAND logs"
+    fi
+    trap - INT HUP
+    (( rc == 0 )) || error "HTTPS was not changed"
+    if [[ -n "$running" ]] && ! https_answers "$domain" "$port"; then
+        error "HTTPS is saved but does not answer" "Read more: $COMMAND logs"
+    fi
+    success "HTTPS is on: $(panel_url "$NAME")"
+    [[ "$mode" == cloudflare ]] && echo "    In Cloudflare set SSL/TLS to Full (strict) and keep the DNS record proxied."
+    echo "    ${DIM}If it does not open, open port $port in the firewall. Turn it off: $COMMAND https off${NC}"
+}
+
+# Limits the panel to visitors who come through a CDN.
+cmd_allow() {
+    local mode="$1" file="$2" now work entries value label note
+    resolve_instance
+    now=$(cat "$(instance_dir "$NAME")/data/allow-only" 2>/dev/null)
+    if [[ -z "$mode" ]]; then
+        entries=()
+        while IFS='|' read -r value label; do
+            note=""
+            [[ "$value" == "${now:-everyone}" ]] && note="now"
+            entries+=("$value|$label|$note")
+        done <<< "everyone|Everyone
+cloudflare|Only through Cloudflare
+fastly|Only through Fastly
+cloudfront|Only through Amazon CloudFront
+custom|Only my own IP ranges"
+        [[ -n "$now" ]] && entries+=("edit|Edit the IP ranges in use|")
+        pick "Who can reach the panel?" "${entries[@]}"
+        [[ -n "$PICKED" ]] || return 0
+        mode="$PICKED"
+    fi
+    case "$mode" in
+        everyone) cmd_allow_all; return ;;
+        edit) [[ -n "$now" ]] || error "Everyone can reach the panel, there is no list to edit" "Choose one first: $COMMAND allow" ;;
+        cloudflare|fastly|cloudfront|custom) ;;
+        *) error "There is no choice '$mode'" "Use everyone, cloudflare, fastly, cloudfront, custom or edit" ;;
+    esac
+    if [[ -n "$file" ]]; then
+        [[ -r "$file" ]] || error "Cannot read $file"
+        file=$(realpath "$file")
+        [[ "$mode" == edit ]] && mode="$now"
+    elif [[ "$mode" == edit || "$mode" == custom ]]; then
+        [[ "$mode" == edit ]] && mode="$now"
+        work=$(mktemp -d) || error "Could not create a temporary folder"
+        # shellcheck disable=SC2064
+        trap "rm -rf '$work'" EXIT
+        file="$work/ranges.txt"
+        panel_run ranges "$mode" > "$work/now" || error "$(cat "$work/now")"
+        {
+            echo "#: One IP range per line, such as 203.0.113.0/24. Save and close when done."
+            [[ "$mode" == custom ]] || echo "#: Delete every line to go back to the built-in list."
+            cat "$work/now"
+        } > "$file"
+        edit_file "$file"
+        grep -v '^#:' "$file" > "$work/list"
+        file="$work/list"
+    fi
+    warn "Every other address will get \"Forbidden\". Undo it here with: $COMMAND allow-all"
+    confirm "Continue?" || { echo "  Nothing was changed."; return; }
+    step "Saving the IP ranges" panel_run allow "$mode" ${file:+"$file"} || error "Nothing was changed"
+    is_running "$NAME" && cmd_start
+    success "Only visitors through this list reach the panel: $mode"
+}
+
 # The way back in after limiting the panel to a CDN.
 cmd_allow_all() {
     resolve_instance
@@ -370,11 +536,10 @@ cmd_https_off() {
 }
 
 cmd_env() {
-    local editor="${EDITOR:-nano}" env_file
+    local env_file
     resolve_instance
     env_file="$(instance_dir "$NAME")/.env"
-    command -v "${editor%% *}" > /dev/null || editor=vi
-    $editor "$env_file"
+    edit_file "$env_file"
     confirm "Restart the panel to apply the changes?" && cmd_start
     return 0
 }
@@ -433,8 +598,17 @@ cmd_help() {
     install [branch]          install the panel and print its setup link
     setup                     show the one-time setup link again
     env                       edit the settings file
-    allow-all                 let every IP address reach the panel again
-    https-off                 turn off HTTPS if you cannot open the panel
+
+  ${BOLD}HTTPS and access${NC}
+    https                     choose where the HTTPS certificate comes from
+    https letsencrypt DOMAIN [port]
+    https cloudflare|custom CERT_FILE KEY_FILE [port]
+    https off                 turn off HTTPS, for example when it does not open
+    allow                     choose who can reach the panel
+    allow cloudflare|fastly|cloudfront
+    allow custom [FILE]       only your own IP ranges
+    allow edit [FILE]         change the IP ranges in use
+    allow-all                 let every IP address in again
 
   ${BOLD}Other${NC}
     dir                       print the panel's folder
@@ -467,7 +641,7 @@ menu_run() {
 }
 
 menu() {
-    local entries
+    local entries https only
     while true; do
         entries=()
         menu_header
@@ -488,8 +662,11 @@ menu() {
                     "cmd_update|Update to the latest version|$COMMAND update")
             fi
             entries+=("cmd_env|Edit settings|$COMMAND env")
-            [[ -e "$(instance_dir "$NAME")/data/allow-only" ]] && entries+=("cmd_allow_all|Let every IP address in again|$COMMAND allow-all")
-            [[ -e "$(instance_dir "$NAME")/data/tls/tls.json" ]] && entries+=("cmd_https_off|Turn off HTTPS|$COMMAND https-off")
+            https="off" only="everyone"
+            [[ -s "$(instance_dir "$NAME")/data/tls/tls.json" ]] && https="on"
+            [[ -s "$(instance_dir "$NAME")/data/allow-only" ]] && only=$(cat "$(instance_dir "$NAME")/data/allow-only")
+            entries+=("cmd_https|HTTPS: $https|$COMMAND https"
+                "cmd_allow|Who can reach it: $only|$COMMAND allow")
             entries+=("cmd_uninstall|Uninstall|$COMMAND uninstall")
         fi
         entries+=("cmd_help|Show every command|$COMMAND help" "quit|Quit|")
@@ -528,6 +705,8 @@ if valid_name "$1" && [[ -d "$(instance_dir "$1")" ]]; then
 fi
 case "$command" in
     install|update|logs) max_args=1 ;;
+    allow) max_args=2 ;;
+    https) max_args=4 ;;
     *) max_args=0 ;;
 esac
 (( $# <= max_args )) || error "'$command' does not take '${*: -1}'" "See every command: $COMMAND help"
@@ -549,6 +728,8 @@ case "$command" in
     stop)          cmd_stop ;;
     logs)          cmd_logs "$1" ;;
     env)           cmd_env ;;
+    https)         cmd_https "$@" ;;
+    allow)         cmd_allow "$@" ;;
     allow-all)     cmd_allow_all ;;
     https-off)     cmd_https_off ;;
     dir)           resolve_instance; instance_dir "$NAME" ;;

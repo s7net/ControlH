@@ -5,6 +5,7 @@ import { ThemeToggle } from './theme-toggle'
 import { useIsDesktop } from '../hooks'
 import { useAccounts } from '../accounts'
 import { leaving, morph } from '../motion'
+import { getMenu, setMenu } from '../theme'
 
 export function Logo({ size = 22 }: { size?: number }) {
   // inline, not logo.svg: the squares follow the panel's theme, not the system's
@@ -230,7 +231,9 @@ export function TopBar({
   const navigate = useNavigate()
   const height = desktop ? 64 : 52
   const inProject = !['/projects', '/access', '/profile'].includes(pathname)
-  const [menu, setMenu] = useState(false)
+  const [menu, setMenuOpen] = useState(false)
+  const [place, setPlace] = useState(getMenu)
+  const other = place === 'side' ? 'top' : 'side'
   const here = PROJECT_NAV.find((item) => item.match(pathname))
   const padding = desktop ? '0 28px 0 40px' : '0 8px 0 16px'
 
@@ -282,7 +285,7 @@ export function TopBar({
       </div>
 
       {inProject && !desktop && here && (
-        <button type="button" className="nav-pick" aria-expanded={menu} aria-controls="project-menu" onClick={() => setMenu((v) => !v)}>
+        <button type="button" className="nav-pick" aria-expanded={menu} aria-controls="project-menu" onClick={() => setMenuOpen((v) => !v)}>
           <here.icon />
           <span style={{ flex: 1 }}>{here.label}</span>
           <span className="t3" style={{ display: 'inline-flex', transform: menu ? 'rotate(180deg)' : undefined, transition: 'transform .25s' }}><Ic.ChevronDown /></span>
@@ -294,7 +297,7 @@ export function TopBar({
             const active = item.match(pathname)
             return (
               <Link key={item.to} to={item.to} ref={active && desktop ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined} onClick={(e) => {
-                setMenu(false)
+                setMenuOpen(false)
                 if (!desktop || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
                 e.preventDefault()
                 morph('nav', () => navigate(item.to))
@@ -305,6 +308,21 @@ export function TopBar({
               </Link>
             )
           })}
+          {desktop && (
+            <button
+              type="button"
+              className="tab menu-move"
+              title={other === 'top' ? 'Move the menu to the top' : 'Move the menu to the left'}
+              aria-label={other === 'top' ? 'Move the menu to the top' : 'Move the menu to the left'}
+              onClick={() => {
+                setMenu(other)
+                setPlace(other)
+              }}
+            >
+              {other === 'top' ? <Ic.MenuTop /> : <Ic.MenuLeft />}
+              {other === 'top' && 'Menu on top'}
+            </button>
+          )}
         </nav>
       )}
     </div>
@@ -318,7 +336,7 @@ export function ProfileTabs() {
   if (!me?.owner) return null
   return (
     <nav aria-label="Profile" style={{ display: 'flex', gap: 20, marginBottom: 24, borderBottom: '1px solid var(--line)' }}>
-      {[['/profile', 'Profile'], ['/access', 'Panel access']].map(([to, label]) => (
+      {[['/profile', 'Profile'], ['/access', 'Admins']].map(([to, label]) => (
         <Link key={to} to={to} className={pathname === to ? 'tab tab-on' : 'tab'} aria-current={pathname === to ? 'page' : undefined}>{label}</Link>
       ))}
     </nav>

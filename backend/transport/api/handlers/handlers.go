@@ -48,7 +48,7 @@ func fail(c *fiber.Ctx, err error) error {
 		status, code = fiber.StatusBadRequest, "invalid_input"
 	case errors.Is(err, services.ErrActionNotAllowed):
 		status, code = fiber.StatusBadRequest, "action_not_allowed"
-	case errors.Is(err, services.ErrBadRequest), errors.Is(err, services.ErrUserInput), errors.Is(err, services.ErrAllowInput), errors.Is(err, services.ErrTLSInput):
+	case errors.Is(err, services.ErrBadRequest), errors.Is(err, services.ErrUserInput):
 		status, code = fiber.StatusBadRequest, "invalid_input"
 	case errors.Is(err, services.ErrPasskey):
 		status, code = fiber.StatusUnauthorized, "passkey"

@@ -64,14 +64,41 @@ jobs:
           test "$(post setup)" = 200
           test "$(post setup)" = 403
           test "$(post auth/login)" = 200
-          ! grep -q "$(jq -r .token <<< "$body")" log
-          # HTTPS with a pasted certificate, on the running panel
+          if grep -q "$(jq -r .token <<< "$body")" log; then exit 1; fi
+
+      - name: Smoke test ctld with HTTPS and CDN-only access
+        run: |
+          dir=/opt/erfjab/hector/panel; plain=http://127.0.0.1:8799/api/health
+          ctld() { sudo bash "$GITHUB_WORKSPACE/install.sh" "$@" < /dev/null; }
+          through() { curl -s -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: $1" "$plain"; }
+          refused() { if "$@"; then echo "should have failed: $*"; exit 1; fi; } # `!` does not stop the step
+          sudo mkdir -p "$dir"; sudo cp dist/hector-linux-amd64 "$dir/hector"
+          echo API_PORT=8799 | sudo tee "$dir/.env"
+          printf '[Service]\nWorkingDirectory=%s\nExecStart=%s/hector\nStandardOutput=append:%s/panel.log\nStandardError=append:%s/panel.log\n' $dir $dir $dir $dir | sudo tee /etc/systemd/system/hector_panel.service
+          sudo systemctl daemon-reload
+          ctld start
+          cd "$(mktemp -d)"
           openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=ci -addext subjectAltName=DNS:localhost -keyout key.pem -out cert.pem 2> /dev/null
-          token=$(curl -s -H 'Content-Type: application/json' -d "$body" "$api/auth/login" | jq -r .token)
-          jq -n --rawfile cert cert.pem --rawfile key key.pem '{mode: "custom", port: 8443, cert: $cert, key: $key}' > tls.json
-          curl -fsS -X PUT -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d @tls.json "$api/tls"
+          openssl genrsa -out other.pem 2048
+          ctld https custom cert.pem key.pem 8443
           curl -fsS --cacert cert.pem https://localhost:8443/api/health
-          curl -fsS --cacert cert.pem -H "Authorization: Bearer $token" https://localhost:8443/api/tls | jq -e '.running and .names == ["localhost"]'
+          refused ctld https custom cert.pem other.pem 8444
+          curl -fsS --cacert cert.pem https://localhost:8443/api/health # a refused change keeps the old one
+          ctld https off
+          refused curl -fsk https://localhost:8443/api/health
+          test "$(through 8.8.8.8)" = 200
+          ctld allow cloudflare -y
+          test "$(through 8.8.8.8)" = 403
+          test "$(through 173.245.48.9)" = 200
+          echo 8.8.8.0/24 > mine.txt
+          ctld allow custom mine.txt -y
+          test "$(through 8.8.8.8)" = 200
+          test "$(through 173.245.48.9)" = 403
+          echo nonsense > bad.txt
+          refused ctld allow custom bad.txt -y
+          ctld restart
+          ctld allow-all
+          test "$(through 173.245.48.9)" = 200
 
       - name: Update release tag
         run: |

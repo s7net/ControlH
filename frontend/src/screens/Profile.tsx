@@ -9,7 +9,6 @@ import { useToast } from '../components/toast'
 import { ProfileTabs, TopBar } from '../components/topbar'
 import { Sec } from '../components/ui'
 import { ago } from '../format'
-import { getMenu, setMenu, type MenuPlace } from '../theme'
 
 interface Form {
   title: string
@@ -79,7 +78,6 @@ export default function Profile() {
             )}
           </div>
         </section>
-        {desktop && <MenuPicker />}
       </div>
       {form && (
         <FormDialog
@@ -159,28 +157,6 @@ function LoginForm({ me }: { me: Me }) {
         {error && <p role="alert" className="red" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>{error}</p>}
         <div><button type="submit" className="btn btn-pri" disabled={busy || !changed}>{me.fromEnv ? 'Move login to the panel' : 'Save'}</button></div>
       </form>
-    </section>
-  )
-}
-
-/** Where the project menu sits; saved in this browser. */
-function MenuPicker() {
-  const [place, setPlace] = useState(getMenu)
-  const pick = (p: MenuPlace) => {
-    setMenu(p)
-    setPlace(p)
-  }
-  return (
-    <section style={{ marginTop: 32 }}>
-      <Sec title="Project menu" />
-      <div className="card" style={{ padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-        <span className="t2">Where Servers, Volumes and the rest are listed in this browser</span>
-        <span className="seg" role="group" aria-label="Project menu">
-          {([['side', 'Left'], ['top', 'Top']] as const).map(([p, label]) => (
-            <button key={p} type="button" aria-pressed={place === p} onClick={() => pick(p)}>{label}</button>
-          ))}
-        </span>
-      </div>
     </section>
   )
 }

@@ -171,6 +171,18 @@ export const Ic = {
       <path d="m9 18 6-6-6-6" />
     </I>
   ),
+  MenuLeft: () => (
+    <I>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
+    </I>
+  ),
+  MenuTop: () => (
+    <I>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 10h18" />
+    </I>
+  ),
   Layers: () => (
     <I>
       <path d="m12 2 10 5-10 5L2 7z" />

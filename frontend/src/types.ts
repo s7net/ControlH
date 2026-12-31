@@ -216,6 +216,9 @@ export interface AccountInfo {
   tokenHint: string
   proxy: string
   hasProxy: boolean
+  note: string
+  /** day of the month Hetzner bills it; 0 = not set */
+  invoiceDay: number
   /** masked S3 access key; '' = Object Storage not connected */
   s3KeyHint: string
   createdAt: string
@@ -225,12 +228,16 @@ export interface AccountCreateRequest {
   name: string
   token: string
   proxy?: string
+  note: string
+  invoiceDay: number
 }
 
 export interface AccountUpdateRequest {
   name?: string
   token?: string
   proxy?: string
+  note?: string
+  invoiceDay?: number
 }
 
 export interface AccountProbe {

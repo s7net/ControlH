@@ -8,9 +8,9 @@ import { TopBar } from '../components/topbar'
 import { Overlay } from '../components/sheets'
 import { Spinner } from '../components/ui'
 import { useToast } from '../components/toast'
-import { age } from '../format'
+import { age, daysToInvoice } from '../format'
 import { NO_PROXY, proxyProblem, proxyUrl, readProxy, type ProxyFields } from '../proxy'
-import type { AccountInfo, AccountProbe } from '../types'
+import type { AccountInfo, AccountProbe, AccountUpdateRequest } from '../types'
 
 export default function Projects() {
   const navigate = useNavigate()
@@ -174,7 +174,7 @@ export default function Projects() {
                     type="button"
                     aria-label={`Open project ${acc.name}`}
                     onClick={() => openProject(acc)}
-                    style={{ flex: 1, padding: '20px 20px 18px', textAlign: 'left', minWidth: 0 }}
+                    style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '20px 20px 18px', textAlign: 'left', minWidth: 0 }}
                   >
                     <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <span className={isActive ? 'sq sq-run' : 'sq sq-off'} />
@@ -184,6 +184,7 @@ export default function Projects() {
                       <span>{acc.tokenHint}</span>
                       {acc.hasProxy && <span style={{ overflowWrap: 'anywhere' }}>Proxy {acc.proxy}</span>}
                       <span>Added {age(acc.createdAt)} ago</span>
+                      {acc.invoiceDay > 0 && <InvoiceDue day={acc.invoiceDay} />}
                       {probe && probe !== 'loading' && (
                         <span style={{ color: probe.ok ? 'var(--run)' : 'var(--accent-soft)', overflowWrap: 'anywhere' }}>
                           {probe.ok
@@ -192,6 +193,7 @@ export default function Projects() {
                         </span>
                       )}
                     </span>
+                    {acc.note && <span className="t2 project-note" dir="auto" title={acc.note}>{acc.note}</span>}
                   </button>
 
                   {me?.owner && <div style={{ display: 'flex', gap: 8, padding: '10px 12px', borderTop: '1px solid var(--line)' }}>
@@ -286,6 +288,8 @@ function AccountFormOverlay({
   const [name, setName] = useState('')
   const [token, setToken] = useState('')
   const [proxy, setProxy] = useState(NO_PROXY)
+  const [note, setNote] = useState('')
+  const [invoiceDay, setInvoiceDay] = useState(0)
   const [tested, setTested] = useState<AccountProbe | 'loading' | null>(null)
   const [showToken, setShowToken] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -299,6 +303,8 @@ function AccountFormOverlay({
     setName(editing?.name ?? '')
     setToken('')
     setProxy(savedProxy(editing))
+    setNote(editing?.note ?? '')
+    setInvoiceDay(editing?.invoiceDay ?? 0)
     setTested(null)
     setShowToken(false)
     setError('')
@@ -330,7 +336,7 @@ function AccountFormOverlay({
     setError('')
     try {
       if (editing) {
-        const req: { name?: string; token?: string; proxy?: string } = { name: trimmedName }
+        const req: AccountUpdateRequest = { name: trimmedName, note, invoiceDay }
         if (trimmedToken) req.token = trimmedToken
         if (newProxy !== proxyUrl(savedProxy(editing))) req.proxy = newProxy
         const saved = await API.accountUpdate(editing.id, req)
@@ -340,6 +346,8 @@ function AccountFormOverlay({
           name: trimmedName,
           token: trimmedToken,
           proxy: newProxy || undefined,
+          note,
+          invoiceDay,
         })
         await onSaved(saved, true)
       }
@@ -461,6 +469,22 @@ function AccountFormOverlay({
           </span>
         </div>
 
+        <div style={{ marginTop: 20 }}>
+          <label className="lbl" htmlFor="acc-invoice">Hetzner invoice day (optional)</label>
+          <div className="field">
+            <select id="acc-invoice" value={invoiceDay} onChange={(e) => setInvoiceDay(Number(e.target.value))}>
+              <option value={0}>Not set</option>
+              {Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>Day {i + 1} of each month</option>)}
+            </select>
+          </div>
+        </div>
+
+        <div style={{ marginTop: 16 }}>
+          <label className="lbl" htmlFor="acc-note">Note (optional)</label>
+          <textarea id="acc-note" className="area" dir="auto" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+          <p className="t3" style={{ fontSize: 12, margin: '6px 0 0', lineHeight: 1.5 }}>Every admin who can open this project sees it. Don't put passwords here.</p>
+        </div>
+
         {error && (
           <div
             className="m"
@@ -489,6 +513,15 @@ function AccountFormOverlay({
         </div>
       </form>
     </Overlay>
+  )
+}
+
+function InvoiceDue({ day }: { day: number }) {
+  const left = daysToInvoice(day)
+  return (
+    <span style={{ color: left <= 3 ? 'var(--warn)' : undefined }}>
+      {left === 0 ? 'Invoice today' : left === 1 ? 'Invoice tomorrow' : `Invoice in ${left} days`}
+    </span>
   )
 }
 

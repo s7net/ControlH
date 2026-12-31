@@ -248,8 +248,13 @@ html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 /* horizontal rows that must scroll on narrow phones instead of clipping */
 .hscroll{overflow-x:auto;scrollbar-width:none}
 .hscroll::-webkit-scrollbar{display:none}
-/* toasts live at the top: never under the bottom docks, never over the thumb zone */
-.toasts{top:calc(12px + env(safe-area-inset-top))}
+/* toasts: on phones at the top, clear of the bottom docks and the thumb; on
+   wide screens at the bottom left of the page, clear of sheets, dialogs and the menu */
+.toasts{top:calc(12px + env(safe-area-inset-top));left:16px;right:16px;max-width:420px;margin:0 auto}
+@media (min-width:1100px){
+  .toasts{top:auto;bottom:24px;left:40px;right:auto;width:360px;margin:0}
+  html:not([data-menu="top"]) body:has(.in-project) .toasts{left:calc(var(--side) + 40px)}
+}
 /* selection stays where you select: the list behind an open sheet, the
    page behind a dialog, and controls (buttons, tabs, chips, charts) never
    pick up the highlight — only the content you actually drag over */
@@ -323,24 +328,24 @@ button,.btn,.chip,.tab,.sw,.tile,.bkc,[style*="crosshair"]{user-select:none;-web
   html:not([data-menu="top"]) .nav-ind{right:auto;top:9px;bottom:9px;width:3px;height:auto}
 }
 /* the buttons that move or collapse the menu; narrower windows always have it on top */
-.menu-tools{display:none;gap:4px;flex:none}
-.menu-tools .btn{color:var(--t3)}
-.menu-tools .btn:hover{color:var(--fg)}
+.menu-tools{display:none;flex:none}
+.menu-tools .tab{color:var(--t3)}
+.menu-tools .tab:hover{color:var(--fg)}
 @media (min-width:1100px){
-  .menu-tools{display:flex;align-items:center}
-  [data-menu="top"] .menu-tools{position:sticky;left:-40px;z-index:1;margin:0 -12px 0 -40px;padding:0 4px 0 30px;background:var(--bg)}
+  .menu-tools{display:flex}
+  [data-menu="top"] .menu-tools{order:-1;position:sticky;left:-40px;z-index:1;margin:0 -8px 0 -40px;padding:0 12px 0 40px;background:var(--bg)}
   [data-menu="top"] .project-nav{scroll-padding-left:80px} /* the open section must not end up under the button */
-  html:not([data-menu="top"]) .project-nav .menu-tools{margin:0 0 8px}
+  html:not([data-menu="top"]) .project-nav .menu-tools{flex-direction:column;gap:2px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
   html:not([data-menu="top"]) .project-nav .tab-gap{margin-top:14px}
   html[data-menu="mini"] .project-nav{padding:16px 12px}
   html[data-menu="mini"] .project-nav .tab{justify-content:center;padding:0}
-  html[data-menu="mini"] .menu-tools{flex-direction:column}
-  html[data-menu="mini"] .nav-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  html[data-menu="mini"] .nav-label,html[data-menu="top"] .menu-tools .nav-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 :root{--side:200px}
 @media (max-width:1279px){:root{--side:184px}html[data-menu="side"] .project-nav{padding:16px 8px}}
 html[data-menu="mini"]{--side:64px}
 
+.project-note{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;flex:none;margin-top:12px;font-size:13px;line-height:1.55;text-align:start;white-space:pre-line;overflow-wrap:anywhere}
 fieldset.plain{border:0;margin:0;padding:0;min-width:0}
 .extras{display:grid;gap:16px}
 
@@ -379,6 +384,7 @@ fieldset.plain{border:0;margin:0;padding:0;min-width:0}
   .pop,.ov-dialog>[role]{animation:pop .32s var(--ease) backwards}
   .drop,.nav-grid{animation:drop .24s var(--ease) backwards;transform-origin:top left}
   .toast{animation:drop .35s var(--ease) backwards}
+  @media (min-width:1100px){.toast{animation-name:pop}}
 
   .veil[data-closing],.ov[data-closing]>button{animation:gone .2s ease-in forwards}
   .slide[data-closing],.ov-sheet[data-closing]>.sheet-scroll{animation:to-right .22s ease-in forwards}

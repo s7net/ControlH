@@ -86,6 +86,14 @@ export function age(iso: string | null): string {
   return `${Math.max(1, Math.floor(s / 60))}m`
 }
 
+/** Days until the next invoice, 0 = today. Months without that day bill on their last one. */
+export function daysToInvoice(day: number, now = new Date()): number {
+  const [y, m, today] = [now.getFullYear(), now.getMonth(), now.getDate()]
+  const last = (month: number) => new Date(y, month + 1, 0).getDate()
+  const due = Math.min(day, last(m))
+  return due >= today ? due - today : last(m) - today + Math.min(day, last(m + 1))
+}
+
 export function duration(s: number): string {
   s = Math.max(0, Math.round(s))
   if (s < 60) return `${s} s`

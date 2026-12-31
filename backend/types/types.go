@@ -293,25 +293,31 @@ type SnapshotsInfo struct {
 // ---- accounts ----------------------------------------------------------
 
 type AccountInfo struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	TokenHint string    `json:"tokenHint"`
-	Proxy     string    `json:"proxy"`
-	HasProxy  bool      `json:"hasProxy"`
-	S3KeyHint string    `json:"s3KeyHint"` // "" = Object Storage not connected
-	CreatedAt time.Time `json:"createdAt"`
+	ID         string    `json:"id"`
+	Name       string    `json:"name"`
+	TokenHint  string    `json:"tokenHint"`
+	Proxy      string    `json:"proxy"`
+	HasProxy   bool      `json:"hasProxy"`
+	Note       string    `json:"note"`
+	InvoiceDay int       `json:"invoiceDay"` // day of the month, 0 = not set
+	S3KeyHint  string    `json:"s3KeyHint"`  // "" = Object Storage not connected
+	CreatedAt  time.Time `json:"createdAt"`
 }
 
 type AccountCreateRequest struct {
-	Name  string `json:"name"`
-	Token string `json:"token"`
-	Proxy string `json:"proxy"`
+	Name       string `json:"name"`
+	Token      string `json:"token"`
+	Proxy      string `json:"proxy"`
+	Note       string `json:"note"`
+	InvoiceDay int    `json:"invoiceDay"`
 }
 
 type AccountUpdateRequest struct {
-	Name  string  `json:"name"`
-	Token string  `json:"token"`
-	Proxy *string `json:"proxy"`
+	Name       string  `json:"name"`
+	Token      string  `json:"token"`
+	Proxy      *string `json:"proxy"`
+	Note       *string `json:"note"`
+	InvoiceDay *int    `json:"invoiceDay"`
 }
 
 type AccountTryRequest struct {

@@ -34,6 +34,8 @@ and runs it.
 - **Passkeys:** sign in with a fingerprint, face or device PIN.
 - **Proxy:** send Hetzner requests through a proxy, for the whole panel or for one
   project. SOCKS5, HTTP and HTTPS work, with or without a login.
+- **Notes and invoices:** keep a note on each project, and see how many days are left
+  until its Hetzner invoice.
 - **Look:** dark and light themes, on desktop and mobile.
 
 ## Install

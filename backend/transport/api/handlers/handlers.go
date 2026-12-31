@@ -38,7 +38,7 @@ func fail(c *fiber.Ctx, err error) error {
 		status, code = fiber.StatusUnauthorized, "token_missing"
 	case errors.Is(err, accounts.ErrNotFound):
 		status, code = fiber.StatusNotFound, "account_not_found"
-	case errors.Is(err, accounts.ErrInvalidInput):
+	case errors.Is(err, accounts.ErrInvalidInput), errors.Is(err, accounts.ErrInvalidNote):
 		status, code = fiber.StatusBadRequest, "invalid_input"
 	case errors.Is(err, services.ErrInvalidCredentials):
 		status, code = fiber.StatusUnauthorized, "session"

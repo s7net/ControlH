@@ -56,6 +56,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const nextId = useRef(1)
 
+  const dismiss = useCallback((id: number) => {
+    setToasts((list) => list.filter((t) => t.id !== id))
+  }, [])
+
   const push = useCallback((t: Partial<ToastItem> & { title: string }) => {
     const id = nextId.current++
     setToasts((list) => [
@@ -70,15 +74,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         expanded: false,
       },
     ])
+    // a running one leaves when whoever tracks it says it is over
+    if (t.kind === 'success' || t.kind === 'error') window.setTimeout(() => dismiss(id), t.kind === 'error' ? ERROR_MS : DONE_MS)
     return id
-  }, [])
+  }, [dismiss])
 
   const update = useCallback((id: number, patch: Partial<ToastItem>) => {
     setToasts((list) => list.map((t) => (t.id === id ? { ...t, ...patch } : t)))
-  }, [])
-
-  const dismiss = useCallback((id: number) => {
-    setToasts((list) => list.filter((t) => t.id !== id))
   }, [])
 
   const settle = useCallback(
@@ -181,12 +183,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         return res
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err)
-        const id = push({ kind: 'error', title, detail: message })
-        window.setTimeout(() => dismiss(id), ERROR_MS)
+        push({ kind: 'error', title, detail: message })
         return null
       }
     },
-    [dismiss, push, trackAction],
+    [push, trackAction],
   )
 
   const api = useMemo<ToastAPI>(
@@ -202,15 +203,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         aria-live="polite"
         style={{
           position: 'fixed',
-          left: 0,
-          right: 0,
           display: 'flex',
           flexDirection: 'column',
-          alignItems: 'center',
           gap: 8,
           zIndex: 90,
           pointerEvents: 'none',
-          padding: '0 16px',
         }}
       >
         {toasts.map((t) => (
@@ -221,8 +218,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             role="status"
             style={{
               pointerEvents: 'auto',
-              width: '100%',
-              maxWidth: 420,
+              borderRadius: 10,
+              boxShadow: '0 8px 24px var(--scrim2)',
               background: 'var(--toast)',
               border: `1px solid ${t.kind === 'error' ? 'var(--accent-line)' : 'var(--line3)'}`,
               padding: '12px 14px',

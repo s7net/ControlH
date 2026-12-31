@@ -50,3 +50,34 @@ func TestTryGoesThroughTheProxy(t *testing.T) {
 		t.Fatal("unknown project accepted")
 	}
 }
+
+func TestNoteAndInvoiceDay(t *testing.T) {
+	path := t.TempDir() + "/accounts.json"
+	// no Hetzner here: a note must save without asking it
+	s, err := New(path, "", "http://127.0.0.1:1", "token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := s.List()[0].ID
+	note, day := " paid by Ali ", 31
+	if _, err := s.Update(context.Background(), id, "", "", "", false, &note, &day); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Update(context.Background(), id, "Renamed", "", "", false, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	long, bad := strings.Repeat("x", 2001), 32
+	if _, err := s.Update(context.Background(), id, "", "", "", false, &long, nil); err != ErrInvalidNote {
+		t.Fatal("long note:", err)
+	}
+	if _, err := s.Update(context.Background(), id, "", "", "", false, nil, &bad); err != ErrInvalidNote {
+		t.Fatal("day 32:", err)
+	}
+	s, err = New(path, "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := s.List()[0]; a.Name != "Renamed" || a.Note != "paid by Ali" || a.InvoiceDay != 31 {
+		t.Fatalf("%+v", a)
+	}
+}

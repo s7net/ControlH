@@ -15,13 +15,15 @@ func toAccountInfo(a accounts.Account) types.AccountInfo {
 		redactedProxy = config.RedactProxy(a.Proxy)
 	}
 	return types.AccountInfo{
-		ID:        a.ID,
-		Name:      a.Name,
-		TokenHint: accounts.TokenHint(a.Token),
-		Proxy:     redactedProxy,
-		HasProxy:  a.Proxy != "",
-		S3KeyHint: s3Hint(a),
-		CreatedAt: a.CreatedAt,
+		ID:         a.ID,
+		Name:       a.Name,
+		TokenHint:  accounts.TokenHint(a.Token),
+		Proxy:      redactedProxy,
+		HasProxy:   a.Proxy != "",
+		Note:       a.Note,
+		InvoiceDay: a.InvoiceDay,
+		S3KeyHint:  s3Hint(a),
+		CreatedAt:  a.CreatedAt,
 	}
 }
 
@@ -40,14 +42,14 @@ func Accounts() []types.AccountInfo {
 
 // AccountAdd validates and saves a new Hetzner account.
 func AccountAdd(ctx context.Context, req types.AccountCreateRequest) (types.AccountInfo, error) {
-	acc, err := accountStore.Add(ctx, req.Name, req.Token, req.Proxy)
+	acc, err := accountStore.Add(ctx, req.Name, req.Token, req.Proxy, req.Note, req.InvoiceDay)
 	if err != nil {
 		return types.AccountInfo{}, err
 	}
 	return toAccountInfo(acc), nil
 }
 
-// AccountUpdate updates an existing account's name, token, and/or proxy.
+// AccountUpdate updates an existing account; what the request leaves out stays.
 func AccountUpdate(ctx context.Context, id string, req types.AccountUpdateRequest) (types.AccountInfo, error) {
 	proxyVal := ""
 	updateProxy := false
@@ -55,7 +57,7 @@ func AccountUpdate(ctx context.Context, id string, req types.AccountUpdateReques
 		proxyVal = *req.Proxy
 		updateProxy = true
 	}
-	acc, err := accountStore.Update(ctx, id, req.Name, req.Token, proxyVal, updateProxy)
+	acc, err := accountStore.Update(ctx, id, req.Name, req.Token, proxyVal, updateProxy, req.Note, req.InvoiceDay)
 	if err != nil {
 		return types.AccountInfo{}, err
 	}

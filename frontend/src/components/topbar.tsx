@@ -236,7 +236,10 @@ export function TopBar({
   const [menu, setMenuOpen] = useState(false)
   const [place, setPlace] = useState(getMenu)
   const menuButton = (to: MenuPlace, label: string, icon: React.ReactNode) => (
-    <button type="button" className="btn btn-ico btn-bare" title={label} aria-label={label} onClick={() => { setMenu(to); setPlace(to) }}>{icon}</button>
+    <button type="button" className="tab" title={place === 'side' ? undefined : label} onClick={() => { setMenu(to); setPlace(to) }}>
+      {icon}
+      <span className="nav-label">{label}</span>
+    </button>
   )
   const here = PROJECT_NAV.find((item) => item.match(pathname))
   const padding = desktop ? '0 28px 0 40px' : '0 8px 0 16px'
@@ -297,13 +300,6 @@ export function TopBar({
       )}
       {inProject && (desktop || menu || !here) && (
         <nav id="project-menu" aria-label="Project" className={desktop ? 'project-nav hscroll' : 'nav-grid'}>
-          {desktop && (
-            <div className="menu-tools">
-              {place === 'side' && menuButton('mini', 'Collapse the menu', <Ic.MenuLeft />)}
-              {place === 'mini' && menuButton('side', 'Expand the menu', <Ic.MenuLeft />)}
-              {place === 'top' ? menuButton('side', 'Move the menu to the left', <Ic.MenuLeft />) : menuButton('top', 'Move the menu to the top', <Ic.MenuTop />)}
-            </div>
-          )}
           {PROJECT_NAV.map((item) => {
             const active = item.match(pathname)
             return (
@@ -319,6 +315,13 @@ export function TopBar({
               </Link>
             )
           })}
+          {desktop && (
+            <div className="menu-tools">
+              {place === 'side' && menuButton('mini', 'Collapse menu', <Ic.MenuLeft />)}
+              {place === 'mini' && menuButton('side', 'Expand menu', <Ic.MenuLeft />)}
+              {place === 'top' ? menuButton('side', 'Menu on the left', <Ic.MenuLeft />) : menuButton('top', 'Menu on top', <Ic.MenuTop />)}
+            </div>
+          )}
         </nav>
       )}
     </div>

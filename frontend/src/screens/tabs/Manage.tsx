@@ -137,16 +137,16 @@ export default function Manage({
 
   return (
     <>
-      <Group n="01" title="Identity">
+      <Group title="Identity">
         <NameField detail={detail} onSaved={onChanged} />
       </Group>
 
-      <Group n="02" title="Compute">
+      <Group title="Compute">
         <Row icon={<Ic.Rescale />} title="Rescale" sub="Change the server type" right={detail.type.name.toUpperCase()} chevron onClick={onRescale} />
         <Row icon={<Ic.Layers />} title="Rebuild" sub="Reinstall · erases the disk" chevron onClick={() => setDialog('rebuild')} disabled={frozen} />
       </Group>
 
-      <Group n="03" title="Access">
+      <Group title="Access">
         <Row
           icon={<Ic.Rescue />}
           title="Rescue mode"
@@ -154,11 +154,11 @@ export default function Manage({
           trailing={<Sw on={detail.rescue} label="Rescue mode" disabled={frozen} onToggle={askRescue} />}
         />
         <Row icon={<Ic.Key />} title="Reset root password" sub="Needs qemu-guest-agent" chevron onClick={askPassword} disabled={frozen} />
-        <Row icon={<Ic.Disc />} title="Mount ISO" sub="Boot an installer image" right={detail.iso ? 'MOUNTED' : 'NONE'} chevron onClick={() => setDialog('iso')} disabled={frozen} />
-        <Row icon={<Ic.Globe />} title="Reverse DNS" sub="PTR records" right={`${rdnsSet} SET`} chevron onClick={() => navigate(`/servers/${detail.id}/network`)} />
+        <Row icon={<Ic.Disc />} title="Mount ISO" sub="Boot an installer image" right={detail.iso ? 'Mounted' : 'None'} chevron onClick={() => setDialog('iso')} disabled={frozen} />
+        <Row icon={<Ic.Globe />} title="Reverse DNS" sub="PTR records" right={`${rdnsSet} set`} chevron onClick={() => navigate(`/servers/${detail.id}/network`)} />
       </Group>
 
-      <Group n="04" title="Data">
+      <Group title="Data">
         <Row
           icon={<Ic.Box />}
           title="Backups"
@@ -168,7 +168,7 @@ export default function Manage({
         <Row icon={<Ic.Camera />} title="Create snapshot" sub="Disk image · billed per GB" chevron onClick={() => setDialog('snapshot')} disabled={frozen} />
       </Group>
 
-      <Group n="05" title="Protection">
+      <Group title="Protection">
         <Row
           icon={<Ic.Shield />}
           title="Delete & rebuild lock"
@@ -228,7 +228,7 @@ export default function Manage({
           onChanged()
         }}
       />
-      <InfoDialog open={dialog === 'password'} onClose={() => setDialog(null)} title="Root password" eyebrow={`${detail.name} · SHOWN ONCE`}>
+      <InfoDialog open={dialog === 'password'} onClose={() => setDialog(null)} title="Root password" eyebrow={`${detail.name} · shown once`}>
         <PasswordReveal password={rootPassword} />
       </InfoDialog>
     </>
@@ -237,12 +237,11 @@ export default function Manage({
 
 // ---- pieces ------------------------------------------------------------
 
-function Group({ n, title, children }: { n: string; title: string; children: ReactNode }) {
+function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section style={{ padding: '26px 0 0' }}>
       <div className="sec" style={{ padding: '0 16px', marginBottom: 6 }}>
         <h2>
-          <i>{n}</i>
           {title}
         </h2>
       </div>
@@ -282,7 +281,7 @@ function Row({
           {sub}
         </span>
       </span>
-      {right && <span className="m t2" style={{ fontSize: 11.5, letterSpacing: '.04em', flex: 'none' }}>{right}</span>}
+      {right && <span className="m t2" style={{ fontSize: 12, letterSpacing: '.04em', flex: 'none' }}>{right}</span>}
       {trailing}
       {chevron && (
         <span className="t3">
@@ -345,10 +344,10 @@ function NameField({ detail, onSaved }: { detail: ServerDetail; onSaved: () => v
         <button
           type="submit"
           className="m"
-          style={{ fontSize: 11, letterSpacing: '.12em', color: dirty ? 'var(--accent)' : 'var(--t4)', height: 44 }}
+          style={{ fontSize: 12, letterSpacing: '.12em', color: dirty ? 'var(--sel)' : 'var(--t4)', height: 44 }}
           disabled={!dirty || busy}
         >
-          SAVE
+          Save
         </button>
       </form>
     </div>
@@ -374,10 +373,10 @@ function PasswordReveal({ password }: { password: string }) {
     <div style={{ border: '1px solid var(--accent)', padding: 16 }}>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
         <span className="sq sq-err" style={{ width: 7, height: 7 }} />
-        <span className="m" style={{ fontSize: 10.5, letterSpacing: '.14em', color: 'var(--accent-soft)', flex: 1 }}>
-          ROOT PASSWORD
+        <span className="m" style={{ fontSize: 12, letterSpacing: '.14em', color: 'var(--accent-soft)', flex: 1 }}>
+          Root password
         </span>
-        <span className="m" style={{ fontSize: 10.5, letterSpacing: '.14em', color: 'var(--accent-soft)' }}>SHOWN ONCE</span>
+        <span className="m" style={{ fontSize: 12, letterSpacing: '.14em', color: 'var(--accent-soft)' }}>Shown once</span>
       </div>
       <div className="m" style={{ fontSize: 15, margin: '14px 0 0', wordBreak: 'break-all', lineHeight: 1.6 }}>
         {show ? password : '•••• •••• •••• •••• ••••'}
@@ -452,18 +451,18 @@ function RebuildDialog({
     <Overlay open={open} onClose={onClose} kind="dialog" label="Rebuild" width={760}>
       <div style={{ padding: '16px 16px 20px' }}>
         <div className="eb" style={{ color: 'var(--accent-soft)' }}>
-          REBUILD · ERASES THE DISK
+          Rebuild · erases the disk
         </div>
         <h2 style={{ margin: '8px 0 14px', fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em' }}>Reinstall {detail.name}</h2>
         {detail.protectRebuild && (
-          <p className="m" style={{ fontSize: 11, color: 'var(--warn)', margin: '0 0 12px', lineHeight: 1.5 }}>
-            REBUILD PROTECTION IS ON · TURN OFF THE LOCK FIRST.
+          <p className="m" style={{ fontSize: 12, color: 'var(--warn)', margin: '0 0 12px', lineHeight: 1.5 }}>
+            Rebuild protection is on. Turn off the lock first.
           </p>
         )}
         {catalog ? (
           <ImagePicker images={images} value={image} onChange={setImage} desktop={desktop} />
         ) : catalogError ? (
-          <p className="m" style={{ fontSize: 11, color: 'var(--accent-soft)', margin: 0 }}>{catalogError}</p>
+          <p className="m" style={{ fontSize: 12, color: 'var(--accent-soft)', margin: 0 }}>{catalogError}</p>
         ) : (
           <div className="skel" style={{ height: 180 }} />
         )}
@@ -535,7 +534,7 @@ function IsoDialog({
   return (
     <Overlay open={open} onClose={onClose} kind="dialog" label="Mount ISO" width={640}>
       <div style={{ padding: '16px 16px 20px' }}>
-        <div className="eb">MOUNT ISO</div>
+        <div className="eb">Mount ISO</div>
         <h2 style={{ margin: '8px 0 14px', fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em' }}>Virtual drive</h2>
         <div role="radiogroup" aria-label="ISO" style={{ borderTop: '1px solid var(--line)', maxHeight: '45vh', overflowY: 'auto' }}>
           {list.map((item) => {
@@ -547,25 +546,25 @@ function IsoDialog({
                 role="radio"
                 aria-checked={on}
                 onClick={() => setIso(imageRef(item))}
-                style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 56, padding: '8px 12px', borderBottom: '1px solid var(--line-row)', background: on ? 'var(--accent-dim)' : undefined }}
+                style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 56, padding: '8px 12px', borderBottom: '1px solid var(--line-row)', background: on ? 'var(--sel-dim)' : undefined }}
               >
-                <span style={{ width: 12, height: 12, flex: 'none', background: on ? 'var(--accent)' : undefined, boxShadow: on ? undefined : 'inset 0 0 0 1.5px var(--ctrl2)' }} />
+                <span style={{ width: 12, height: 12, flex: 'none', borderRadius: '50%', background: on ? 'var(--sel)' : undefined, boxShadow: on ? undefined : 'inset 0 0 0 1.5px var(--ctrl2)' }} />
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'block', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.description || item.name}</span>
-                  <span className="m t3" style={{ display: 'block', fontSize: 10.5, marginTop: 3 }}>{item.name}</span>
+                  <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 3 }}>{item.name}</span>
                 </span>
               </button>
             )
           })}
           {!catalog && !catalogError && <div className="skel" style={{ height: 60, marginTop: 8 }} />}
-          {catalogError && <p className="m" style={{ fontSize: 11, color: 'var(--accent-soft)', padding: '12px 0', margin: 0 }}>{catalogError}</p>}
-          {catalog && list.length === 0 && <p className="m t3" style={{ fontSize: 11, padding: '12px 0', margin: 0 }}>No ISOs for this architecture.</p>}
+          {catalogError && <p className="m" style={{ fontSize: 12, color: 'var(--accent-soft)', padding: '12px 0', margin: 0 }}>{catalogError}</p>}
+          {catalog && list.length === 0 && <p className="m t3" style={{ fontSize: 12, padding: '12px 0', margin: 0 }}>No ISOs for this architecture.</p>}
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 18 }}>
           <button type="button" className="btn" style={BTN} onClick={detail.iso ? detach : onClose} disabled={busy}>
             {detail.iso ? 'Detach current' : 'Cancel'}
           </button>
-          <button type="button" className={iso && !busy ? 'btn btn-red' : 'btn btn-red btn-dis'} style={BTN} disabled={!iso || busy} onClick={attach}>
+          <button type="button" className={iso && !busy ? 'btn btn-pri' : 'btn btn-pri btn-dis'} style={BTN} disabled={!iso || busy} onClick={attach}>
             Attach
           </button>
         </div>
@@ -603,7 +602,7 @@ function SnapshotDialog({ open, onClose, detail, onDone }: { open: boolean; onCl
           void create()
         }}
       >
-        <div className="eb">SNAPSHOT · BILLED PER GB</div>
+        <div className="eb">Snapshot · billed per GB</div>
         <h2 style={{ margin: '8px 0 14px', fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em' }}>Image of the disk</h2>
         <label className="lbl" htmlFor="snap-desc">
           Description
@@ -614,7 +613,7 @@ function SnapshotDialog({ open, onClose, detail, onDone }: { open: boolean; onCl
         <DialogButtons
           onCancel={onClose}
           confirm={
-            <button type="submit" className={busy ? 'btn btn-red btn-dis' : 'btn btn-red'} style={BTN} disabled={busy}>
+            <button type="submit" className={busy ? 'btn btn-pri btn-dis' : 'btn btn-pri'} style={BTN} disabled={busy}>
               Create
             </button>
           }

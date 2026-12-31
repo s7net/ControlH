@@ -1,243 +1,153 @@
-https://github.com/user-attachments/assets/5b54b18a-e1ad-436f-83ea-656eb4f524be
-
 # HectorPRO
 
-A fork of [ErfJabs/Hector](https://github.com/ErfJabs/Hector) that adds several
-Hetzner projects and Floating IPs. Already using Hector?
-[Switch in place](#switch-from-the-original-hector) and keep your settings.
+A web panel for the **Hetzner Cloud API**. Add one API token per Hetzner
+project, open a project and manage its servers and Floating IPs, like in the
+Hetzner console. It is one Go binary with the web app inside and no database.
 
-A single-admin web panel for the **Hetzner Cloud API**. One Go binary
-(Fiber v2) serves both the API and an embedded React app — there is no
-database. Server data comes live from `api.hetzner.cloud`, optionally through a
-SOCKS5 or HTTP proxy; project tokens are kept in a local JSON file.
+Already running Hector? [Switch in place](#switch-from-hector) and keep your
+settings.
 
-## Features
+## Install
 
-- several Hetzner projects in one panel, one API token each, like the Hetzner
-  console: open a project to see its servers and Floating IPs
-- Floating IPs: create, assign, rDNS, protection, delete
-- fleet list + server detail (status, IPs, specs, traffic)
-- power actions, rebuild, rescue, ISO / snapshot management
-- rescale with background jobs and progress
-- metrics charts (CPU, disk, network)
-- SSH key selection when creating a server
-- pricing / catalog helpers for picking a server
-- single admin login (JWT session), dark "Red Grid" UI, mobile + desktop
+You need a Debian or Ubuntu server with systemd, on amd64, arm64, armv7 or
+armv6. Run this on it:
 
-## Requirements
+```sh
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/s7net/HectorPRO/master/install.sh)"
+```
 
-Server: Linux with systemd and `apt` (Debian or Ubuntu), on amd64, arm64, armv7
-or armv6.
+It installs the `hector` command and opens its menu.
 
-Only to build from source: Go 1.26+ and Node 20.19+ or 22.12+.
+1. Choose **Install the panel**.
+2. Open the setup link it prints. The link works once.
+3. Choose a username and password.
+4. Add your first project: a name and its API token. Create the token in the
+   Hetzner console under **Security → API tokens**, with read and write access.
 
-## Switch from the original Hector
+There is no file to edit. If you lose the link before using it, run
+`sudo hector setup` to see it again.
 
-Already running [ErfJabs/Hector](https://github.com/ErfJabs/Hector)? Replace it
-in place, as **root**. The folder, service name, port, `.env` and login all
-stay the same. Do not run `hector install` or `hector remove`.
+The panel uses plain HTTP. Before you use it over the internet, put it behind a
+reverse proxy with HTTPS, such as Caddy or nginx. The setup link then works with
+your own domain in place of the IP address and port.
 
-1. Back up the instances (the copy contains your tokens and password):
+## The menu
+
+```sh
+sudo hector
+```
+
+Move with the arrow keys, choose with Enter, go back with `q`. The menu shows
+the panel's address and state, and next to each choice the command that does the
+same thing.
+
+## Commands
+
+Every command also works without the menu. Run them as root or with `sudo`.
+
+| Command | What it does |
+| --- | --- |
+| `hector` | Open the menu |
+| `hector status` | Show the panel's address and state |
+| `hector start` | Start the panel |
+| `hector stop` | Stop the panel |
+| `hector restart` | Restart the panel |
+| `hector logs [lines]` | Follow the log, `Ctrl+C` to leave |
+| `hector update [branch]` | Update the panel and the `hector` command |
+| `hector install [branch]` | Install the panel and print its setup link |
+| `hector setup` | Show the setup link again |
+| `hector env` | Edit the settings file, then restart if you want |
+| `hector dir` | Print the panel's folder |
+| `hector uninstall` | Delete the panel, its data and the `hector` command |
+| `hector help` | Show every command |
+
+The branch is `master` unless you name one. In scripts, add `-y` to skip
+questions, for example `hector uninstall -y`.
+
+### What changed from the older commands
+
+- One panel per server. Add projects in the panel instead of installing more
+  panels, so commands no longer need a name and `update-all` is gone.
+- `install` no longer opens `.env`. It picks a free port and prints a setup link.
+- `install`, `update`, `start` and `restart` wait until the panel answers, then
+  return. They no longer stay in the log; use `hector logs` for that.
+- `update` downloads first, and goes back to the previous build if the new one
+  does not start. A stopped panel is updated and stays stopped.
+- `update` also updates the `hector` command, so `script-update` is not needed.
+- `uninstall` removes everything at once: panel, data, service and the `hector`
+  command. It replaces `remove` and `script-remove`, and is the only command that
+  asks for confirmation.
+
+Older forms such as `hector update mypanel master` still work.
+
+## Switch from Hector
+
+Your panel keeps its folder, service name, port, `.env` and login. Don't run
+`hector install` or `hector uninstall` for this.
+
+1. Back up the panel. The copy contains your tokens and password.
 
    ```sh
-   cp -a /opt/erfjab/hector /opt/erfjab/hector-backup
+   sudo cp -a /opt/erfjab/hector /opt/erfjab/hector-backup
    ```
 
-2. Replace the `hector` command with this version. The old command's own
-   `script-update` would fetch the original again, so use the full line:
+2. Install the new `hector` command. This also opens the menu.
 
    ```sh
-   sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/s7net/HectorPRO/master/install.sh)" @ script-install
+   sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/s7net/HectorPRO/master/install.sh)"
    ```
 
-3. Find your instance name, then update it (`mypanel` is an example):
+3. In the menu choose **Update to the latest version**, or run `sudo hector update`.
 
-   ```sh
-   hector list
-   hector update mypanel master
-   ```
+If you had several panels on this server, `hector` asks which one you mean. You
+can move their projects into one panel and remove the others:
+`sudo hector uninstall <name>`.
 
-   For every running instance at once: `hector update-all master`.
+The `HCLOUD_TOKEN` in your `.env` becomes a project named **Default**. While that
+line stays in `.env`, deleting every project brings **Default** back on the next
+restart.
 
-On first start the `HCLOUD_TOKEN` from your `.env` is imported as a project
-named **Default**. Add more with **Projects → New project**. They are stored
-in `data/accounts.json` inside the instance folder and survive updates.
-
-While `HCLOUD_TOKEN` stays in `.env`, deleting every project in the panel brings
-**Default** back on the next restart. Remove the line once you no longer need to
-go back.
-
-**Go back to the original** (needs `HCLOUD_TOKEN` in `.env`; projects added in
-the panel are not used by it):
+**To go back**, put the backed-up program in place (`mypanel` is an example, see
+`hector dir`):
 
 ```sh
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/ErfJabs/Hector/master/install.sh)" @ script-install
-hector update mypanel master
+sudo hector stop
+sudo cp -a /opt/erfjab/hector-backup/mypanel/hector /opt/erfjab/hector/mypanel/hector
+sudo hector start
 ```
 
-## Install & use
+The older version reads only `HCLOUD_TOKEN` from `.env`, not the projects you
+added in the panel.
 
-The panel is installed and managed with the `hector` helper script. Run the
-commands below on your Linux server as **root** (or with `sudo`). Binaries
-come from GitHub releases, so nothing has to be built on the server. The
-examples use the name `mypanel` — pick any name you like.
+## Settings
 
-<details>
-<summary><b>1 · Install the script</b> — one time per server</summary>
+Everything lives in the folder that `hector dir` prints:
+
+| File | What it holds |
+| --- | --- |
+| `.env` | Port, bind address, proxy. Every setting is explained in the file. |
+| `data/accounts.json` | Projects and their API tokens, readable by root only |
+| `data/admin.json` | Your username and a hash of your password |
+
+**Lost password:** run `hector env`, set `ADMIN_PASSWORD` and restart. You can
+then sign in as `ADMIN_USERNAME` with it. To create a new login with a setup link
+instead, leave `ADMIN_PASSWORD` empty, delete `data/admin.json`, run
+`hector restart` and then `hector setup`. Your projects stay.
+
+## Uninstall
 
 ```sh
-sudo bash -c "$(curl -sL https://raw.githubusercontent.com/s7net/HectorPRO/master/install.sh)" @ script-install
+sudo hector uninstall
 ```
 
-Downloads the `hector` command to `/usr/local/bin`. From then on you can type
-`hector …` anywhere. Run the same command again anytime to update the script.
-</details>
+It shows what will be deleted and asks once. Your servers at Hetzner are not
+touched. A backup you made yourself stays where it is.
 
-<details>
-<summary><b>2 · Install the panel</b> — create an instance</summary>
+## Build from source
+
+You need Go 1.26+ and Node 20.19+ or 22.12+.
 
 ```sh
-hector install mypanel master
+cd frontend && npm ci && cd ..
+make release
 ```
-
-This will:
-
-1. create `/opt/erfjab/hector/mypanel`,
-2. download the newest build for your server's CPU,
-3. create a fresh `.env` and open it in **nano** — set an
-   `ADMIN_PASSWORD`, then save with `Ctrl+O`, `Enter`
-   and close with `Ctrl+X`,
-4. create a systemd service, start the panel and show the live log.
-
-Then open the panel, sign in and add your Hetzner API token with
-**Projects → New project** (create one in the Hetzner console → Security → API tokens, with read + write).
-
-Repeat with another name (`hector install panel-b master`) to run more
-instances on the same server — give each one its own `API_PORT` in its `.env`.
-</details>
-
-<details>
-<summary><b>Start it</b></summary>
-
-```sh
-hector start mypanel
-```
-</details>
-
-<details>
-<summary><b>Stop it</b></summary>
-
-```sh
-hector stop mypanel
-```
-</details>
-
-<details>
-<summary><b>Restart it</b></summary>
-
-```sh
-hector restart mypanel
-```
-</details>
-
-<details>
-<summary><b>Is it running?</b></summary>
-
-```sh
-hector status mypanel
-```
-</details>
-
-<details>
-<summary><b>Read the logs</b></summary>
-
-```sh
-hector logs mypanel
-```
-
-Shows the last 20 lines and keeps following them. For more history first:
-`hector logs mypanel 200`.
-</details>
-
-<details>
-<summary><b>Update it</b> — newest build of the branch</summary>
-
-```sh
-hector update mypanel master
-```
-
-Downloads the newest binary of that branch and swaps it in — your `.env` and
-settings stay as they are, and the service restarts on its own.
-</details>
-
-<details>
-<summary><b>Update everything</b> — all instances at once</summary>
-
-```sh
-hector update-all master
-```
-
-Stopped instances are skipped.
-</details>
-
-<details>
-<summary><b>List all instances</b></summary>
-
-```sh
-hector list
-```
-</details>
-
-<details>
-<summary><b>Find an instance folder</b></summary>
-
-```sh
-hector dir mypanel
-```
-</details>
-
-<details>
-<summary><b>Edit an instance .env</b></summary>
-
-```sh
-hector env mypanel
-```
-
-Opens the file in nano and asks if you want to restart the panel so the
-changes apply.
-</details>
-
-<details>
-<summary><b>Delete an instance</b> — permanently</summary>
-
-```sh
-hector remove mypanel
-```
-
-Stops and disables the service and deletes `/opt/erfjab/hector/mypanel`
-including its `.env` and saved projects. This cannot be undone.
-</details>
-
-<details>
-<summary><b>Uninstall the script itself</b></summary>
-
-```sh
-hector script-remove
-```
-
-Removes the `hector` command. Instances are untouched — delete them with
-`hector remove <name>` first.
-</details>
-
-<details>
-<summary><b>All commands at a glance</b></summary>
-
-```sh
-hector help
-```
-</details>
-
-## Community
-
-Telegram channel of the original author: [@erfjabs](https://t.me/erfjabs)
-

@@ -5,14 +5,14 @@ import { ThemeToggle } from './theme-toggle'
 import { useIsDesktop } from '../hooks'
 import { useAccounts } from '../accounts'
 
-/** The HECTOR mark: a 22/24px signal-red square with a cut corner. */
+/** The HECTOR mark: a 22/24px square with a cut corner. */
 export function Logo({ size = 22 }: { size?: number }) {
   return (
     <span
       aria-hidden="true"
-      style={{ width: size, height: size, background: 'var(--accent)', position: 'relative', display: 'inline-block', flex: 'none' }}
+      style={{ width: size, height: size, background: 'var(--fg)', borderRadius: 5, position: 'relative', display: 'inline-block', flex: 'none' }}
     >
-      <span style={{ position: 'absolute', right: 4, top: 4, width: 7, height: 7, background: 'var(--bg)' }} />
+      <span style={{ position: 'absolute', right: 4, top: 4, width: 7, height: 7, borderRadius: 2, background: 'var(--bg)' }} />
     </span>
   )
 }
@@ -50,7 +50,7 @@ function AccountSwitcher({ compact }: { compact?: boolean }) {
     return (
       <button
         type="button"
-        className="btn btn-sm btn-red"
+        className="btn btn-sm btn-pri"
         style={{ height: compact ? 32 : 34, padding: compact ? '0 10px' : '0 12px' }}
         onClick={() => navigate('/projects')}
       >
@@ -103,11 +103,13 @@ function AccountSwitcher({ compact }: { compact?: boolean }) {
             minWidth: 230,
             maxWidth: 300,
             background: 'var(--card)',
-            border: '1px solid var(--line3)',
+            borderRadius: 12,
+            boxShadow: 'var(--shadow)',
+            overflow: 'hidden',
             zIndex: 60,
           }}
         >
-          <div className="eb" style={{ padding: '10px 12px 6px', fontSize: 9.5 }}>
+          <div className="eb" style={{ padding: '10px 12px 6px', fontSize: 12 }}>
             Projects ({accounts.length})
           </div>
           {accounts.map((acc) => {
@@ -148,7 +150,7 @@ function AccountSwitcher({ compact }: { compact?: boolean }) {
                   >
                     {acc.name}
                   </span>
-                  <span className="m t3" style={{ display: 'block', fontSize: 10, marginTop: 2 }}>
+                  <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 2 }}>
                     {acc.tokenHint}
                   </span>
                 </span>
@@ -173,11 +175,11 @@ function AccountSwitcher({ compact }: { compact?: boolean }) {
               gap: 8,
               padding: '10px 12px',
               borderTop: '1px solid var(--line3)',
-              color: 'var(--accent-soft)',
+              color: 'var(--t2)',
             }}
           >
             <Ic.Key />
-            <span className="m" style={{ fontSize: 11, letterSpacing: '.1em', textTransform: 'uppercase' }}>
+            <span className="m" style={{ fontSize: 12, letterSpacing: '.1em', textTransform: 'uppercase' }}>
               All projects
             </span>
           </button>
@@ -210,10 +212,9 @@ export function TopBar({
             <Logo size={desktop ? 24 : 22} />
             {(desktop || !inProject) && (
               <span
-                className="m"
-                style={{ fontSize: desktop ? 12 : 11, letterSpacing: desktop ? '.22em' : '.2em', color: 'var(--t2)' }}
+                style={{ fontSize: 14, fontWeight: 500 }}
               >
-                {inProject ? 'PROJECTS' : 'HECTOR'}
+                {inProject ? 'Projects' : 'Hector'}
               </span>
             )}
           </Link>
@@ -226,18 +227,6 @@ export function TopBar({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: desktop ? 8 : 2 }}>
-          {desktop && (
-            <a
-              className="btn btn-ico btn-bare"
-              href="https://t.me/erfjabs"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Telegram channel"
-              title="Telegram · @erfjabs"
-            >
-              <Ic.Telegram />
-            </a>
-          )}
           <ThemeToggle />
           {showRefresh && (
             <button className="btn btn-ico btn-bare" aria-label="Refresh" onClick={onRefresh} type="button">

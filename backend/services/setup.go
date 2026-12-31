@@ -1,0 +1,167 @@
+package services
+
+import (
+	"crypto/pbkdf2"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+
+	"hector/backend/config"
+)
+
+var (
+	ErrSetupClosed  = errors.New("this setup link is invalid or was already used")
+	ErrSetupInvalid = errors.New("a username and a password of at least 8 characters are required")
+)
+
+const (
+	pbkdf2Rounds  = 600_000
+	setupTokenLen = 64 // hex characters
+)
+
+// adminRecord is the admin account created through the one-time setup link.
+type adminRecord struct {
+	Username string `json:"username"`
+	Salt     []byte `json:"salt"`
+	Hash     []byte `json:"hash"`
+}
+
+var (
+	// adminMu also serializes hashing, so login floods can't use every core.
+	adminMu sync.Mutex
+	admin   *adminRecord
+)
+
+// dataPath puts a file next to the accounts file.
+func dataPath(name string) string {
+	return filepath.Join(filepath.Dir(config.Cfg.AccountsFile), name)
+}
+
+func hashPassword(password string, salt []byte) ([]byte, error) {
+	return pbkdf2.Key(sha256.New, password, salt, pbkdf2Rounds, 32)
+}
+
+// InitAdmin loads the admin account. When there is none (and no
+// ADMIN_PASSWORD), it makes sure a one-time setup token exists on disk.
+func InitAdmin() error {
+	adminMu.Lock()
+	defer adminMu.Unlock()
+
+	admin = nil
+	path := dataPath("admin.json")
+	raw, err := os.ReadFile(path)
+	switch {
+	case err == nil:
+		var rec adminRecord
+		if err := json.Unmarshal(raw, &rec); err != nil {
+			return fmt.Errorf("parse admin file %s: %w", path, err)
+		}
+		if rec.Username == "" || len(rec.Salt) == 0 || len(rec.Hash) == 0 {
+			return fmt.Errorf("admin file %s is incomplete", path)
+		}
+		admin = &rec
+	case !os.IsNotExist(err):
+		return fmt.Errorf("read admin file %s: %w", path, err)
+	}
+
+	tokenPath := dataPath("setup-token")
+	if loginConfigured() {
+		_ = os.Remove(tokenPath)
+		return nil
+	}
+	if readSetupToken() != "" {
+		return nil // keep a link that was already handed out valid across restarts
+	}
+	if err := os.MkdirAll(filepath.Dir(tokenPath), 0o700); err != nil {
+		return fmt.Errorf("create data dir: %w", err)
+	}
+	token := make([]byte, setupTokenLen/2)
+	if _, err := rand.Read(token); err != nil {
+		return err
+	}
+	if err := os.WriteFile(tokenPath, []byte(hex.EncodeToString(token)), 0o600); err != nil {
+		return fmt.Errorf("write setup token: %w", err)
+	}
+	return nil
+}
+
+func readSetupToken() string {
+	raw, _ := os.ReadFile(dataPath("setup-token"))
+	if token := strings.TrimSpace(string(raw)); len(token) == setupTokenLen {
+		return token
+	}
+	return ""
+}
+
+func loginConfigured() bool { return config.Cfg.AdminPassword != "" || admin != nil }
+
+// LoginConfigured reports whether an admin account exists.
+func LoginConfigured() bool {
+	adminMu.Lock()
+	defer adminMu.Unlock()
+	return loginConfigured()
+}
+
+// Setup creates the admin account with the one-time token and signs it in.
+func Setup(token, username, password string) (string, error) {
+	adminMu.Lock()
+	defer adminMu.Unlock()
+
+	want := readSetupToken()
+	if loginConfigured() || want == "" || subtle.ConstantTimeCompare([]byte(token), []byte(want)) != 1 {
+		return "", ErrSetupClosed
+	}
+	username = strings.TrimSpace(username)
+	if username == "" || len(password) < 8 {
+		return "", ErrSetupInvalid
+	}
+
+	rec := adminRecord{Username: username, Salt: make([]byte, 16)}
+	if _, err := rand.Read(rec.Salt); err != nil {
+		return "", err
+	}
+	var err error
+	if rec.Hash, err = hashPassword(password, rec.Salt); err != nil {
+		return "", err
+	}
+	data, err := json.Marshal(rec)
+	if err != nil {
+		return "", err
+	}
+	path := dataPath("admin.json")
+	if err := os.WriteFile(path+".tmp", data, 0o600); err != nil {
+		return "", fmt.Errorf("write admin file: %w", err)
+	}
+	if err := os.Rename(path+".tmp", path); err != nil {
+		return "", fmt.Errorf("replace admin file: %w", err)
+	}
+	admin = &rec
+	_ = os.Remove(dataPath("setup-token")) // already useless: loginConfigured() is true now
+	return newSession()
+}
+
+// checkCredentials verifies the admin. ADMIN_PASSWORD wins over the account
+// from setup, which also makes it the way back in after a lost password.
+func checkCredentials(username, password string) bool {
+	if config.Cfg.AdminPassword != "" {
+		userOK := subtle.ConstantTimeCompare([]byte(username), []byte(config.Cfg.AdminUsername)) == 1
+		passOK := subtle.ConstantTimeCompare([]byte(password), []byte(config.Cfg.AdminPassword)) == 1
+		return userOK && passOK
+	}
+	adminMu.Lock()
+	defer adminMu.Unlock()
+	if admin == nil {
+		return false
+	}
+	hash, err := hashPassword(password, admin.Salt)
+	userOK := subtle.ConstantTimeCompare([]byte(username), []byte(admin.Username)) == 1
+	return err == nil && subtle.ConstantTimeCompare(hash, admin.Hash) == 1 && userOK
+}

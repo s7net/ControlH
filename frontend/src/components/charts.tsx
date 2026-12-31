@@ -63,8 +63,8 @@ export function StretchBlocks({ series, picked = null, onPick }: { series: numbe
 /** "−25 MIN" / "−3 H" for column i of n sampled every stepS seconds. */
 export function agoLabel(i: number, n: number, stepS: number): string {
   const s = (n - 1 - i) * stepS
-  if (s <= 0) return 'NOW'
-  if (s < 3600) return `−${Math.round(s / 60)} MIN`
+  if (s <= 0) return 'Now'
+  if (s < 3600) return `−${Math.round(s / 60)} min`
   if (s < 86400 * 2) return `−${(s / 3600).toFixed(s < 36000 ? 1 : 0)} H`
   return `−${Math.round(s / 86400)} D`
 }
@@ -133,8 +133,8 @@ export function CpuBars({
         ))}
       </div>
       {children}
-      <span className="m t3" style={{ position: 'absolute', right: 0, top: -2, fontSize: 9.5, background: 'var(--bg)', paddingLeft: 4 }}>100</span>
-      <span className="m t3" style={{ position: 'absolute', right: 0, top: 'calc(50% - 6px)', fontSize: 9.5, background: 'var(--bg)', paddingLeft: 4 }}>50</span>
+      <span className="m t3" style={{ position: 'absolute', right: 0, top: -2, fontSize: 12, background: 'var(--bg)', paddingLeft: 4 }}>100</span>
+      <span className="m t3" style={{ position: 'absolute', right: 0, top: 'calc(50% - 6px)', fontSize: 12, background: 'var(--bg)', paddingLeft: 4 }}>50</span>
     </div>
   )
 }

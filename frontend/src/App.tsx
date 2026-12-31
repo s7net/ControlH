@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-
 import { ErrorBoundary } from './components/boundary'
 import { session } from './api'
 import SignIn from './screens/SignIn'
+import Setup from './screens/Setup'
 import Servers from './screens/Servers'
 import ServerDetail from './screens/ServerDetail'
 import Rescale from './screens/Rescale'
@@ -51,6 +52,7 @@ export default function App() {
     <ErrorBoundary resetKey={pathname}>
     <Routes>
       <Route path="/signin" element={session.get() ? <Navigate to="/" replace /> : <SignIn />} />
+      <Route path="/setup" element={<Setup />} />
       <Route
         path="/"
         element={

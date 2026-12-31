@@ -5,7 +5,6 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"hector/backend/config"
 	"hector/backend/services"
 )
 
@@ -33,6 +32,25 @@ func Login(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"token": token})
 }
 
+type setupRequest struct {
+	Token    string `json:"token"`
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+// Setup — POST /api/setup, public: creates the admin with the one-time token
+func Setup(c *fiber.Ctx) error {
+	var req setupRequest
+	if err := parseBody(c, &req); err != nil {
+		return fail(c, err)
+	}
+	token, err := services.Setup(req.Token, req.Username, req.Password)
+	if err != nil {
+		return fail(c, err)
+	}
+	return c.JSON(fiber.Map{"token": token})
+}
+
 // Me — GET /api/auth/me (reached only with a valid session)
 func Me(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"ok": true})
@@ -42,7 +60,7 @@ func Me(c *fiber.Ctx) error {
 func Health(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{
 		"ok":                true,
-		"loginConfigured":   config.Cfg.AdminPassword != "",
+		"loginConfigured":   services.LoginConfigured(),
 		"hetznerConfigured": services.Ready(),
 	})
 }

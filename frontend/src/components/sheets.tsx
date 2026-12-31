@@ -68,7 +68,8 @@ export function Overlay({
       display: 'flex',
       flexDirection: 'column',
       background: 'var(--card)',
-      borderTop: '1px solid var(--line3)',
+      borderRadius: '16px 16px 0 0',
+      boxShadow: 'var(--shadow)',
     }
   } else if (desktopKind === 'sheet') {
     panelStyle = {
@@ -80,7 +81,7 @@ export function Overlay({
       display: 'flex',
       flexDirection: 'column',
       background: 'var(--panel)',
-      borderLeft: '1px solid var(--line3)',
+      boxShadow: 'var(--shadow)',
     }
   } else {
     panelStyle = {
@@ -91,7 +92,8 @@ export function Overlay({
       display: 'flex',
       flexDirection: 'column',
       background: 'var(--card)',
-      border: '1px solid var(--line3)',
+      borderRadius: 12,
+      boxShadow: 'var(--shadow)',
     }
   }
 

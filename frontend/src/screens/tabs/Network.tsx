@@ -40,7 +40,7 @@ export default function Network({ detail, desktop, onChanged }: { detail: Server
   return (
     <>
       <section style={{ padding: `20px ${px}px 0` }}>
-        <Sec n="01" title="Public" />
+        <Sec title="Public" />
         <div className="card">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 6px 12px 14px', borderBottom: '1px solid var(--line)' }}>
             <span className="eb" style={{ width: 34 }}>IPv4</span>
@@ -64,7 +64,7 @@ export default function Network({ detail, desktop, onChanged }: { detail: Server
       </section>
 
       <section style={{ padding: `28px ${px}px 0` }}>
-        <Sec n="02" title="Reverse DNS" />
+        <Sec title="Reverse DNS" />
         <div className="card">
           {detail.rdns.map((row, i) => (
             <RdnsRow
@@ -78,29 +78,28 @@ export default function Network({ detail, desktop, onChanged }: { detail: Server
             />
           ))}
           {detail.rdns.length === 0 && (
-            <p className="m t3" style={{ fontSize: 11, padding: 14, margin: 0 }}>
+            <p className="m t3" style={{ fontSize: 12, padding: 14, margin: 0 }}>
               No public IP — nothing to point.
             </p>
           )}
         </div>
-        <p className="m t3" style={{ fontSize: 10.5, margin: '10px 0 0', lineHeight: 1.6 }}>
-          PTR RECORDS. LEAVE A FIELD EMPTY TO RESET IT TO THE HETZNER DEFAULT.
+        <p className="m t3" style={{ fontSize: 12, margin: '10px 0 0', lineHeight: 1.6 }}>
+          PTR records. Leave a field empty to reset it to the Hetzner default.
         </p>
       </section>
 
       <section style={{ padding: `28px ${px}px 40px` }}>
         <Sec
-          n="03"
           title="Floating IPs"
           right={
-            <Link to="/floating-ips" className="m" style={{ fontSize: 10.5, letterSpacing: '.12em', color: 'var(--accent-soft)' }}>
-              MANAGE ALL →
+            <Link to="/floating-ips" className="m" style={{ fontSize: 12, letterSpacing: '.12em', color: 'var(--accent-soft)' }}>
+              Manage all →
             </Link>
           }
         />
         <div className="card">
           {assignedFips.length === 0 ? (
-            <p className="m t3" style={{ fontSize: 11, padding: 14, margin: 0 }}>
+            <p className="m t3" style={{ fontSize: 12, padding: 14, margin: 0 }}>
               No Floating IPs assigned to this server.
             </p>
           ) : (
@@ -115,10 +114,10 @@ export default function Network({ detail, desktop, onChanged }: { detail: Server
                   borderBottom: i === assignedFips.length - 1 ? undefined : '1px solid var(--line)',
                 }}
               >
-                <Tag cls="tag">{f.type.toUpperCase()}</Tag>
+                <Tag cls="tag">{f.type.replace('ip', 'IP')}</Tag>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="m" style={{ fontSize: 14 }}>{f.ip}</div>
-                  {f.name && <div className="m t3" style={{ fontSize: 10.5, marginTop: 2 }}>{f.name}</div>}
+                  {f.name && <div className="m t3" style={{ fontSize: 12, marginTop: 2 }}>{f.name}</div>}
                 </div>
                 <button
                   type="button"
@@ -211,10 +210,10 @@ function RdnsRow({
         <button
           type="submit"
           className="m"
-          style={{ fontSize: 11, letterSpacing: '.12em', color: dirty ? 'var(--accent)' : 'var(--t4)', height: 44 }}
+          style={{ fontSize: 12, letterSpacing: '.12em', color: dirty ? 'var(--sel)' : 'var(--t4)', height: 44 }}
           disabled={!dirty || busy}
         >
-          SAVE
+          Save
         </button>
       </form>
     </div>

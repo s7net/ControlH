@@ -42,7 +42,7 @@ export function ConfirmDialog({
           confirm={
             <button
               type="button"
-              className={danger ? 'btn' : 'btn btn-red'}
+              className={danger ? 'btn' : 'btn btn-pri'}
               style={{ ...BTN, ...(danger ? { background: 'var(--danger)', borderColor: 'var(--danger)', color: '#FFFFFF' } : {}) }}
               onClick={() => {
                 onClose()

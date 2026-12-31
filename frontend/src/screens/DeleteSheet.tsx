@@ -44,12 +44,12 @@ export default function DeleteSheet({
   }, [open])
 
   const rows = [
-    { sq: 'sq sq-err', title: `Server and its ${detail.type.diskGb} GB disk`, sub: '', right: 'DELETED', tone: 'var(--accent-soft)' },
+    { sq: 'sq sq-err', title: `Server and its ${detail.type.diskGb} GB disk`, sub: '', right: 'Deleted', tone: 'var(--accent-soft)' },
     ...(detail.ipv4
-      ? [{ sq: 'sq sq-err', title: 'Primary IPv4', sub: `${detail.ipv4} · unless its auto-delete is off`, right: 'RELEASED', tone: 'var(--accent-soft)' }]
+      ? [{ sq: 'sq sq-err', title: 'Primary IPv4', sub: `${detail.ipv4} · unless its auto-delete is off`, right: 'Released', tone: 'var(--accent-soft)' }]
       : []),
     ...(detail.ipv6
-      ? [{ sq: 'sq sq-err', title: 'Primary IPv6', sub: `${detail.ipv6} · unless its auto-delete is off`, right: 'RELEASED', tone: 'var(--accent-soft)' }]
+      ? [{ sq: 'sq sq-err', title: 'Primary IPv6', sub: `${detail.ipv6} · unless its auto-delete is off`, right: 'Released', tone: 'var(--accent-soft)' }]
       : []),
     {
       sq: 'sq sq-off',
@@ -59,7 +59,7 @@ export default function DeleteSheet({
           ? 'Snapshots'
           : 'Counting snapshots…',
       sub: 'stay in the project · still billed',
-      right: 'KEPT',
+      right: 'Kept',
       tone: 'var(--t3)',
     },
   ]
@@ -82,7 +82,7 @@ export default function DeleteSheet({
     <Overlay open={open} onClose={onClose} kind={desktop ? 'dialog' : 'sheet'} label="Delete server">
       <div style={{ padding: '16px 16px 20px' }}>
         <div className="eb" style={{ color: 'var(--accent-soft)' }}>
-          DELETE SERVER · CAN'T BE UNDONE
+          Delete server · can't be undone
         </div>
         {/* exact name, exact case — the same string the field asks for */}
         <h2 className="m" style={{ margin: '8px 0 18px', fontSize: 24, fontWeight: 500, letterSpacing: '-0.01em', wordBreak: 'break-all' }}>
@@ -96,12 +96,12 @@ export default function DeleteSheet({
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: 'block', fontSize: 14, fontWeight: 600 }}>{row.title}</span>
                 {row.sub && (
-                  <span className="m t3" style={{ display: 'block', fontSize: 11, marginTop: 3 }}>
+                  <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 3 }}>
                     {row.sub}
                   </span>
                 )}
               </span>
-              <span className="m" style={{ fontSize: 10.5, letterSpacing: '.12em', color: row.tone, paddingTop: 2 }}>
+              <span className="m" style={{ fontSize: 12, letterSpacing: '.12em', color: row.tone, paddingTop: 2 }}>
                 {row.right}
               </span>
             </div>

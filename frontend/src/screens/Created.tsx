@@ -78,8 +78,8 @@ export default function Created() {
                 <span className="m" style={{ flex: 1, fontSize: 12 }}>
                   {a.command}
                 </span>
-                <span className="m" style={{ fontSize: 11, color: a.status === 'error' ? 'var(--accent-soft)' : a.status === 'running' ? 'var(--move)' : 'var(--t3)' }}>
-                  {a.status === 'success' ? `DONE · ${duration(a.durationS)}` : a.status === 'error' ? `FAILED · ${a.errorCode || 'error'}` : `${a.progress}%`}
+                <span className="m" style={{ fontSize: 12, color: a.status === 'error' ? 'var(--accent-soft)' : a.status === 'running' ? 'var(--move)' : 'var(--t3)' }}>
+                  {a.status === 'success' ? `Done · ${duration(a.durationS)}` : a.status === 'error' ? `Failed · ${a.errorCode || 'error'}` : `${a.progress}%`}
                 </span>
               </div>
               {a.status === 'running' && (
@@ -88,7 +88,7 @@ export default function Created() {
                 </div>
               )}
               {a.status === 'error' && (
-                <div className="m t3" style={{ fontSize: 11, margin: '6px 0 0 22px' }}>
+                <div className="m t3" style={{ fontSize: 12, margin: '6px 0 0 22px' }}>
                   {a.errorCode} · {a.errorMessage}
                 </div>
               )}
@@ -102,8 +102,8 @@ export default function Created() {
         <section style={{ padding: '20px 16px 0' }}>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
             <span className="sq sq-err" style={{ width: 7, height: 7 }} />
-            <span className="m" style={{ fontSize: 10.5, letterSpacing: '.14em', color: 'var(--accent-soft)', flex: 1 }}>ROOT PASSWORD</span>
-            <span className="m" style={{ fontSize: 10.5, letterSpacing: '.14em', color: 'var(--accent-soft)' }}>SHOWN ONCE</span>
+            <span className="m" style={{ fontSize: 12, letterSpacing: '.14em', color: 'var(--accent-soft)', flex: 1 }}>Root password</span>
+            <span className="m" style={{ fontSize: 12, letterSpacing: '.14em', color: 'var(--accent-soft)' }}>Shown once</span>
           </div>
           <div style={{ border: '1px solid var(--accent)', padding: 16, marginTop: 10 }}>
             <div className="m" style={{ fontSize: 15, lineHeight: 1.7, wordBreak: 'break-all' }}>
@@ -133,7 +133,7 @@ export default function Created() {
             Hetzner returns this only in the create response. Hector doesn't store it — save it now.
           </p>
           <label style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, cursor: 'pointer' }}>
-            <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} style={{ width: 20, height: 20, accentColor: 'var(--accent)', margin: 0 }} />
+            <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} style={{ width: 20, height: 20, accentColor: 'var(--sel)', margin: 0 }} />
             <span style={{ fontSize: 15, fontWeight: 600 }}>I've saved the password</span>
           </label>
         </section>
@@ -142,7 +142,7 @@ export default function Created() {
       <div className="dock" style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 520, bottom: 0, padding: '14px 16px 24px', background: 'var(--bg)', borderTop: '1px solid var(--line)', zIndex: 20 }}>
         <button
           type="button"
-          className={!rootPassword || saved ? 'btn btn-red' : 'btn btn-red btn-dis'}
+          className={!rootPassword || saved ? 'btn btn-pri' : 'btn btn-pri btn-dis'}
           style={{ width: '100%', height: 54, fontSize: 13 }}
           disabled={!!rootPassword && !saved}
           onClick={done}

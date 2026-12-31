@@ -233,7 +233,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 </span>
               )}
               {t.kind === 'success' && t.tag && (
-                <span className="m t3" style={{ fontSize: 11 }}>
+                <span className="m t3" style={{ fontSize: 12 }}>
                   {t.tag}
                 </span>
               )}
@@ -241,11 +241,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   className="m"
-                  style={{ fontSize: 11, letterSpacing: '.1em', color: 'var(--accent-soft)', height: 32 }}
+                  style={{ fontSize: 12, letterSpacing: '.1em', color: 'var(--accent-soft)', height: 32 }}
                   aria-expanded={t.expanded}
                   onClick={() => update(t.id, { expanded: !t.expanded })}
                 >
-                  {t.expanded ? 'LESS' : 'DETAILS'}
+                  {t.expanded ? 'Less' : 'Details'}
                 </button>
               )}
               <button
@@ -264,12 +264,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               </div>
             )}
             {t.kind === 'error' && t.detail && !t.expanded && (
-              <div className="m t3" style={{ fontSize: 11, margin: '4px 0 0 20px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div className="m t3" style={{ fontSize: 12, margin: '4px 0 0 20px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {t.detail}
               </div>
             )}
             {t.kind === 'error' && t.expanded && (
-              <div className="m t3" style={{ fontSize: 11, margin: '6px 0 0 20px', whiteSpace: 'pre-wrap' }}>
+              <div className="m t3" style={{ fontSize: 12, margin: '6px 0 0 20px', whiteSpace: 'pre-wrap' }}>
                 {t.detail}
               </div>
             )}

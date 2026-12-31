@@ -31,7 +31,7 @@ export default function NewServer() {
 
   const [loc, setLoc] = useState('')
   const [imageKey, setImageKey] = useState('')
-  const [tier, setTier] = useState<Tier>('REGULAR')
+  const [tier, setTier] = useState<Tier>('Regular')
   const [arch, setArch] = useState<'x86' | 'arm'>('x86')
   const [typeName, setTypeName] = useState('')
   const [sshKeys, setSshKeys] = useState<number[]>([])
@@ -157,13 +157,13 @@ export default function NewServer() {
     )
   }
 
-  const summary = `${selectedType?.name.toUpperCase() ?? '—'} · ${locCodeName} · ${(effectiveImage?.description || effectiveImage?.name || '—').toUpperCase()}`
+  const summary = `${selectedType?.name.toUpperCase() ?? '—'} · ${locCodeName} · ${(effectiveImage?.description || effectiveImage?.name || '—')}`
 
   // ---- shared sections --------------------------------------------------
 
   const locationSection = desktop ? (
     <section>
-      <SectionNo n="01" title="Location" />
+      <SectionNo title="Location" />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 8 }}>
         {catalog.locations.map((l) => {
           const on = l.name === location.name
@@ -172,12 +172,11 @@ export default function NewServer() {
               key={l.name}
               type="button"
               onClick={() => setLoc(l.name)}
-              style={{ position: 'relative', height: 92, padding: 12, textAlign: 'left', border: `1px solid ${on ? 'var(--accent)' : 'var(--line2)'}`, background: on ? 'var(--accent-dim)' : 'var(--bg)' }}
+              style={{ position: 'relative', height: 92, padding: 12, textAlign: 'left', border: `1px solid ${on ? 'var(--sel)' : 'var(--line2)'}`, background: on ? 'var(--sel-dim)' : 'var(--bg)' }}
             >
-              {on && <span style={{ position: 'absolute', right: 0, top: 0, width: 12, height: 12, background: 'var(--accent)' }} />}
               <span className="num" style={{ display: 'block', fontSize: 20 }}>{l.code}</span>
               <span className="t2" style={{ display: 'block', fontSize: 12, marginTop: 6 }}>{l.city}, {l.country}</span>
-              <span className="m t3" style={{ display: 'block', fontSize: 10, marginTop: 4 }}>{l.zone.toUpperCase()}</span>
+              <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>{l.zone}</span>
             </button>
           )
         })}
@@ -187,7 +186,7 @@ export default function NewServer() {
     <section style={{ padding: '32px 16px 0' }}>
       <div className="sec">
         <h2>
-          <i>01</i>Location
+          Location
         </h2>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
@@ -198,12 +197,11 @@ export default function NewServer() {
               key={l.name}
               type="button"
               onClick={() => setLoc(l.name)}
-              style={{ position: 'relative', height: 104, padding: 12, textAlign: 'left', border: `1px solid ${on ? 'var(--accent)' : 'var(--line2)'}`, background: on ? 'var(--accent-dim)' : 'var(--bg)' }}
+              style={{ position: 'relative', height: 104, padding: 12, textAlign: 'left', border: `1px solid ${on ? 'var(--sel)' : 'var(--line2)'}`, background: on ? 'var(--sel-dim)' : 'var(--bg)' }}
             >
-              {on && <span style={{ position: 'absolute', right: 0, top: 0, width: 12, height: 12, background: 'var(--accent)' }} />}
               <span className="num" style={{ display: 'block', fontSize: 22 }}>{l.code}</span>
               <span className="t2" style={{ display: 'block', fontSize: 13, marginTop: 6 }}>{l.city}, {l.country}</span>
-              <span className="m t3" style={{ display: 'block', fontSize: 10.5, marginTop: 4 }}>{l.zone.toUpperCase()}</span>
+              <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>{l.zone}</span>
             </button>
           )
         })}
@@ -216,13 +214,13 @@ export default function NewServer() {
   const typeSection = (
     <>
       <div className="grid1" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
-        {(['REGULAR', 'COST-OPT.', 'DEDICATED'] as Tier[]).map((t) => {
+        {(['Regular', 'Cost-opt.', 'Dedicated'] as Tier[]).map((t) => {
           const on = t === tier
           return (
             <button
               key={t}
               className="m"
-              style={{ height: 42, textAlign: 'center', fontSize: 11, letterSpacing: '.1em', background: on ? 'var(--fg)' : 'var(--bg)', color: on ? 'var(--bg)' : 'var(--t2)' }}
+              style={{ height: 42, textAlign: 'center', fontSize: 12, letterSpacing: '.1em', background: on ? 'var(--fg)' : 'var(--bg)', color: on ? 'var(--bg)' : 'var(--t2)' }}
               aria-pressed={on}
               onClick={() => {
                 setTier(t)
@@ -241,12 +239,12 @@ export default function NewServer() {
         <button className={arch === 'arm' ? 'chip chip-on' : 'chip'} style={{ height: 32 }} aria-pressed={arch === 'arm'} onClick={() => { setArch('arm'); setTypeName('') }}>
           Arm64
         </button>
-        <span className="m t3" style={{ marginLeft: 'auto', fontSize: 10, letterSpacing: '.06em' }}>
-          PRICE IN {locCodeName} · INCL. VAT
+        <span className="m t3" style={{ marginLeft: 'auto', fontSize: 12, letterSpacing: '.06em' }}>
+          Price in {locCodeName} · incl. VAT
         </span>
       </div>
       {desktop && (
-        <div className="eb" style={{ display: 'grid', gridTemplateColumns: '1fr 80px 80px 90px 110px 100px', padding: '0 12px 8px', borderBottom: '1px solid var(--line3)', fontSize: 10 }}>
+        <div className="eb" style={{ display: 'grid', gridTemplateColumns: '1fr 80px 80px 90px 110px 100px', padding: '0 12px 8px', borderBottom: '1px solid var(--line3)', fontSize: 12 }}>
           <span style={{ paddingLeft: 22 }}>Name</span>
           <span style={{ textAlign: 'right' }}>vCPU</span>
           <span style={{ textAlign: 'right' }}>RAM</span>
@@ -281,23 +279,23 @@ export default function NewServer() {
             <input
               type="checkbox"
               checked={sshKeys.includes(k.id)}
-              style={{ width: 20, height: 20, accentColor: 'var(--accent)', margin: 0 }}
+              style={{ width: 20, height: 20, accentColor: 'var(--sel)', margin: 0 }}
               onChange={(e) => setSshKeys((keys) => (e.target.checked ? [...keys, k.id] : keys.filter((id) => id !== k.id)))}
             />
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>{k.name}</span>
-              <span className="m t3" style={{ display: 'block', fontSize: 10.5, marginTop: 3 }}>{shortFp(k.fingerprint)}</span>
+              <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 3 }}>{shortFp(k.fingerprint)}</span>
             </span>
           </label>
         ))}
         {catalog.sshKeys.length === 0 && (
-          <p className="m t3" style={{ fontSize: 11, padding: 14 }}>
+          <p className="m t3" style={{ fontSize: 12, padding: 14 }}>
             No SSH keys in this project.
           </p>
         )}
       </div>
-      <div className="m t3" style={{ fontSize: 10.5, marginTop: 8, lineHeight: 1.5 }}>
-        NONE PICKED → HETZNER RETURNS A ROOT PASSWORD, SHOWN ONCE.
+      <div className="m t3" style={{ fontSize: 12, marginTop: 8, lineHeight: 1.5 }}>
+        None picked → Hetzner returns a root password, shown once.
       </div>
     </>
   )
@@ -336,7 +334,7 @@ export default function NewServer() {
       <div style={{ marginTop: 18, border: '1px solid var(--line2)' }}>
         <button type="button" style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', height: 52, padding: '0 14px' }} onClick={() => setShowCloudInit((v) => !v)}>
           <span style={{ flex: 1, fontSize: 15, fontWeight: 600 }}>Cloud-init user data</span>
-          <span className="m t3" style={{ fontSize: 11 }}>OPTIONAL</span>
+          <span className="m t3" style={{ fontSize: 12 }}>Optional</span>
           <span className="t3" style={{ transform: showCloudInit ? 'rotate(180deg)' : undefined, display: 'inline-flex' }}>
             <Ic.ChevronDown />
           </span>
@@ -398,7 +396,8 @@ export default function NewServer() {
             // scrolls, the build sheet (price + Create) stays in view
             height: 'min(90vh, 920px)',
             background: 'var(--panel)',
-            border: '1px solid var(--line3)',
+            borderRadius: 12,
+            boxShadow: 'var(--shadow)',
             zIndex: 40,
             display: 'flex',
             overflow: 'hidden',
@@ -409,19 +408,19 @@ export default function NewServer() {
             <div style={{ marginTop: 22, display: 'flex', flexDirection: 'column', gap: 26 }}>
               {locationSection}
               <section>
-                <SectionNo n="02" title="Image" />
+                <SectionNo title="Image" />
                 {imageSection}
               </section>
               <section>
-                <SectionNo n="03" title="Type" />
+                <SectionNo title="Type" />
                 {typeSection}
               </section>
               <section>
-                <SectionNo n="04" title="SSH keys" />
+                <SectionNo title="SSH keys" />
                 {sshSection}
               </section>
               <section>
-                <SectionNo n="05" title="Name" />
+                <SectionNo title="Name" />
                 {detailsSection}
               </section>
             </div>
@@ -440,16 +439,16 @@ export default function NewServer() {
             </div>
             {/* networking has no section in the desktop form — the toggles live here */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 0', borderBottom: '1px solid var(--line-row)' }}>
-              <span className="eb" style={{ fontSize: 10 }}>IPv4</span>
+              <span className="eb" style={{ fontSize: 12 }}>IPv4</span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span className="m t3" style={{ fontSize: 11 }}>{enableIpv4 ? 'NEW PRIMARY IP' : 'NONE'}</span>
+                <span className="m t3" style={{ fontSize: 12 }}>{enableIpv4 ? 'New primary IP' : 'None'}</span>
                 <Sw on={enableIpv4} label="Public IPv4" onToggle={() => setEnableIpv4((v) => !v)} />
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 0', borderBottom: '1px solid var(--line-row)' }}>
-              <span className="eb" style={{ fontSize: 10 }}>IPv6</span>
+              <span className="eb" style={{ fontSize: 12 }}>IPv6</span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span className="m t3" style={{ fontSize: 11 }}>{enableIpv6 ? 'NEW /64' : 'NONE'}</span>
+                <span className="m t3" style={{ fontSize: 12 }}>{enableIpv6 ? 'New /64' : 'None'}</span>
                 <Sw on={enableIpv6} label="Public IPv6" onToggle={() => setEnableIpv6((v) => !v)} />
               </span>
             </div>
@@ -467,8 +466,8 @@ export default function NewServer() {
             </div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
               <span style={{ fontSize: 14, fontWeight: 600 }}>Cloud-init</span>
-              <button type="button" className="m t3" style={{ fontSize: 11, letterSpacing: '.1em', display: 'inline-flex', alignItems: 'center', gap: 4, height: 32 }} onClick={() => setShowCloudInit((v) => !v)}>
-                {userData ? 'EDIT' : 'ADD'} <Ic.ChevronRight />
+              <button type="button" className="m t3" style={{ fontSize: 12, letterSpacing: '.1em', display: 'inline-flex', alignItems: 'center', gap: 4, height: 32 }} onClick={() => setShowCloudInit((v) => !v)}>
+                {userData ? 'Edit' : 'Add'} <Ic.ChevronRight />
               </button>
             </div>
             {showCloudInit && (
@@ -485,18 +484,18 @@ export default function NewServer() {
             <div style={{ marginTop: 26 }}>
               <div className="eb">Monthly · incl. VAT</div>
               <div className="d" style={{ fontSize: 44, marginTop: 8 }}>{euro(price, 2)}</div>
-              <div className="m t3" style={{ fontSize: 10.5, marginTop: 6, letterSpacing: '.06em' }}>
-                {euro(hourly, 4)} / HOUR · {enableIpv4 ? 'IPV4 BILLED SEPARATELY' : 'NO PUBLIC IPV4'}
+              <div className="m t3" style={{ fontSize: 12, marginTop: 6, letterSpacing: '.06em' }}>
+                {euro(hourly, 4)} / hour · {enableIpv4 ? 'IPv4 billed separately' : 'No public IPv4'}
               </div>
             </div>
             {missing && (
-              <div className="m t3" style={{ fontSize: 10.5, letterSpacing: '.06em', marginTop: 14 }}>
-                {missing.toUpperCase()}
+              <div className="m t3" style={{ fontSize: 12, letterSpacing: '.06em', marginTop: 14 }}>
+                {missing}
               </div>
             )}
             <button
               type="button"
-              className={ready ? 'btn btn-red' : 'btn btn-red btn-dis'}
+              className={ready ? 'btn btn-pri' : 'btn btn-pri btn-dis'}
               style={{ width: '100%', height: 52, marginTop: missing ? 8 : 18, fontSize: 13 }}
               disabled={!ready}
               onClick={create}
@@ -528,7 +527,7 @@ export default function NewServer() {
       <section style={{ padding: '32px 16px 0' }}>
         <div className="sec">
           <h2>
-            <i>02</i>Image
+            Image
           </h2>
         </div>
         {imageSection}
@@ -536,7 +535,7 @@ export default function NewServer() {
       <section style={{ padding: '32px 16px 0' }}>
         <div className="sec">
           <h2>
-            <i>03</i>Type
+            Type
           </h2>
         </div>
         {typeSection}
@@ -544,7 +543,7 @@ export default function NewServer() {
       <section style={{ padding: '32px 16px 0' }}>
         <div className="sec">
           <h2>
-            <i>04</i>Networking
+            Networking
           </h2>
         </div>
         <div className="card">
@@ -564,21 +563,21 @@ export default function NewServer() {
           </div>
         </div>
         {!hasPublicNet && (
-          <div className="m" style={{ fontSize: 10.5, color: 'var(--accent-soft)', marginTop: 8, lineHeight: 1.5 }}>
-            WITHOUT A PUBLIC IP THE SERVER NEEDS A PRIVATE NETWORK — NOT AVAILABLE HERE YET.
+          <div className="m" style={{ fontSize: 12, color: 'var(--accent-soft)', marginTop: 8, lineHeight: 1.5 }}>
+            Without a public IP the server needs a private network — not available here yet.
           </div>
         )}
       </section>
       <section style={{ padding: '32px 16px 130px' }}>
         <div className="sec">
           <h2>
-            <i>05</i>SSH keys
+            SSH keys
           </h2>
         </div>
         {sshSection}
         <div className="sec" style={{ marginTop: 32 }}>
           <h2>
-            <i>06</i>Details
+            Details
           </h2>
         </div>
         {detailsSection}
@@ -586,15 +585,15 @@ export default function NewServer() {
 
       <div className="dock" style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 520, bottom: 0, padding: '14px 16px 24px', background: 'var(--bg)', borderTop: '1px solid var(--line)', zIndex: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 12 }}>
-          <span className="m" style={{ fontSize: 11, letterSpacing: '.08em', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: missing ? 'var(--accent-soft)' : 'var(--t2)' }}>
-            {missing ? missing.toUpperCase() : summary}
+          <span className="m" style={{ fontSize: 12, letterSpacing: '.08em', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: missing ? 'var(--accent-soft)' : 'var(--t2)' }}>
+            {missing ? missing : summary}
           </span>
           <span className="num" style={{ fontSize: 18, flex: 'none' }}>
             {euro(price)}
             <span className="t3" style={{ fontSize: 12 }}>/mo</span>
           </span>
         </div>
-        <button type="button" className={ready ? 'btn btn-red' : 'btn btn-red btn-dis'} style={{ width: '100%', height: 54, fontSize: 13 }} disabled={!ready} onClick={create}>
+        <button type="button" className={ready ? 'btn btn-pri' : 'btn btn-pri btn-dis'} style={{ width: '100%', height: 54, fontSize: 13 }} disabled={!ready} onClick={create}>
           {busy ? 'Creating…' : 'Create server'}
         </button>
       </div>
@@ -604,11 +603,10 @@ export default function NewServer() {
 
 // ---- pieces ------------------------------------------------------------
 
-function SectionNo({ n, title }: { n: string; title: string }) {
+function SectionNo({ title }: { title: string }) {
   return (
     <div className="sec">
       <h2>
-        <i>{n}</i>
         {title}
       </h2>
     </div>
@@ -618,7 +616,7 @@ function SectionNo({ n, title }: { n: string; title: string }) {
 function SheetRow({ k, v }: { k: string; v: string }) {
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, padding: '10px 0', borderBottom: '1px solid var(--line-row)' }}>
-      <span className="eb" style={{ fontSize: 10, flex: 'none' }}>{k}</span>
+      <span className="eb" style={{ fontSize: 12, flex: 'none' }}>{k}</span>
       <span className="m" style={{ fontSize: 12, textAlign: 'right', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v}</span>
     </div>
   )
@@ -654,13 +652,13 @@ function TypeRow({
           width: '100%',
           height: 52,
           padding: '0 12px',
-          border: `1px solid ${on ? 'var(--accent)' : 'transparent'}`,
-          borderBottom: `1px solid ${on ? 'var(--accent)' : 'var(--line)'}`,
+          border: `1px solid ${on ? 'var(--sel)' : 'transparent'}`,
+          borderBottom: `1px solid ${on ? 'var(--sel)' : 'var(--line)'}`,
           opacity: available ? 1 : 0.4,
         }}
       >
         <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ width: 12, height: 12, background: on ? 'var(--accent)' : undefined, boxShadow: on ? undefined : 'inset 0 0 0 1.5px var(--ctrl2)' }} />
+          <span style={{ width: 12, height: 12, borderRadius: '50%', background: on ? 'var(--sel)' : undefined, boxShadow: on ? undefined : 'inset 0 0 0 1.5px var(--ctrl2)' }} />
           <span className="num" style={{ fontSize: 15 }}>{t.name.toUpperCase()}</span>
         </span>
         <span className="num" style={{ fontSize: 13, textAlign: 'right' }}>{t.cores}</span>
@@ -685,22 +683,22 @@ function TypeRow({
         width: '100%',
         minHeight: 64,
         padding: '10px 12px 10px 14px',
-        border: `1px solid ${on ? 'var(--accent)' : 'transparent'}`,
-        borderBottom: `1px solid ${on ? 'var(--accent)' : 'var(--line)'}`,
+        border: `1px solid ${on ? 'var(--sel)' : 'transparent'}`,
+        borderBottom: `1px solid ${on ? 'var(--sel)' : 'var(--line)'}`,
         opacity: available ? 1 : 0.4,
       }}
     >
-      <span style={{ width: 12, height: 12, flex: 'none', background: on ? 'var(--accent)' : undefined, boxShadow: on ? undefined : 'inset 0 0 0 1.5px var(--ctrl2)' }} />
+      <span style={{ width: 12, height: 12, flex: 'none', borderRadius: '50%', background: on ? 'var(--sel)' : undefined, boxShadow: on ? undefined : 'inset 0 0 0 1.5px var(--ctrl2)' }} />
       <span style={{ flex: 1, minWidth: 0 }}>
         <span className="num" style={{ display: 'block', fontSize: 16 }}>{t.name.toUpperCase()}</span>
-        <span className="m t3" style={{ display: 'block', fontSize: 11, marginTop: 3 }}>
+        <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 3 }}>
           {t.cores} vCPU · {Math.round(t.memoryGb)} GB · {t.diskGb} GB
         </span>
       </span>
       <span style={{ textAlign: 'right' }}>
         <span className="num" style={{ display: 'block', fontSize: 14 }}>{available ? euro(price?.monthly ?? 0) : '—'}</span>
-        <span className="m t3" style={{ display: 'block', fontSize: 10.5, marginTop: 3 }}>
-          {available ? `${euro(price?.hourly ?? 0, 4)}/h` : 'UNAVAILABLE HERE'}
+        <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 3 }}>
+          {available ? `${euro(price?.hourly ?? 0, 4)}/h` : 'Unavailable here'}
         </span>
       </span>
     </button>

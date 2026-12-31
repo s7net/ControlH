@@ -171,6 +171,9 @@ function normalizeMetrics(m: MetricsView): MetricsView {
 }
 
 export const API = {
+  health: () => api<{ loginConfigured: boolean }>('GET', '/api/health'),
+  setup: (token: string, username: string, password: string) =>
+    api<{ token: string }>('POST', '/api/setup', { token, username, password }),
   login: (username: string, password: string) =>
     api<{ token: string }>('POST', '/api/auth/login', { username, password }),
 

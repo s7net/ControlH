@@ -70,20 +70,20 @@ export function uptime(iso: string | null): string {
   const d = Math.floor(s / 86400)
   const h = Math.floor((s % 86400) / 3600)
   const m = Math.floor((s % 3600) / 60)
-  if (d > 0) return `${d}D ${String(h).padStart(2, '0')}H`
-  if (h > 0) return `${h}H ${String(m).padStart(2, '0')}M`
-  return `${m}M`
+  if (d > 0) return `${d}d ${h}h`
+  if (h > 0) return `${h}h ${m}m`
+  return `${m}m`
 }
 
-/** Server age for headers: "200D" / "5H" / "12M". */
+/** Server age for headers: "200d" / "5h" / "12m". */
 export function age(iso: string | null): string {
   if (!iso) return '—'
   const then = new Date(iso).getTime()
   if (Number.isNaN(then)) return '—'
   const s = Math.max(0, (Date.now() - then) / 1000)
-  if (s >= 86400) return `${Math.floor(s / 86400)}D`
-  if (s >= 3600) return `${Math.floor(s / 3600)}H`
-  return `${Math.max(1, Math.floor(s / 60))}M`
+  if (s >= 86400) return `${Math.floor(s / 86400)}d`
+  if (s >= 3600) return `${Math.floor(s / 3600)}h`
+  return `${Math.max(1, Math.floor(s / 60))}m`
 }
 
 export function duration(s: number): string {
@@ -175,9 +175,9 @@ export function flags(item: FleetItem): Flag[] {
   return out
 }
 
-/** "CPX22 · FSN1 · UBUNTU 24.04" */
+/** "CPX22 · FSN1 · Ubuntu 24.04" */
 export function metaLine(item: FleetItem): string {
-  return `${item.type.name} · ${item.location.code} · ${item.image}`.toUpperCase()
+  return `${item.type.name.toUpperCase()} · ${item.location.code} · ${item.image}`
 }
 
 export function specLine(item: FleetItem): string {
@@ -259,32 +259,32 @@ export function compact(v: number): string {
 /** Server type prefix → the human performance class ("REGULAR PERF."). */
 export function perfClass(category: string, typeName: string): string {
   const c = (category || '').toLowerCase()
-  if (c.includes('cost')) return 'COST-OPT.'
-  if (c.includes('dedicated')) return 'DEDICATED'
-  if (c.includes('regular')) return 'REGULAR PERF.'
+  if (c.includes('cost')) return 'Cost-opt.'
+  if (c.includes('dedicated')) return 'Dedicated'
+  if (c.includes('regular')) return 'Regular perf.'
   const n = typeName.toLowerCase()
-  if (n.startsWith('ccx')) return 'DEDICATED'
-  if (n.startsWith('cpx')) return 'REGULAR PERF.'
-  if (n.startsWith('cax') || n.startsWith('cx')) return 'COST-OPT.'
+  if (n.startsWith('ccx')) return 'Dedicated'
+  if (n.startsWith('cpx')) return 'Regular perf.'
+  if (n.startsWith('cax') || n.startsWith('cx')) return 'Cost-opt.'
   return ''
 }
 
-export type Tier = 'REGULAR' | 'COST-OPT.' | 'DEDICATED'
+export type Tier = 'Regular' | 'Cost-opt.' | 'Dedicated'
 
 /** Server type → tier tab, category first with a name-prefix fallback. */
 export function tierOf(t: { name: string; category?: string }): Tier | null {
   const c = (t.category || '').toLowerCase()
-  if (c.includes('cost')) return 'COST-OPT.'
-  if (c.includes('dedicated')) return 'DEDICATED'
-  if (c.includes('regular')) return 'REGULAR'
+  if (c.includes('cost')) return 'Cost-opt.'
+  if (c.includes('dedicated')) return 'Dedicated'
+  if (c.includes('regular')) return 'Regular'
   const n = t.name.toLowerCase()
-  if (n.startsWith('cpx')) return 'REGULAR'
-  if (n.startsWith('cax') || n.startsWith('cx')) return 'COST-OPT.'
-  if (n.startsWith('ccx')) return 'DEDICATED'
+  if (n.startsWith('cpx')) return 'Regular'
+  if (n.startsWith('cax') || n.startsWith('cx')) return 'Cost-opt.'
+  if (n.startsWith('ccx')) return 'Dedicated'
   return null
 }
 
 /** Server type prefix → the human performance class ("REGULAR PERF."). */
 export function storageLabel(storage: string): string {
-  return storage === 'local' ? 'LOCAL NVMe' : storage === 'network' ? 'NETWORK SSD' : storage.toUpperCase()
+  return storage === 'local' ? 'Local NVMe' : storage === 'network' ? 'Network SSD' : storage
 }

@@ -216,12 +216,6 @@ export const Ic = {
       <path d="M21 12H9" />
     </I>
   ),
-  Telegram: () => (
-    <I>
-      <path d="m22 2-7 20-4-9-9-4Z" />
-      <path d="M22 2 11 13" />
-    </I>
-  ),
   Sun: () => (
     <I>
       <circle cx="12" cy="12" r="5" />

@@ -3,7 +3,7 @@ import { byVersionDesc } from '../format'
 import type { Catalog } from '../types'
 
 export type Img = Catalog['images'][number]
-type Tab = 'SYSTEM' | 'APPS' | 'SNAPSHOTS'
+type Tab = 'System' | 'Apps' | 'Snapshots'
 
 /** What the API gets as `image`: the name, or the id for snapshots and
  *  backups (they have no name). */
@@ -27,7 +27,7 @@ export function defaultImage(images: Img[]): Img | undefined {
   )[0]
 }
 
-const tabOf = (img: Img): Tab => (img.type === 'system' ? 'SYSTEM' : img.type === 'app' ? 'APPS' : 'SNAPSHOTS')
+const tabOf = (img: Img): Tab => (img.type === 'system' ? 'System' : img.type === 'app' ? 'Apps' : 'Snapshots')
 
 /**
  * One image picker for New server and Rebuild. `images` must already be
@@ -46,7 +46,7 @@ export function ImagePicker({
   desktop: boolean
 }) {
   const selected = images.find((i) => imageRef(i) === value)
-  const [tab, setTab] = useState<Tab>(selected ? tabOf(selected) : 'SYSTEM')
+  const [tab, setTab] = useState<Tab>(selected ? tabOf(selected) : 'System')
   const inTab = useMemo(() => images.filter((i) => tabOf(i) === tab), [images, tab])
 
   const flavors = useMemo(() => {
@@ -66,7 +66,7 @@ export function ImagePicker({
   return (
     <div>
       <div className="grid1" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }} role="tablist" aria-label="Image kind">
-        {(['SYSTEM', 'APPS', 'SNAPSHOTS'] as Tab[]).map((t) => {
+        {(['System', 'Apps', 'Snapshots'] as Tab[]).map((t) => {
           const on = t === tab
           const n = images.filter((i) => tabOf(i) === t).length
           return (
@@ -76,7 +76,7 @@ export function ImagePicker({
               role="tab"
               aria-selected={on}
               className="m"
-              style={{ height: 40, textAlign: 'center', fontSize: 11, letterSpacing: '.1em', background: on ? 'var(--fg)' : 'var(--bg)', color: on ? 'var(--bg)' : 'var(--t2)' }}
+              style={{ height: 40, textAlign: 'center', fontSize: 12, letterSpacing: '.1em', background: on ? 'var(--fg)' : 'var(--bg)', color: on ? 'var(--bg)' : 'var(--t2)' }}
               onClick={() => setTab(t)}
             >
               {t} <span style={{ opacity: 0.5 }}>{n}</span>
@@ -85,7 +85,7 @@ export function ImagePicker({
         })}
       </div>
 
-      {tab === 'SYSTEM' && (
+      {tab === 'System' && (
         <>
           <div role="radiogroup" aria-label="Operating system" style={{ display: 'grid', gridTemplateColumns: `repeat(${desktop ? 4 : 3}, minmax(0, 1fr))`, gap: 6, marginTop: 10 }}>
             {flavors.map((f) => {
@@ -98,11 +98,10 @@ export function ImagePicker({
                   role="radio"
                   aria-checked={on}
                   onClick={() => onChange(imageRef(f.list[0]))}
-                  style={{ position: 'relative', height: 60, padding: '10px 12px', border: `1px solid ${on ? 'var(--accent)' : 'var(--line2)'}`, background: on ? 'var(--accent-dim)' : 'var(--bg)', textAlign: 'left' }}
+                  style={{ position: 'relative', height: 60, padding: '10px 12px', border: `1px solid ${on ? 'var(--sel)' : 'var(--line2)'}`, background: on ? 'var(--sel-dim)' : 'var(--bg)', textAlign: 'left' }}
                 >
-                  {on && <span style={{ position: 'absolute', right: 0, top: 0, width: 10, height: 10, background: 'var(--accent)' }} />}
                   <span style={{ display: 'block', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{flavorLabel(f.flavor)}</span>
-                  <span className="m" style={{ display: 'block', fontSize: 10.5, marginTop: 4, color: on ? 'var(--accent)' : 'var(--t3)' }}>
+                  <span className="m" style={{ display: 'block', fontSize: 12, marginTop: 4, color: on ? 'var(--sel)' : 'var(--t3)' }}>
                     {shown.osVersion || shown.name}
                     {f.list.length > 1 && !on ? ` · +${f.list.length - 1}` : ''}
                   </span>
@@ -112,7 +111,7 @@ export function ImagePicker({
           </div>
           {current && current.list.length > 1 && (
             <div style={{ marginTop: 10 }}>
-              <div className="eb" style={{ fontSize: 9.5, marginBottom: 6 }}>
+              <div className="eb" style={{ fontSize: 12, marginBottom: 6 }}>
                 {flavorLabel(current.flavor)} version
               </div>
               <div className="grid1" role="radiogroup" aria-label="Version" style={{ gridTemplateColumns: `repeat(${Math.min(current.list.length, desktop ? 6 : 4)}, minmax(0, 1fr))` }}>
@@ -138,13 +137,13 @@ export function ImagePicker({
         </>
       )}
 
-      {tab !== 'SYSTEM' && (
+      {tab !== 'System' && (
         // apps and snapshots use the same tiles as the OS grid
-        <div role="radiogroup" aria-label={tab === 'APPS' ? 'App image' : 'Snapshot'} style={{ display: 'grid', gridTemplateColumns: `repeat(${desktop ? 4 : 2}, minmax(0, 1fr))`, gap: 6, marginTop: 10 }}>
+        <div role="radiogroup" aria-label={tab === 'Apps' ? 'App image' : 'Snapshot'} style={{ display: 'grid', gridTemplateColumns: `repeat(${desktop ? 4 : 2}, minmax(0, 1fr))`, gap: 6, marginTop: 10 }}>
           {inTab.map((img) => {
             const on = imageRef(img) === value
             const base = img.osFlavor ? `${flavorLabel(img.osFlavor)} ${img.osVersion}`.trim() : ''
-            const sub = tab === 'APPS' ? base || img.name : [`#${img.id}`, base].filter(Boolean).join(' · ')
+            const sub = tab === 'Apps' ? base || img.name : [`#${img.id}`, base].filter(Boolean).join(' · ')
             return (
               <button
                 key={img.id}
@@ -153,21 +152,20 @@ export function ImagePicker({
                 aria-checked={on}
                 title={img.description || img.name}
                 onClick={() => onChange(imageRef(img))}
-                style={{ position: 'relative', height: 60, padding: '10px 12px', border: `1px solid ${on ? 'var(--accent)' : 'var(--line2)'}`, background: on ? 'var(--accent-dim)' : 'var(--bg)', textAlign: 'left', minWidth: 0 }}
+                style={{ position: 'relative', height: 60, padding: '10px 12px', border: `1px solid ${on ? 'var(--sel)' : 'var(--line2)'}`, background: on ? 'var(--sel-dim)' : 'var(--bg)', textAlign: 'left', minWidth: 0 }}
               >
-                {on && <span style={{ position: 'absolute', right: 0, top: 0, width: 10, height: 10, background: 'var(--accent)' }} />}
                 <span style={{ display: 'block', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {img.description || img.name || `#${img.id}`}
                 </span>
-                <span className="m" style={{ display: 'block', fontSize: 10.5, marginTop: 4, color: on ? 'var(--accent)' : 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <span className="m" style={{ display: 'block', fontSize: 12, marginTop: 4, color: on ? 'var(--sel)' : 'var(--t3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {sub}
                 </span>
               </button>
             )
           })}
           {inTab.length === 0 && (
-            <p className="m t3" style={{ fontSize: 11, padding: '14px 2px', margin: 0, gridColumn: '1 / -1' }}>
-              {tab === 'APPS' ? 'No app images for this architecture.' : 'No snapshots or backups for this architecture.'}
+            <p className="m t3" style={{ fontSize: 12, padding: '14px 2px', margin: 0, gridColumn: '1 / -1' }}>
+              {tab === 'Apps' ? 'No app images for this architecture.' : 'No snapshots or backups for this architecture.'}
             </p>
           )}
         </div>

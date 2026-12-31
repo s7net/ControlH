@@ -86,12 +86,12 @@ export default function ServerDetail() {
   }
 
   const shape = statusShape(detail.status)
-  const meta = `${detail.type.name.toUpperCase()} · ${detail.location.code}${detail.datacenter ? ` ${detail.datacenter.split('-')[1] ?? ''}` : ''} · ${detail.image.toUpperCase()} · ${detail.priceUnknown ? 'PRICE UNKNOWN' : `${euro(detail.price)}/MO`}`
+  const meta = `${detail.type.name.toUpperCase()} · ${detail.location.code}${detail.datacenter ? ` ${detail.datacenter.split('-')[1] ?? ''}` : ''} · ${detail.image} · ${detail.priceUnknown ? 'Price unknown' : `${euro(detail.price)}/mo`}`
   // "ON FOR" needs a start/reboot action in the recent history; the age
   // (created) is always known.
   const clock = [
-    detail.status === 'running' && detail.onSince ? `ON FOR ${uptime(detail.onSince)}` : '',
-    `AGE ${age(detail.created)}`,
+    detail.status === 'running' && detail.onSince ? `On for ${uptime(detail.onSince)}` : '',
+    `Age ${age(detail.created)}`,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -142,10 +142,10 @@ export default function ServerDetail() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span className={shape.sq} style={{ width: 12, height: 12 }} />
-                <span className="m" style={{ color: shape.running ? 'var(--run)' : shape.busy ? 'var(--move)' : 'var(--t3)', fontSize: 11, letterSpacing: '.14em' }}>
-                  {shape.label.toUpperCase()}
+                <span className="m" style={{ color: shape.running ? 'var(--run)' : shape.busy ? 'var(--move)' : 'var(--t3)', fontSize: 12, letterSpacing: '.14em' }}>
+                  {shape.label}
                 </span>
-                <span className="m t3" style={{ fontSize: 11 }}>
+                <span className="m t3" style={{ fontSize: 12 }}>
                   · {clock} · #{detail.id}
                 </span>
               </div>
@@ -162,7 +162,7 @@ export default function ServerDetail() {
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 8 }}>
               <div>
                 <h1 style={{ margin: 0, fontSize: 38, fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1 }}>{detail.name}</h1>
-                <div className="m t3" style={{ fontSize: 11.5, letterSpacing: '.06em', marginTop: 10 }}>
+                <div className="m t3" style={{ fontSize: 12, letterSpacing: '.06em', marginTop: 10 }}>
                   {meta}
                 </div>
               </div>
@@ -202,7 +202,7 @@ export default function ServerDetail() {
         <button type="button" className="btn btn-ico btn-bare" aria-label="Close" onClick={close}>
           <Ic.X />
         </button>
-        <span className="m t3" style={{ fontSize: 10.5, letterSpacing: '.1em' }}>#{detail.id}</span>
+        <span className="m t3" style={{ fontSize: 12, letterSpacing: '.1em' }}>#{detail.id}</span>
         <button type="button" className="btn btn-ico btn-line" aria-label="Power" onClick={() => setOverlay('power')}>
           <Ic.Power />
         </button>
@@ -210,15 +210,15 @@ export default function ServerDetail() {
       <div style={{ padding: '6px 16px 0' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span className={shape.sq} style={{ width: 12, height: 12 }} />
-          <span className="m" style={{ color: shape.running ? 'var(--run)' : shape.busy ? 'var(--move)' : 'var(--t3)', fontSize: 11, letterSpacing: '.14em' }}>
-            {shape.label.toUpperCase()}
+          <span className="m" style={{ color: shape.running ? 'var(--run)' : shape.busy ? 'var(--move)' : 'var(--t3)', fontSize: 12, letterSpacing: '.14em' }}>
+            {shape.label}
           </span>
-          <span className="m t3" style={{ fontSize: 11, letterSpacing: '.06em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <span className="m t3" style={{ fontSize: 12, letterSpacing: '.06em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             · {clock}
           </span>
         </div>
         <h1 style={{ margin: '10px 0 0', fontSize: 30, fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1.05 }}>{detail.name}</h1>
-        <div className="m t3" style={{ fontSize: 11.5, letterSpacing: '.06em', marginTop: 8 }}>
+        <div className="m t3" style={{ fontSize: 12, letterSpacing: '.06em', marginTop: 8 }}>
           {meta}
         </div>
       </div>

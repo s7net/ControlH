@@ -22,12 +22,12 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey: st
         <div style={{ border: '1px solid var(--accent-line)', padding: 16 }}>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
             <span className="sq sq-err" />
-            <span className="m" style={{ fontSize: 11, letterSpacing: '.14em', color: 'var(--accent-soft)' }}>
-              UI ERROR
+            <span className="m" style={{ fontSize: 12, letterSpacing: '.14em', color: 'var(--accent-soft)' }}>
+              Something went wrong
             </span>
           </div>
           <p style={{ fontSize: 18, fontWeight: 600, margin: '12px 0 0', lineHeight: 1.3 }}>This screen failed to render.</p>
-          <p className="m t3" style={{ fontSize: 11.5, lineHeight: 1.5, margin: '8px 0 0', wordBreak: 'break-word' }}>
+          <p className="m t3" style={{ fontSize: 12, lineHeight: 1.5, margin: '8px 0 0', wordBreak: 'break-word' }}>
             {this.state.error.message}
           </p>
           <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>

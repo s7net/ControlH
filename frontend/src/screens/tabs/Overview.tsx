@@ -35,33 +35,32 @@ export default function Overview({ detail, desktop, m }: { detail: ServerDetail;
       <>
         <section style={{ padding: '22px 28px 0' }}>
           <Sec
-            n="01"
             title={`CPU · ${range === '24H' ? '24 h' : '60 min'} · ÷ ${detail.type.cores} cores`}
             right={
-              <span className="m t3" style={{ fontSize: 10.5 }}>
-                NOW <span style={{ color: 'var(--fg)' }}>{Math.round(cpuNow)}%</span> · AVG{' '}
-                <span style={{ color: 'var(--fg)' }}>{Math.round(cpuAvg)}%</span> · PEAK{' '}
+              <span className="m t3" style={{ fontSize: 12 }}>
+                Now <span style={{ color: 'var(--fg)' }}>{Math.round(cpuNow)}%</span> · Avg{' '}
+                <span style={{ color: 'var(--fg)' }}>{Math.round(cpuAvg)}%</span> · Peak{' '}
                 <span style={{ color: 'var(--accent)' }}>{Math.round(cpuPeak)}%</span>
               </span>
             }
           />
-          <CpuChart series={cpuSeries} avg={cpuAvg} height={128} stepS={stepS} axis={range === '24H' ? ['−24 H', '−16', '−8', 'NOW'] : ['−60', '−30', 'NOW']} />
+          <CpuChart series={cpuSeries} avg={cpuAvg} height={128} stepS={stepS} axis={range === '24H' ? ['−24 h', '−16', '−8', 'Now'] : ['−60', '−30', 'Now']} />
         </section>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 20, padding: '24px 28px 0' }}>
           <div>
-            <Sec n="02" title="Hardware" />
+            <Sec title="Hardware" />
             <div className="grid1" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
               <HwCell label="vCPU" value={String(detail.type.cores)} />
               <HwCell label="Memory" value={`${Math.round(detail.type.memoryGb)} GB`} />
               <HwCell label="Disk" value={`${detail.type.diskGb} GB`} />
             </div>
-            <div className="m t3" style={{ fontSize: 10.5, marginTop: 8 }}>
-              {detail.type.cpuType.toUpperCase()} · {detail.type.arch.toUpperCase()} · {storageLabel(detail.type.storage)} · {(detail.datacenter || detail.location.code).toUpperCase()}
+            <div className="m t3" style={{ fontSize: 12, marginTop: 8 }}>
+              {detail.type.cpuType} · {detail.type.arch} · {storageLabel(detail.type.storage)} · {(detail.datacenter || detail.location.code).toUpperCase()}
             </div>
           </div>
           <div>
-            <Sec n="03" title="Traffic · this period" right={<span className="m t3" style={{ fontSize: 10.5 }}>IN {tb(detail.traffic.inBytes)} TB</span>} />
+            <Sec title="Traffic · this period" right={<span className="m t3" style={{ fontSize: 12 }}>In {tb(detail.traffic.inBytes)} TB</span>} />
             <div className="num" style={{ fontSize: 26 }}>
               {tb(detail.traffic.outBytes)}
               <span className="t3" style={{ fontSize: 14 }}> / {tb(detail.traffic.includedBytes)} TB out</span>
@@ -73,13 +72,13 @@ export default function Overview({ detail, desktop, m }: { detail: ServerDetail;
         </div>
 
         <section style={{ padding: '24px 28px 0' }}>
-          <Sec n="04" title="Signals" />
+          <Sec title="Signals" />
           <div className="grid1" style={{ gridTemplateColumns: 'repeat(8, minmax(0, 1fr))' }}>
             {signals.map((s) => (
               <div key={s.label} style={{ padding: 12, height: 92, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                 <span className="t2">{s.icon}</span>
                 <span>
-                  <span className="eb" style={{ fontSize: 9, display: 'block' }}>{s.label}</span>
+                  <span className="eb" style={{ fontSize: 12, display: 'block' }}>{s.label}</span>
                   <span style={{ fontSize: 13, fontWeight: 600, color: s.tone }}>{s.value}</span>
                 </span>
               </div>
@@ -89,17 +88,17 @@ export default function Overview({ detail, desktop, m }: { detail: ServerDetail;
 
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 20, padding: '24px 28px 0' }}>
           <div>
-            <Sec n="05" title="Addresses" />
+            <Sec title="Addresses" />
             <div className="card">
               <AddrRow label="IPv4" value={detail.ipv4 || '—'} sub={detail.rdns.find((r) => r.family === 'IPv4')?.dnsPtr || (detail.ipv4 ? 'NO rDNS' : 'NO IPv4')} />
               <AddrRow label="IPv6" value={detail.ipv6 || '—'} sub={detail.rdns.find((r) => r.family === 'IPv6')?.dnsPtr || (detail.ipv6 ? 'NO rDNS' : 'NO IPv6')} last />
             </div>
           </div>
           <div>
-            <Sec n="06" title="Latest actions" right={<span className="src">{detail.actionsTotal} total</span>} />
+            <Sec title="Latest actions" right={<span className="src">{detail.actionsTotal} total</span>} />
             <div className="card">
               {detail.actions.length === 0 && (
-                <p className="m t3" style={{ fontSize: 11, padding: '0 12px', margin: 0, height: 52, display: 'flex', alignItems: 'center' }}>
+                <p className="m t3" style={{ fontSize: 12, padding: '0 12px', margin: 0, height: 52, display: 'flex', alignItems: 'center' }}>
                   No actions recorded yet.
                 </p>
               )}
@@ -107,9 +106,9 @@ export default function Overview({ detail, desktop, m }: { detail: ServerDetail;
                 <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 12px', height: 52, borderBottom: '1px solid var(--line)' }}>
                   <span className={a.status === 'error' ? 'sq sq-err' : a.status === 'running' ? 'sq sq-move' : 'sq sq-run'} style={{ width: 8, height: 8 }} />
                   <span style={{ flex: 1, fontSize: 13 }}>
-                    {commandLabel(a.command)} <span className="m t3" style={{ fontSize: 10.5 }}>· {duration(a.durationS)}</span>
+                    {commandLabel(a.command)} <span className="m t3" style={{ fontSize: 12 }}>· {duration(a.durationS)}</span>
                   </span>
-                  <span className="m t3" style={{ fontSize: 10.5 }}>{ago(a.started)}</span>
+                  <span className="m t3" style={{ fontSize: 12 }}>{ago(a.started)}</span>
                 </div>
               ))}
             </div>
@@ -124,18 +123,18 @@ export default function Overview({ detail, desktop, m }: { detail: ServerDetail;
   return (
     <>
       <section style={{ padding: '20px 16px 0' }}>
-        <Sec n="01" title="Now" />
+        <Sec title="Now" />
         <div className="grid1" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
           <div style={{ gridColumn: 'span 2', padding: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <span className="eb">CPU · ÷ {detail.type.cores} cores</span>
-              <span className="m t3" style={{ fontSize: 10.5 }}>
+              <span className="m t3" style={{ fontSize: 12 }}>
                 {pickedOn ? (
                   <span style={{ color: 'var(--fg)' }}>
                     {agoLabel(origIndex(picked), cpuSeries.length, stepS)} · {cols[picked].toFixed(1)}%
                   </span>
                 ) : (
-                  `AVG ${Math.round(cpuAvg)}% · PEAK ${Math.round(cpuPeak)}%`
+                  `Avg ${Math.round(cpuAvg)}% · Peak ${Math.round(cpuPeak)}%`
                 )}
               </span>
             </div>
@@ -148,10 +147,10 @@ export default function Overview({ detail, desktop, m }: { detail: ServerDetail;
                 <StretchBlocks series={cols} picked={pickedOn ? picked : null} onPick={(i) => setPicked(i === picked ? null : i)} />
               </div>
             </div>
-            <div className="m t3" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, marginTop: 8, paddingLeft: 74 }}>
+            <div className="m t3" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginTop: 8, paddingLeft: 74 }}>
               <span>−60</span>
               <span>−30</span>
-              <span>NOW</span>
+              <span>Now</span>
             </div>
           </div>
           <div style={{ padding: 14 }}>
@@ -161,7 +160,7 @@ export default function Overview({ detail, desktop, m }: { detail: ServerDetail;
               <span className="t3"> / </span>
               {diskWrite.toFixed(1)}
             </div>
-            <div className="m t3" style={{ fontSize: 10.5, marginTop: 4 }}>
+            <div className="m t3" style={{ fontSize: 12, marginTop: 4 }}>
               MB/s · {Math.round((m?.disk.iopsRead ?? 0) + (m?.disk.iopsWrite ?? 0))} IOPS
             </div>
           </div>
@@ -172,7 +171,7 @@ export default function Overview({ detail, desktop, m }: { detail: ServerDetail;
               <span className="t3"> / </span>
               {netOut.toFixed(1)}
             </div>
-            <div className="m t3" style={{ fontSize: 10.5, marginTop: 4 }}>
+            <div className="m t3" style={{ fontSize: 12, marginTop: 4 }}>
               Mbit/s · {compact((m?.net.ppsIn ?? 0) + (m?.net.ppsOut ?? 0))} pps
             </div>
           </div>
@@ -180,43 +179,43 @@ export default function Overview({ detail, desktop, m }: { detail: ServerDetail;
       </section>
 
       <section style={{ padding: '28px 16px 0' }}>
-        <Sec n="02" title="Hardware" />
+        <Sec title="Hardware" />
         <div className="grid1" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
-          <HW label="vCPU" value={String(detail.type.cores)} sub={`${detail.type.cpuType.toUpperCase()} · ${detail.type.arch}`} />
+          <HW label="vCPU" value={String(detail.type.cores)} sub={`${detail.type.cpuType} · ${detail.type.arch}`} />
           <HW label="Memory" value={`${Math.round(detail.type.memoryGb)}`} unit="GB" sub="RAM" />
-          <HW label="Disk" value={String(detail.type.diskGb)} unit="GB" sub={storageLabel(detail.type.storage).toUpperCase()} />
+          <HW label="Disk" value={String(detail.type.diskGb)} unit="GB" sub={storageLabel(detail.type.storage)} />
           <HW label="Type" value={detail.type.name.toUpperCase()} small sub={perfClass(detail.type.category, detail.type.name)} />
-          <HW label="Image" value={detail.image.replace(/ [0-9.]+$/, '')} text sub="SYSTEM" suffix={detail.image.match(/[0-9.]+$/)?.[0]} />
-          <HW label="Location" value={detail.location.code} small sub={`${detail.location.city.toUpperCase()} · ${detail.location.country}`} />
+          <HW label="Image" value={detail.image.replace(/ [0-9.]+$/, '')} text sub="System" suffix={detail.image.match(/[0-9.]+$/)?.[0]} />
+          <HW label="Location" value={detail.location.code} small sub={`${detail.location.city} · ${detail.location.country}`} />
         </div>
       </section>
 
       <section style={{ padding: '28px 16px 0' }}>
-        <Sec n="03" title="Traffic · this period" />
+        <Sec title="Traffic · this period" />
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
           <span className="num" style={{ fontSize: 34 }}>
             {tb(detail.traffic.outBytes)}
             <span className="t3" style={{ fontSize: 16 }}> / {tb(detail.traffic.includedBytes)} TB out</span>
           </span>
-          <span className="m t3" style={{ fontSize: 11 }}>{(frac * 100).toFixed(1)}%</span>
+          <span className="m t3" style={{ fontSize: 12 }}>{(frac * 100).toFixed(1)}%</span>
         </div>
         <div style={{ marginTop: 12 }}>
           <BigMeter frac={frac} />
         </div>
-        <div className="m t3" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, marginTop: 8 }}>
-          <span>1 CELL = {tb(detail.traffic.includedBytes / 20)} TB</span>
-          <span>IN {tb(detail.traffic.inBytes)} TB · NOT BILLED</span>
+        <div className="m t3" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginTop: 8 }}>
+          <span>1 cell = {tb(detail.traffic.includedBytes / 20)} TB</span>
+          <span>In {tb(detail.traffic.inBytes)} TB · not billed</span>
         </div>
       </section>
 
       <section style={{ padding: '28px 16px 0' }}>
-        <Sec n="04" title="Signals" />
+        <Sec title="Signals" />
         <div className="grid1" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
           {signals.map((s) => (
             <div key={s.label} style={{ padding: '10px 8px 10px 10px', height: 88, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <span className="t2">{s.icon}</span>
               <span>
-                <span className="eb" style={{ fontSize: 9, display: 'block' }}>{s.label}</span>
+                <span className="eb" style={{ fontSize: 12, display: 'block' }}>{s.label}</span>
                 <span style={{ fontSize: 13, fontWeight: 600, color: s.tone }}>{s.value}</span>
               </span>
             </div>
@@ -225,7 +224,7 @@ export default function Overview({ detail, desktop, m }: { detail: ServerDetail;
       </section>
 
       <section style={{ padding: '28px 16px 0' }}>
-        <Sec n="05" title="Addresses" />
+        <Sec title="Addresses" />
         <div className="card">
           <AddrRow label="IPv4" value={detail.ipv4 || '—'} sub={detail.rdns.find((r) => r.family === 'IPv4')?.dnsPtr || (detail.ipv4 ? 'NO rDNS' : 'NO IPv4')} />
           <AddrRow label="IPv6" value={detail.ipv6 || '—'} sub={detail.rdns.find((r) => r.family === 'IPv6')?.dnsPtr || (detail.ipv6 ? 'NO rDNS' : 'NO IPv6')} last />
@@ -242,7 +241,7 @@ export default function Overview({ detail, desktop, m }: { detail: ServerDetail;
 function HwCell({ label, value }: { label: string; value: string }) {
   return (
     <div style={{ padding: '10px 12px', height: 70 }}>
-      <span className="eb" style={{ fontSize: 9 }}>{label}</span>
+      <span className="eb" style={{ fontSize: 12 }}>{label}</span>
       <span className="num" style={{ display: 'block', fontSize: 22, marginTop: 6 }}>{value}</span>
     </div>
   )
@@ -281,7 +280,7 @@ function HW({
             {unit && <span className="t3" style={{ fontSize: 14 }}> {unit}</span>}
           </span>
         )}
-        <span className="m t3" style={{ fontSize: 10 }}>{sub}</span>
+        <span className="m t3" style={{ fontSize: 12 }}>{sub}</span>
       </span>
     </div>
   )
@@ -305,10 +304,10 @@ function AddrRow({ label, value, sub, last }: { label: string; value: string; su
         {/* one fixed line in both states: a long PTR or "COPIED" never resizes the row */}
         <span
           className="m"
-          style={{ display: 'block', fontSize: 10.5, lineHeight: '14px', height: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: copied ? 'var(--run)' : 'var(--t3)' }}
+          style={{ display: 'block', fontSize: 12, lineHeight: '14px', height: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: copied ? 'var(--run)' : 'var(--t3)' }}
           title={sub}
         >
-          {copied ? 'COPIED' : sub}
+          {copied ? 'Copied' : sub}
         </span>
       </span>
       {copyable && (
@@ -342,13 +341,13 @@ function CpuChart({ series, avg, height, axis, stepS }: { series: number[]; avg:
       <CpuBars series={series} height={height} picked={on ? picked : null} onPick={setPicked}>
         <AvgLine value={avg} />
       </CpuBars>
-      <div className="m t3" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, marginTop: 6 }}>
+      <div className="m t3" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginTop: 6 }}>
         {axis.map((a) => (
           <span key={a}>{a}</span>
         ))}
       </div>
-      <div className="m" style={{ fontSize: 11, height: 16, marginTop: 6, color: on ? 'var(--fg)' : 'var(--t4)' }}>
-        {on ? `${agoLabel(picked, series.length, stepS)} · CPU ${series[picked].toFixed(1)}%` : 'HOVER A BAR TO READ IT'}
+      <div className="m" style={{ fontSize: 12, height: 16, marginTop: 6, color: on ? 'var(--fg)' : 'var(--t4)' }}>
+        {on ? `${agoLabel(picked, series.length, stepS)} · CPU ${series[picked].toFixed(1)}%` : 'Hover a bar to read it'}
       </div>
     </>
   )
@@ -397,11 +396,10 @@ function Lifecycle({ detail }: { detail: ServerDetail }) {
 
   const startLabel = new Date(detail.created)
     .toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
-    .toUpperCase()
 
   return (
     <section style={{ padding: '28px 16px 40px' }}>
-      <Sec n="06" title="Lifecycle" />
+      <Sec title="Lifecycle" />
       {/* One hit surface for the whole ruler: a tap picks the NEAREST mark.
           (Per-mark buttons overlapped — the picked one sat on top and ate
           the taps meant for its neighbours.) Tapping a cluster again cycles
@@ -456,15 +454,15 @@ function Lifecycle({ detail }: { detail: ServerDetail }) {
             />
           )
         })}
-        <span className="m t3" style={{ position: 'absolute', left: 0, top: 38, fontSize: 10 }}>{startLabel}</span>
-        <span className="m t3" style={{ position: 'absolute', right: 0, top: 38, fontSize: 10 }}>
-          NOW · {Math.floor(span / 86400000)} D
+        <span className="m t3" style={{ position: 'absolute', left: 0, top: 38, fontSize: 12 }}>{startLabel}</span>
+        <span className="m t3" style={{ position: 'absolute', right: 0, top: 38, fontSize: 12 }}>
+          Now · {Math.floor(span / 86400000)} d
         </span>
       </div>
-      <div className="m" style={{ fontSize: 11, marginTop: 8, height: 16, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: pickedAction ? 'var(--fg)' : 'var(--t4)' }}>
+      <div className="m" style={{ fontSize: 12, marginTop: 8, height: 16, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: pickedAction ? 'var(--fg)' : 'var(--t4)' }}>
         {pickedAction
-          ? `${commandLabel(pickedAction.command).toUpperCase()} · ${pickedAction.status === 'error' ? `FAILED · ${pickedAction.errorCode || 'error'}` : duration(pickedAction.durationS)} · ${ago(pickedAction.started).toUpperCase()}`
-          : 'TAP A MARK TO SEE THE ACTION'}
+          ? `${commandLabel(pickedAction.command)} · ${pickedAction.status === 'error' ? `Failed · ${pickedAction.errorCode || 'error'}` : duration(pickedAction.durationS)} · ${ago(pickedAction.started).toUpperCase()}`
+          : 'Tap a mark to see the action'}
       </div>
       <div className="card" style={{ marginTop: 10 }}>
         {shown.map((a) => (
@@ -477,25 +475,25 @@ function Lifecycle({ detail }: { detail: ServerDetail }) {
             <span className={a.status === 'error' ? 'sq sq-err' : a.status === 'running' ? 'sq sq-move' : 'sq sq-run'} />
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ fontSize: 14, fontWeight: 500, display: 'block' }}>{commandLabel(a.command)}</span>
-              <span className="m t3" style={{ fontSize: 10.5 }}>
+              <span className="m t3" style={{ fontSize: 12 }}>
                 {a.status === 'error' ? `${a.command} · failed · ${a.errorCode || 'error'}` : `${a.command} · ${duration(a.durationS)}`}
               </span>
             </span>
-            <span className="m t3" style={{ fontSize: 11, textAlign: 'right' }}>{ago(a.started)}</span>
+            <span className="m t3" style={{ fontSize: 12, textAlign: 'right' }}>{ago(a.started)}</span>
           </button>
         ))}
         {actions.length > 5 && !all && (
           <button
             type="button"
             className="m t2"
-            style={{ width: '100%', height: 44, fontSize: 11, letterSpacing: '.12em', textAlign: 'center' }}
+            style={{ width: '100%', height: 44, fontSize: 12, letterSpacing: '.12em', textAlign: 'center' }}
             onClick={() => setAll(true)}
           >
-            SHOW {actions.length} LATEST{detail.actionsTotal > actions.length ? ` OF ${detail.actionsTotal}` : ''}
+            Show {actions.length} latest{detail.actionsTotal > actions.length ? ` of ${detail.actionsTotal}` : ''}
           </button>
         )}
         {actions.length === 0 && (
-          <p className="m t3" style={{ fontSize: 11, padding: 14, margin: 0 }}>
+          <p className="m t3" style={{ fontSize: 12, padding: 14, margin: 0 }}>
             No actions recorded yet.
           </p>
         )}

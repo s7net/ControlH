@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { API, ApiError, session } from '../api'
 import { Ic } from '../icons'
@@ -13,6 +13,12 @@ export default function SignIn() {
   const [reveal, setReveal] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  const [needsSetup, setNeedsSetup] = useState(false)
+
+  useEffect(() => {
+    API.health().then((h) => setNeedsSetup(!h.loginConfigured), () => {})
+  }, [])
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -46,8 +52,8 @@ export default function SignIn() {
         <h1 className="d" style={{ margin: '26px 0 0', fontSize: 50 }}>
           Hector
         </h1>
-        <p className="m t3" style={{ fontSize: 11, letterSpacing: '.12em', margin: '16px 0 0' }}>
-          SERVER PANEL · SINGLE ADMIN
+        <p className="t2" style={{ fontSize: 12, letterSpacing: '.12em', margin: '16px 0 0' }}>
+          Sign in to manage your Hetzner projects.
         </p>
       </div>
 
@@ -89,8 +95,14 @@ export default function SignIn() {
           </button>
         </div>
 
+        {needsSetup && (
+          <p className="t2" style={{ fontSize: 13, lineHeight: 1.5, margin: '12px 0 0' }}>
+            This panel has no login yet. Run <span className="m">hector setup</span> on your server and open the link it shows.
+          </p>
+        )}
+
         {error && (
-          <div role="alert" className="m" style={{ fontSize: 11, color: 'var(--accent-soft)', marginTop: 8, display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div role="alert" className="m" style={{ fontSize: 12, color: 'var(--accent-soft)', marginTop: 8, display: 'flex', gap: 8, alignItems: 'center' }}>
             <span className="sq sq-err" style={{ width: 7, height: 7 }} />
             {error}
           </div>
@@ -98,22 +110,12 @@ export default function SignIn() {
 
         <button
           type="submit"
-          className={busy || !username.trim() || !password ? 'btn btn-red btn-dis' : 'btn btn-red'}
+          className={busy || !username.trim() || !password ? 'btn btn-pri btn-dis' : 'btn btn-pri'}
           style={{ width: '100%', height: 54, fontSize: 13, marginTop: 22 }}
           disabled={busy || !username.trim() || !password}
         >
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
-        <a
-          href="https://t.me/erfjabs"
-          target="_blank"
-          rel="noreferrer"
-          className="src"
-          style={{ marginTop: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
-        >
-          <Ic.Telegram />
-          @erfjabs
-        </a>
       </form>
     </div>
   )

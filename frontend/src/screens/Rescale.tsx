@@ -27,7 +27,7 @@ export default function Rescale() {
   const detail = detailSt.data
   const catalog = catalogSt.data
 
-  const [tier, setTier] = useState<Tier>('REGULAR')
+  const [tier, setTier] = useState<Tier>('Regular')
   const [pick, setPick] = useState('')
   const [upgradeDisk, setUpgradeDisk] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -123,9 +123,9 @@ export default function Rescale() {
       <section style={{ padding: '20px 16px 0' }}>
         <div style={{ display: 'flex', alignItems: 'stretch' }} className="card">
           <div style={{ flex: 1, padding: '12px 14px' }}>
-            <div className="eb" style={{ fontSize: 9.5 }}>From</div>
+            <div className="eb" style={{ fontSize: 12 }}>From</div>
             <div className="num" style={{ fontSize: 20, marginTop: 6 }}>{detail.type.name.toUpperCase()}</div>
-            <div className="m t3" style={{ fontSize: 10.5, marginTop: 4 }}>
+            <div className="m t3" style={{ fontSize: 12, marginTop: 4 }}>
               {detail.type.cores} · {Math.round(detail.type.memoryGb)} GB · {detail.type.diskGb} GB
             </div>
           </div>
@@ -133,9 +133,9 @@ export default function Rescale() {
             <Ic.ChevronRight />
           </div>
           <div style={{ flex: 1, padding: '12px 14px' }}>
-            <div className="eb" style={{ fontSize: 9.5, color: 'var(--accent)' }}>To</div>
+            <div className="eb" style={{ fontSize: 12, color: 'var(--fg)' }}>To</div>
             <div className="num" style={{ fontSize: 20, marginTop: 6 }}>{selected?.name.toUpperCase() ?? '—'}</div>
-            <div className="m t3" style={{ fontSize: 10.5, marginTop: 4 }}>
+            <div className="m t3" style={{ fontSize: 12, marginTop: 4 }}>
               {selected ? `${selected.cores} · ${Math.round(selected.memoryGb)} GB · ${upgradeDisk ? selected.diskGb : detail.type.diskGb} GB` : '—'}
             </div>
           </div>
@@ -156,14 +156,14 @@ export default function Rescale() {
 
       <section style={{ padding: '22px 16px 0' }}>
         <div className="grid1" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
-          {(['REGULAR', 'COST-OPT.', 'DEDICATED'] as Tier[]).map((t) => {
+          {(['Regular', 'Cost-opt.', 'Dedicated'] as Tier[]).map((t) => {
             const on = t === tier
             return (
               <button
                 key={t}
                 type="button"
                 className="m"
-                style={{ height: 42, textAlign: 'center', fontSize: 11, letterSpacing: '.1em', background: on ? 'var(--fg)' : 'var(--bg)', color: on ? 'var(--bg)' : 'var(--t2)' }}
+                style={{ height: 42, textAlign: 'center', fontSize: 12, letterSpacing: '.1em', background: on ? 'var(--fg)' : 'var(--bg)', color: on ? 'var(--bg)' : 'var(--t2)' }}
                 aria-pressed={on}
                 onClick={() => {
                   setTier(t)
@@ -175,8 +175,8 @@ export default function Rescale() {
             )
           })}
         </div>
-        <div className="m t3" style={{ fontSize: 10.5, margin: '8px 0 10px' }}>
-          {detail.type.arch.toUpperCase()} ONLY · ARCHITECTURE CAN'T CHANGE ON RESCALE
+        <div className="m t3" style={{ fontSize: 12, margin: '8px 0 10px' }}>
+          {detail.type.arch} only · the architecture can't change on rescale
         </div>
         <div role="radiogroup" aria-label="Server type" style={{ borderTop: '1px solid var(--line)' }}>
           {options.map((t) => {
@@ -201,32 +201,32 @@ export default function Rescale() {
                   width: '100%',
                   minHeight: 64,
                   padding: '10px 12px 10px 14px',
-                  border: `1px solid ${on ? 'var(--accent)' : 'transparent'}`,
-                  borderBottom: `1px solid ${on ? 'var(--accent)' : 'var(--line)'}`,
+                  border: `1px solid ${on ? 'var(--sel)' : 'transparent'}`,
+                  borderBottom: `1px solid ${on ? 'var(--sel)' : 'var(--line)'}`,
                   opacity: isCurrent || unavailable ? 0.45 : 1,
                 }}
               >
-                <span style={{ width: 12, height: 12, flex: 'none', background: on ? 'var(--accent)' : undefined, boxShadow: on ? undefined : 'inset 0 0 0 1.5px var(--ctrl2)' }} />
+                <span style={{ width: 12, height: 12, flex: 'none', borderRadius: '50%', background: on ? 'var(--sel)' : undefined, boxShadow: on ? undefined : 'inset 0 0 0 1.5px var(--ctrl2)' }} />
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span className="num" style={{ display: 'block', fontSize: 16 }}>
                     {t.name.toUpperCase()}{' '}
-                    {isCurrent && <span className="m" style={{ fontSize: 10, letterSpacing: '.1em', color: 'var(--t3)' }}>CURRENT</span>}
+                    {isCurrent && <span className="m" style={{ fontSize: 12, letterSpacing: '.1em', color: 'var(--t3)' }}>Current</span>}
                   </span>
-                  <span className="m t3" style={{ display: 'block', fontSize: 11, marginTop: 3 }}>
+                  <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 3 }}>
                     {t.cores} vCPU · {Math.round(t.memoryGb)} GB · {upgradeDisk || isCurrent ? t.diskGb : detail.type.diskGb} GB
                   </span>
                 </span>
                 <span style={{ textAlign: 'right' }}>
                   <span className="num" style={{ display: 'block', fontSize: 14 }}>{unavailable ? '—' : euro(price)}</span>
-                  <span className="m t3" style={{ display: 'block', fontSize: 10.5, marginTop: 3 }}>
-                    {isCurrent ? '—' : unavailable ? `NOT IN ${detail.location.code}` : d >= 0 ? `+${euro(d)}` : `−${euro(-d)}`}
+                  <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 3 }}>
+                    {isCurrent ? '—' : unavailable ? `Not in ${detail.location.code}` : d >= 0 ? `+${euro(d)}` : `−${euro(-d)}`}
                   </span>
                 </span>
               </button>
             )
           })}
           {options.length === 0 && (
-            <p className="m t3" style={{ fontSize: 11, padding: '14px 2px' }}>
+            <p className="m t3" style={{ fontSize: 12, padding: '14px 2px' }}>
               No types in this tier for this architecture.
             </p>
           )}
@@ -235,8 +235,8 @@ export default function Rescale() {
 
       {blocked && (
         <section style={{ padding: '18px 16px 0' }}>
-          <p className="m" style={{ fontSize: 11, color: 'var(--move)', margin: 0, lineHeight: 1.5 }}>
-            ANOTHER ACTION IS RUNNING ON THIS SERVER · WAIT FOR IT TO FINISH.
+          <p className="m" style={{ fontSize: 12, color: 'var(--move)', margin: 0, lineHeight: 1.5 }}>
+            Another action is running on this server. Wait for it to finish.
           </p>
         </section>
       )}
@@ -256,7 +256,7 @@ export default function Rescale() {
 
       <div style={{ padding: '22px 16px 40px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>
-          <span className="m t2" style={{ fontSize: 11, letterSpacing: '.08em' }}>
+          <span className="m t2" style={{ fontSize: 12, letterSpacing: '.08em' }}>
             {detail.type.name.toUpperCase()} → {selected?.name.toUpperCase() ?? '—'}
           </span>
           <span className="num" style={{ fontSize: 16 }}>
@@ -266,7 +266,7 @@ export default function Rescale() {
         </div>
         <button
           type="button"
-          className={busy || !selected || blocked ? 'btn btn-red btn-dis' : 'btn btn-red'}
+          className={busy || !selected || blocked ? 'btn btn-pri btn-dis' : 'btn btn-pri'}
           style={{ width: '100%', height: 54, fontSize: 13 }}
           disabled={busy || !selected || blocked}
           onClick={submit}
@@ -291,7 +291,7 @@ export default function Rescale() {
             <button type="button" className="btn btn-ico btn-bare" aria-label="Back" onClick={back}>
               <Ic.Back />
             </button>
-            <span className="m t3" style={{ fontSize: 10.5, letterSpacing: '.1em' }}>{detail.name.toUpperCase()}</span>
+            <span className="m t3" style={{ fontSize: 12, letterSpacing: '.1em' }}>{detail.name}</span>
             <span style={{ width: 44 }} />
           </div>
           {body}
@@ -307,7 +307,7 @@ export default function Rescale() {
         <button type="button" className="btn btn-ico btn-bare" aria-label="Back" onClick={back}>
           <Ic.Back />
         </button>
-        <span className="m t3" style={{ fontSize: 10.5, letterSpacing: '.1em' }}>{detail.name.toUpperCase()}</span>
+        <span className="m t3" style={{ fontSize: 12, letterSpacing: '.1em' }}>{detail.name}</span>
         <span style={{ width: 44 }} />
       </div>
       {body}

@@ -36,6 +36,9 @@ jobs:
           npm ci
           npm run build
 
+      - name: Test
+        run: go test ./...
+
       - name: Cross-compile Go binaries
         run: |
           mkdir -p dist
@@ -50,6 +53,18 @@ jobs:
           test -f dist/hector-linux-armv6
           echo "Built binaries:"
           ls -lh dist/
+
+      - name: Smoke test the setup link
+        run: |
+          bin="$PWD/dist/hector-linux-amd64"; api=http://127.0.0.1:8787/api
+          cd "$(mktemp -d)"; "$bin" > log 2>&1 &
+          for _ in $(seq 20); do curl -fs "$api/health" && break; sleep 0.5; done
+          body="{\"token\":\"$(cat data/setup-token)\",\"username\":\"ci\",\"password\":\"ci-password\"}"
+          post() { curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "$body" "$api/$1"; }
+          test "$(post setup)" = 200
+          test "$(post setup)" = 403
+          test "$(post auth/login)" = 200
+          ! grep -q "$(jq -r .token <<< "$body")" log
 
       - name: Update release tag
         run: |
@@ -76,8 +91,8 @@ jobs:
 
             Install via:
             ```bash
-            sudo bash -c "$(curl -sL https://raw.githubusercontent.com/${{ github.repository }}/master/install.sh)" @ script-install
-            hector install <name> ${{ github.ref_name }}
+            sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/install.sh)" @ script-install
+            sudo hector install ${{ github.ref_name }}
             ```
           files: |
             dist/hector-linux-amd64

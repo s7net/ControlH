@@ -2,7 +2,6 @@ package services
 
 import (
 	"crypto/rand"
-	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"time"
@@ -36,13 +35,13 @@ func jwtSecret() string {
 
 // Login checks the single admin account and returns a signed session token.
 func Login(username, password string) (string, error) {
-	userOK := subtle.ConstantTimeCompare([]byte(username), []byte(config.Cfg.AdminUsername)) == 1
-	passOK := config.Cfg.AdminPassword != "" &&
-		subtle.ConstantTimeCompare([]byte(password), []byte(config.Cfg.AdminPassword)) == 1
-	if !userOK || !passOK {
+	if !checkCredentials(username, password) {
 		return "", ErrInvalidCredentials
 	}
+	return newSession()
+}
 
+func newSession() (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"sub": "admin",
 		"iat": time.Now().Unix(),

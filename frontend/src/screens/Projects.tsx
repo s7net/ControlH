@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { API, notifyAccountChanged, session } from '../api'
 import { useAccounts } from '../accounts'
 import { useIsDesktop } from '../hooks'
@@ -11,18 +11,26 @@ import { useToast } from '../components/toast'
 import { age } from '../format'
 import type { AccountInfo, AccountProbe } from '../types'
 
-const pad2 = (n: number) => String(n).padStart(2, '0')
-
 export default function Projects() {
   const navigate = useNavigate()
   const desktop = useIsDesktop()
   const toast = useToast()
-  const { accounts, activeId, loading, select, reload } = useAccounts()
+  const { accounts, activeId, loading, loaded, select, reload } = useAccounts()
 
+  const location = useLocation()
+  // Right after setup, go straight to adding the first project (an upgraded
+  // panel may already have one imported from .env).
+  const fromSetup = !!(location.state as { newProject?: boolean } | null)?.newProject
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<AccountInfo | null>(null)
   const [deleting, setDeleting] = useState<AccountInfo | null>(null)
   const [probes, setProbes] = useState<Record<string, AccountProbe | 'loading'>>({})
+
+  useEffect(() => {
+    if (!fromSetup || !loaded) return
+    if (accounts.length === 0) setFormOpen(true)
+    navigate('.', { replace: true }) // a page refresh must not reopen the form
+  }, [fromSetup, loaded, accounts.length, navigate])
 
   const signOut = () => {
     session.clear()
@@ -91,7 +99,7 @@ export default function Projects() {
       <section
         style={{
           display: 'flex',
-          alignItems: 'flex-end',
+          alignItems: 'center',
           justifyContent: 'space-between',
           padding: desktop ? '26px 40px 0' : '14px 16px 0',
           gap: 16,
@@ -99,17 +107,14 @@ export default function Projects() {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: desktop ? 18 : 12 }}>
-          <h1 className="d" style={{ margin: 0, fontSize: desktop ? 92 : 36 }}>
+          <h1 className="d" style={{ margin: 0 }}>
             Projects
           </h1>
-          <span className="d" style={{ fontSize: desktop ? 38 : 36, color: 'var(--accent)', marginTop: desktop ? 4 : 0 }}>
-            {pad2(accounts.length)}
-          </span>
         </div>
 
         <button
           type="button"
-          className="btn btn-red"
+          className="btn btn-pri"
           style={{ height: 44, padding: desktop ? '0 22px' : '0 16px' }}
           onClick={openAdd}
         >
@@ -128,8 +133,8 @@ export default function Projects() {
           <div className="card" style={{ padding: desktop ? 32 : 20, maxWidth: 560 }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               <span className="sq sq-warn" />
-              <span className="m" style={{ fontSize: 11, letterSpacing: '.14em', color: 'var(--warn)' }}>
-                NO PROJECTS YET
+              <span className="m" style={{ fontSize: 12, letterSpacing: '.14em', color: 'var(--warn)' }}>
+                No projects yet
               </span>
             </div>
             <p style={{ fontSize: 20, fontWeight: 600, margin: '14px 0 0', lineHeight: 1.25 }}>
@@ -141,7 +146,7 @@ export default function Projects() {
             </p>
             <button
               type="button"
-              className="btn btn-red"
+              className="btn btn-pri"
               style={{ marginTop: 20, height: 48, padding: '0 20px' }}
               onClick={openAdd}
             >
@@ -170,15 +175,15 @@ export default function Projects() {
                       <span className={isActive ? 'sq sq-run' : 'sq sq-off'} />
                       <span style={{ fontSize: 19, fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{acc.name}</span>
                     </span>
-                    <span className="m t3" style={{ display: 'grid', gap: 6, fontSize: 11.5, marginTop: 14 }}>
-                      <span>API KEY {acc.tokenHint}</span>
-                      {acc.hasProxy && <span style={{ overflowWrap: 'anywhere' }}>PROXY {acc.proxy}</span>}
-                      <span>ADDED {age(acc.createdAt).toUpperCase()} AGO</span>
+                    <span className="m t3" style={{ display: 'grid', gap: 6, fontSize: 12, marginTop: 14 }}>
+                      <span>{acc.tokenHint}</span>
+                      {acc.hasProxy && <span style={{ overflowWrap: 'anywhere' }}>Proxy {acc.proxy}</span>}
+                      <span>Added {age(acc.createdAt)} ago</span>
                       {probe && probe !== 'loading' && (
                         <span style={{ color: probe.ok ? 'var(--run)' : 'var(--accent-soft)', overflowWrap: 'anywhere' }}>
                           {probe.ok
-                            ? `OK · HTTP ${probe.status} · ${probe.latencyMs} MS${probe.exitIp ? ` · EXIT ${probe.exitIp}` : ''}`
-                            : `FAIL · ${probe.error || `HTTP ${probe.status}`}`}
+                            ? `OK · HTTP ${probe.status} · ${probe.latencyMs} ms${probe.exitIp ? ` · exit ${probe.exitIp}` : ''}`
+                            : `Failed · ${probe.error || `HTTP ${probe.status}`}`}
                         </span>
                       )}
                     </span>
@@ -214,9 +219,9 @@ export default function Projects() {
           </div>
         )}
 
-        <p className="m t3" style={{ fontSize: 10.5, margin: '18px 0 0', lineHeight: 1.7 }}>
-          CREATE A READ + WRITE API TOKEN IN HETZNER CLOUD CONSOLE → SECURITY → API TOKENS. TOKENS ARE STORED LOCALLY ON
-          THE PANEL SERVER AND NEVER RETURNED IN FULL TO THE BROWSER.
+        <p className="t3" style={{ fontSize: 13, margin: '18px 0 0', lineHeight: 1.7 }}>
+          Create a token in the Hetzner console under Security → API tokens, with read and write access. Tokens stay on
+          this server and are never sent back in full to the browser.
         </p>
       </section>
 
@@ -257,7 +262,7 @@ export default function Projects() {
             <button type="button" className="btn" onClick={() => setDeleting(null)}>
               Cancel
             </button>
-            <button type="button" className="btn btn-red" onClick={() => void confirmDelete()}>
+            <button type="button" className="btn btn-del" onClick={() => void confirmDelete()}>
               Remove
             </button>
           </div>
@@ -407,13 +412,13 @@ function AccountFormOverlay({
             />
           </div>
           {editing?.hasProxy && (
-            <label className="m t2" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, marginTop: 8, cursor: 'pointer' }}>
+            <label className="m t2" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, marginTop: 8, cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 checked={clearProxy}
                 onChange={(e) => setClearProxy(e.target.checked)}
               />
-              CLEAR CUSTOM PROXY (FALL BACK TO GLOBAL PROXY_URL)
+              Remove this proxy and use the global PROXY_URL
             </label>
           )}
         </div>
@@ -427,7 +432,7 @@ function AccountFormOverlay({
               border: '1px solid var(--accent-line)',
               background: 'var(--accent-dim)',
               color: 'var(--accent-soft)',
-              fontSize: 11.5,
+              fontSize: 12,
               lineHeight: 1.5,
             }}
           >
@@ -439,7 +444,7 @@ function AccountFormOverlay({
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button type="submit" className="btn btn-red" disabled={busy}>
+          <button type="submit" className="btn btn-pri" disabled={busy}>
             {busy && <Spinner />}
             {editing ? 'Save changes' : 'Create project'}
           </button>

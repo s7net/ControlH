@@ -28,7 +28,8 @@ type Config struct {
 	// Optional API base override (development against a local mock).
 	CloudAPIURL string
 
-	// The single admin account.
+	// Optional admin login from .env; overrides the account created through
+	// the one-time setup link (data/admin.json).
 	AdminUsername string
 	AdminPassword string
 	// HS256 secret; empty generates a random one (sessions die on restart).
@@ -53,9 +54,6 @@ func Load() {
 		JwtSecret:     os.Getenv("JWT_SECRET"),
 	}
 
-	if Cfg.AdminPassword == "" {
-		log.Printf("[cfg] ADMIN_PASSWORD is not set — login will always fail until it is")
-	}
 	if Cfg.Proxy != "" {
 		log.Printf("[cfg] outgoing Hetzner requests go through the proxy %s", RedactProxy(Cfg.Proxy))
 	}

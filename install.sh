@@ -1,621 +1,523 @@
 #!/bin/bash
+# hector: installs and runs HectorPRO. Run it without arguments for the menu.
 
-### Basic setup
 USERNAME="s7net"
 REPO_NAME="HectorPRO"
 # Command, service and folder names match the original Hector on purpose, so
 # this script takes over instances that are already installed.
 SCRIPT_NAME="hector"
-# Branch the script installs/updates itself from. Override for testing: HECTOR_BRANCH=dev
+# Branch used when a command names none. Override for testing: HECTOR_BRANCH=dev
 DEFAULT_BRANCH="${HECTOR_BRANCH:-master}"
 INSTALL_BASE_DIR="/opt/erfjab/${SCRIPT_NAME}"
-REPO_URL="https://github.com/${USERNAME}/${REPO_NAME}.git"
+SERVICE_DIR="/etc/systemd/system"
+SCRIPT_PATH="/usr/local/bin/${SCRIPT_NAME}"
+RAW_URL="https://raw.githubusercontent.com/${USERNAME}/${REPO_NAME}"
+RELEASE_URL="https://github.com/${USERNAME}/${REPO_NAME}/releases/download"
+# Folder of a new install. Older ones could have any name, and several of them.
+NEW_INSTANCE="panel"
+ASSUME_YES=""
 
-### Color variables
-BLUE='\033[0;34m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-RED='\033[0;31m'
-NC='\033[0m'
+### Output
+if [[ -t 1 && -z "$NO_COLOR" ]]; then
+    RED=$'\e[38;5;203m' GREEN=$'\e[38;5;114m' YELLOW=$'\e[38;5;221m' DIM=$'\e[2m' BOLD=$'\e[1m' NC=$'\e[0m'
+else
+    RED="" GREEN="" YELLOW="" DIM="" BOLD="" NC=""
+fi
+success() { echo "  ${GREEN}✓${NC} $1"; }
+warn() { echo "  ${YELLOW}!${NC} $1"; }
+error() { echo "  ${RED}✗ $1${NC}" >&2; [[ -n "$2" ]] && echo "    $2" >&2; exit 1; }
 
-### Logging functions
-log() { echo -e "${BLUE}[INFO]${NC} $1"; }
-success() { echo -e "${GREEN}[SUCCESS]${NC} $1"; }
-warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
-error() { echo -e "${RED}[ERROR]${NC} $1"; exit 1; }
+interactive() { [[ -t 0 && -t 1 ]]; }
 
-### Check and install required dependencies
-check_dependency() {
-    local pkg="$1"
-    local bin="${2:-$1}"
-    if ! command -v "$bin" &> /dev/null; then
-        log "Installing $pkg..."
-        apt-get install -y "$pkg" 2>/dev/null || error "$pkg is required but could not be installed"
-        success "$pkg installed"
+# step "Label" command...: runs the command behind a spinner. Its output is
+# shown only when it fails.
+step() {
+    local label="$1" out rc i=0 frames='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
+    shift
+    out=$(mktemp) || error "Could not create a temporary file"
+    if interactive; then
+        "$@" > "$out" 2>&1 &
+        local pid=$!
+        while kill -0 "$pid" 2>/dev/null; do
+            printf '\r  %s%s%s %s' "$RED" "${frames:i++%10:1}" "$NC" "$label"
+            sleep 0.1
+        done
+        wait "$pid"; rc=$?
+        printf '\r\e[K'
+    else
+        "$@" > "$out" 2>&1; rc=$?
     fi
+    if (( rc == 0 )); then
+        success "$label"
+    else
+        echo "  ${RED}✗ $label${NC}" >&2
+        sed 's/^/    /' "$out" >&2
+    fi
+    rm -f "$out"
+    return "$rc"
 }
 
-# Update package list once
-log "Updating package list..."
-apt-get update -qq 2>/dev/null || warn "Could not update package list, continuing anyway"
-
-# Core utilities
-check_dependency curl
-check_dependency jq
-check_dependency git
-check_dependency nano
-check_dependency openssl
-
-success "All dependencies are ready"
-
-### Instance installation functions
-
-check_instance_name() {
-    local instance_name="$1"
-    if [[ -z "$instance_name" ]]; then
-        error "Instance name is required"
-    fi
-    if [[ ! -d "$INSTALL_BASE_DIR/$instance_name" ]]; then
-        error "Instance '$instance_name' does not exist"
-    fi
+confirm() {
+    local answer
+    [[ -n "$ASSUME_YES" ]] && return 0
+    read -rp "  $1 [y/N] " answer
+    [[ "$answer" =~ ^[Yy]$ ]]
 }
 
-check_branch_name() {
-    local branch_name="$1"
-    log "Checking release for branch '$branch_name'"
-    if [[ -z "$branch_name" ]]; then
-        error "Branch name is required"
-    fi
-    local tag="${branch_name}-latest"
-    local http_code
-    http_code=$(curl -s -o /dev/null -w "%{http_code}" \
-        "https://api.github.com/repos/${USERNAME}/${REPO_NAME}/releases/tags/${tag}")
-    if [[ "$http_code" != "200" ]]; then
-        error "No release found for branch '$branch_name' (tag: ${tag})"
-    fi
-    success "Release for branch '$branch_name' verified (tag: ${tag})"
-}
-
-check_not_exists() {
-    local instance_name="$1"
-    if [[ -z "$instance_name" ]]; then
-        error "Instance name is required"
-    fi
-    if [[ -d "$INSTALL_BASE_DIR/$instance_name" ]]; then
-        error "Instance '$instance_name' already exists"
-    fi
-}
-
-subscription_show_env() {
-    # open instance env file in nano editor
-    local instance_name="$1"
-    local instance_dir="$INSTALL_BASE_DIR/$instance_name"
-    local env_file="$instance_dir/.env"
-    if [[ ! -f "$env_file" ]]; then
-        error "Environment file '$env_file' does not exist"
-    fi
-    nano "$env_file"
-}
-
-subscription_create_env() {
-    # download .env.example and create .env with a random JWT secret
-    local instance_name="$1"
-    local branch_name="$2"
-    local instance_dir="$INSTALL_BASE_DIR/$instance_name"
-    local env_file="$instance_dir/.env"
-    if [[ -f "$env_file" ]]; then
-        error "Environment file '$env_file' already exists. It will be replaced."
-    fi
-    local raw_url="https://raw.githubusercontent.com/${USERNAME}/${REPO_NAME}/${branch_name}/.env.example"
-    log "Downloading .env.example from branch '$branch_name'"
-    curl -sSf \
-        "$raw_url" \
-        -o "$env_file" || error "Failed to download .env.example from branch '$branch_name'"
-
-    # Set API to listen on all interfaces
-    sed -i "s|^API_HOST=.*|API_HOST=0.0.0.0|" "$env_file" 2>/dev/null || echo "API_HOST=0.0.0.0" >> "$env_file"
-
-    # Generate random JWT secret key
-    local jwt_secret
-    jwt_secret=$(openssl rand -hex 32)
-    sed -i "s|^JWT_SECRET=.*|JWT_SECRET=${jwt_secret}|" "$env_file" 2>/dev/null || echo "JWT_SECRET=${jwt_secret}" >> "$env_file"
-
-    success "Environment file '$env_file' created"
-}
-
-subscription_install() {
-    log "Starting instance installation '$1' branch '$2'..."
-    ask_confirmation "instance installation"
-    check_not_exists "$1"
-    local instance_name="$1"
-    local branch_name="$2"
-    check_branch_name "$branch_name"
-    # create directory
-    directory_create "$instance_name"
-    # download pre-built binary
-    binary_download "$instance_name" "$branch_name"
-    # setup env with a random jwt secret
-    subscription_create_env "$instance_name" "$branch_name"
-    subscription_show_env "$instance_name"
-    # create and start service
-    service_create "$instance_name"
-    service_start "$instance_name"
-    success "Instance '$instance_name' installation completed"
-}
-subscription_update() {
-    log "Starting instance update '$1' branch '$2'..."
-    # ask sure confirmation
-    ask_confirmation "instance update"
-    # check instance name
-    check_instance_name "$1"
-    # check branch name
-    local branch_name="$2"
-    check_branch_name "$branch_name"
-    # swap the binary first: a failed download leaves the running panel untouched
-    binary_update "$1" "$branch_name"
-    # stop service
-    service_stop "$1"
-    # start service
-    service_start "$1"
-}
-subscription_remove() {
-    log "Starting instance removal '$1'..."
-    ask_confirmation "instance removal"
-    check_instance_name "$1"
-    # stop service
-    service_stop "$1"
-    # remove service
-    service_remove "$1"
-    # remove directory
-    directory_remove "$1"
-
-}
-subscription_status() {
-    # check service status
-    local instance_name="$1"
-    check_instance_name "$instance_name"
-    service_status "$instance_name"
-}
-subscription_start() {
-    # start service
-    local instance_name="$1"
-    check_instance_name "$instance_name"
-    service_start "$instance_name"
-}
-subscription_stop() {
-    # stop service
-    local instance_name="$1"
-    check_instance_name "$instance_name"
-    service_stop "$instance_name"
-}
-subscription_logs() {
-    # show service logs
-    local instance_name="$1"
-    check_instance_name "$instance_name"
-    local line_count="${2:-20}"
-    if ! [[ "$line_count" =~ ^[0-9]+$ ]]; then
-        error "Line count must be a valid number"
-        return 1
-    fi
-    local log_file="$INSTALL_BASE_DIR/$instance_name/$instance_name.log"
-    if [[ ! -f "$log_file" ]]; then
-        error "Log file '$log_file' does not exist"
-    fi
-    log "Showing logs for instance '$instance_name' (Press Ctrl+C to exit)"
-    tail -n "$line_count" -f "$log_file" || error "Failed to read log file"
-}
-
-
-### List all installed instances with their status
-subscription_list() {
-    if [[ ! -d "$INSTALL_BASE_DIR" ]]; then
-        warn "No installations found in '$INSTALL_BASE_DIR'"
-        return
-    fi
-
-    local instances=()
-    while IFS= read -r -d $'\0' dir; do
-        instances+=("$(basename "$dir")")
-    done < <(find "$INSTALL_BASE_DIR" -mindepth 1 -maxdepth 1 -type d -print0)
-
-    if [[ ${#instances[@]} -eq 0 ]]; then
-        warn "No instances found in '$INSTALL_BASE_DIR'"
-        return
-    fi
-
-    echo ""
-    echo -e "${BLUE}═══ Installed instances ═══${NC}"
-    for instance in "${instances[@]}"; do
-        local status_icon status_text
-        if systemctl is-active --quiet "${SCRIPT_NAME}_$instance" 2>/dev/null; then
-            status_icon="${GREEN}●${NC}"
-            status_text="running"
-        else
-            status_icon="${RED}○${NC}"
-            status_text="stopped"
+# pick "Question" "value|label|note"...: arrow-key list, answer in $PICKED.
+pick() {
+    local question="$1" key rest i current=0 cols entry value label note
+    shift
+    local entries=("$@")
+    PICKED=""
+    interactive || error "This needs a terminal" "Name the command instead, see: $SCRIPT_NAME help"
+    cols=$(tput cols 2>/dev/null || echo 80)
+    echo "  ${BOLD}$question${NC}"
+    echo
+    printf '\e[?25l'
+    trap 'printf "\e[?25h\n"; exit 130' INT TERM
+    while true; do
+        for i in "${!entries[@]}"; do
+            IFS='|' read -r value label note <<< "${entries[i]}"
+            (( cols < 72 )) && note=""
+            if (( i == current )); then
+                printf '\r\e[K  %s›%s %s%-34s%s %s%s%s\n' "$RED" "$NC" "$BOLD" "$label" "$NC" "$DIM" "$note" "$NC"
+            else
+                printf '\r\e[K    %-34s %s%s%s\n' "$label" "$DIM" "$note" "$NC"
+            fi
+        done
+        printf '\n\r\e[K  %s↑↓ move   enter select   q quit%s' "$DIM" "$NC"
+        IFS= read -rsn1 key || key=q
+        if [[ "$key" == $'\e' ]]; then
+            rest=""
+            read -rsn2 -t 0.1 rest
+            key="esc$rest"
         fi
-        local instance_dir="$INSTALL_BASE_DIR/$instance"
-        local created_at
-        created_at=$(stat -c '%Y' "$instance_dir" 2>/dev/null)
-        if [[ -n "$created_at" ]]; then
-            created_at=$(date -d "@$created_at" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || date '+%Y-%m-%d %H:%M:%S' -d "@$created_at" 2>/dev/null || echo "unknown")
-        else
-            created_at="unknown"
-        fi
-        printf "  %b %-22s %-12s %s\n" "$status_icon" "$instance" "$status_text" "$created_at"
+        case "$key" in
+            'esc[A'|escOA|k) current=$(( (current + ${#entries[@]} - 1) % ${#entries[@]} )) ;;
+            'esc[B'|escOB|j) current=$(( (current + 1) % ${#entries[@]} )) ;;
+            '') entry="${entries[current]}"; PICKED="${entry%%|*}"; break ;;
+            q|esc) break ;;
+        esac
+        printf '\e[%dA' $(( ${#entries[@]} + 1 ))
     done
-    echo -e "${BLUE}────────────────────────────${NC}"
-    echo -e "Total: ${GREEN}${#instances[@]}${NC} instance(s)"
-    echo ""
+    printf '\r\e[K\e[?25h\n'
+    trap - INT TERM
 }
 
-### Print the directory path for an instance (useful for: cd \$(hector dir <name>))
-subscription_dir() {
-    local instance_name="$1"
-    check_instance_name "$instance_name"
-    echo "$INSTALL_BASE_DIR/$instance_name"
-}
+### Instances
+valid_name() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; }
+instance_dir() { echo "$INSTALL_BASE_DIR/$1"; }
+service() { echo "${SCRIPT_NAME}_$1"; }
+is_running() { systemctl is-active --quiet "$(service "$1")" 2>/dev/null; }
+setup_pending() { [[ -s "$(instance_dir "$1")/data/setup-token" ]]; }
 
-subscription_update_all() {
-    log "Starting update for all instances..."
-    # ask sure confirmation
-    ask_confirmation "updating all instances"
-    if [[ ! -d "$INSTALL_BASE_DIR" ]]; then
-        error "Installation base directory '$INSTALL_BASE_DIR' does not exist"
-        return 1
-    fi
-
-    local branch_name="$1"
-    if [[ -z "$branch_name" ]]; then
-        error "Branch name is required for updating all instances"
-    fi
-    check_branch_name "$branch_name"
-
-    local instances=()
-    while IFS= read -r -d $'\0' dir; do
-        instances+=("$(basename "$dir")")
-    done < <(find "$INSTALL_BASE_DIR" -mindepth 1 -maxdepth 1 -type d -print0)
-
-    if [[ ${#instances[@]} -eq 0 ]]; then
-        warn "No instances found in '$INSTALL_BASE_DIR'"
-        return
-    fi
-
-    for instance in "${instances[@]}"; do
-        log "Updating instance '$instance'"
-        if systemctl is-active --quiet "${SCRIPT_NAME}_$instance"; then
-            binary_update "$instance" "$branch_name"
-            service_stop "$instance"
-            service_start "$instance"
-            success "Instance '$instance' updated"
-        else
-            warn "Instance '$instance' is not running. Skipping update."
-        fi
+instances() {
+    local dir
+    for dir in "$INSTALL_BASE_DIR"/*/; do
+        [[ -d "$dir" ]] && basename "$dir"
     done
-    success "All instances updated"
 }
 
-### Service management functions
-service_create() {
-    # create systemd service file
-    local instance_name="$1"
-    local instance_dir="$INSTALL_BASE_DIR/$instance_name"
-    local service_file="/etc/systemd/system/${SCRIPT_NAME}_$instance_name.service"
-    if [[ -f "$service_file" ]]; then
-        error "Service file '$service_file' already exists. It will be replaced."
+env_value() {
+    sed -n "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*//p" "$(instance_dir "$1")/.env" 2>/dev/null | tail -n1 | tr -d "\"' \r"
+}
+panel_port() { local port; port=$(env_value "$1" API_PORT); echo "${port:-8787}"; }
+
+panel_url() {
+    local host
+    host=$(env_value "$1" API_HOST)
+    if [[ -z "$host" || "$host" == "0.0.0.0" ]]; then
+        host=$(hostname -I 2>/dev/null | awk '{print $1}')
     fi
-    log "Creating systemd service file '$service_file'"
-    cat > "$service_file" <<EOF
+    echo "http://${host:-SERVER_IP}:$(panel_port "$1")"
+}
+
+# Sets $NAME to the installed panel. The original Hector allowed several on one
+# server; then it is the one named on the command line, or one picked here.
+resolve_instance() {
+    local all=() name entries=()
+    [[ -n "$NAME" ]] && return
+    while IFS= read -r name; do all+=("$name"); done < <(instances)
+    case ${#all[@]} in
+        0) error "Hector is not installed yet" "Install it: $SCRIPT_NAME install" ;;
+        1) NAME="${all[0]}" ;;
+        *)
+            interactive || error "This server has several older panels, name one: ${all[*]}"
+            for name in "${all[@]}"; do entries+=("$name|$name|$(panel_url "$name")"); done
+            pick "Which panel?" "${entries[@]}"
+            [[ -n "$PICKED" ]] || exit 0
+            NAME="$PICKED"
+            ;;
+    esac
+}
+
+### Building blocks
+ensure_dependencies() {
+    local missing=() pair
+    for pair in curl:curl openssl:openssl iproute2:ss; do
+        command -v "${pair#*:}" > /dev/null || missing+=("${pair%%:*}")
+    done
+    (( ${#missing[@]} == 0 )) && return
+    install_packages() { apt-get update -qq && apt-get install -y "${missing[@]}"; }
+    step "Installing ${missing[*]}" install_packages || error "Could not install: ${missing[*]}"
+}
+
+detect_arch() {
+    case "$(uname -m)" in
+        x86_64)  echo "amd64" ;;
+        aarch64) echo "arm64" ;;
+        armv7l)  echo "armv7" ;;
+        armv6l)  echo "armv6" ;;
+        *) return 1 ;;
+    esac
+}
+
+# Leaves the new binary next to the old one, so a failed download changes nothing.
+download_binary() {
+    local dir arch
+    dir=$(instance_dir "$1")
+    arch=$(detect_arch) || { echo "Unsupported CPU: $(uname -m)"; return 1; }
+    curl -fsSL -o "$dir/$SCRIPT_NAME.new" "$RELEASE_URL/$2-latest/${SCRIPT_NAME}-linux-${arch}" \
+        && chmod +x "$dir/$SCRIPT_NAME.new" && return
+    rm -f "$dir/$SCRIPT_NAME.new"
+    echo "No download for branch '$2' ($arch)."
+    return 1
+}
+
+free_port() {
+    local port=8787
+    while ss -ltnH | grep -qE ":$port[[:space:]]" || grep -qsE "^API_PORT=$port\$" "$INSTALL_BASE_DIR"/*/.env; do
+        port=$((port + 1))
+    done
+    echo "$port"
+}
+
+create_env() {
+    local env_file port
+    env_file="$(instance_dir "$1")/.env"
+    port=$(free_port)
+    curl -fsSL -o "$env_file" "$RAW_URL/$2/.env.example" || return 1
+    chmod 600 "$env_file"
+    sed -i "s|^API_PORT=.*|API_PORT=$port|; s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -hex 32)|" "$env_file"
+}
+
+create_service() {
+    local dir
+    dir=$(instance_dir "$1")
+    cat > "$SERVICE_DIR/$(service "$1").service" <<EOF
 [Unit]
-Description=$SCRIPT_NAME Service (Instance: $instance_name)
+Description=$SCRIPT_NAME Service (Instance: $1)
 After=network.target
 
 [Service]
 Type=simple
 User=root
-WorkingDirectory=$instance_dir
-ExecStart=$instance_dir/$SCRIPT_NAME
+WorkingDirectory=$dir
+ExecStart=$dir/$SCRIPT_NAME
 Restart=always
 RestartSec=3
 TimeoutStopSec=3
 KillMode=control-group
 KillSignal=SIGKILL
-StandardOutput=append:$instance_dir/$instance_name.log
-StandardError=append:$instance_dir/$instance_name.log
+StandardOutput=append:$dir/$1.log
+StandardError=append:$dir/$1.log
 
 [Install]
 WantedBy=multi-user.target
 EOF
-    systemctl daemon-reload || error "Failed to reload systemd daemon"
-    systemctl enable "${SCRIPT_NAME}_$instance_name" || error "Failed to enable service"
-    success "Systemd service file '$service_file' created and enabled"
+    systemctl daemon-reload && systemctl enable "$(service "$1")"
 }
 
-service_start() {
-    # start service
-    local instance_name="$1"
-    if [[ ! -f "/etc/systemd/system/${SCRIPT_NAME}_$instance_name.service" ]]; then
-        error "Service '${SCRIPT_NAME}_$instance_name' does not exist"
-    fi
-    log "Starting service '${SCRIPT_NAME}_$instance_name'"
-    systemctl start "${SCRIPT_NAME}_$instance_name" || error "Failed to start service"
-    success "Service '${SCRIPT_NAME}_$instance_name' started"
+# Restarts the panel and waits until it answers.
+start_healthy() {
+    local host _
+    host=$(env_value "$1" API_HOST)
+    [[ -z "$host" || "$host" == "0.0.0.0" ]] && host=127.0.0.1
+    systemctl restart "$(service "$1")" || return 1
+    for _ in {1..20}; do
+        curl -fs -m 2 -o /dev/null "http://$host:$(panel_port "$1")/api/health" && is_running "$1" && return
+        sleep 0.5
+    done
+    echo "The panel did not answer. Last log lines:"
+    tail -n 8 "$(instance_dir "$1")/$1.log"
+    return 1
 }
 
-service_stop() {
-    # stop service
-    local instance_name="$1"
-    if [[ ! -f "/etc/systemd/system/${SCRIPT_NAME}_$instance_name.service" ]]; then
-        error "Service '${SCRIPT_NAME}_$instance_name' does not exist"
+### Commands
+cmd_install() {
+    local name="$NEW_INSTANCE" branch="${1:-$DEFAULT_BRANCH}" dir
+    [[ -z "$(instances)" ]] || error "Hector is already installed" "Update it: $SCRIPT_NAME update"
+    dir=$(instance_dir "$name")
+    ensure_dependencies
+    mkdir -p "$dir" || error "Could not create $dir"
+    if ! { step "Downloading the panel" download_binary "$name" "$branch" \
+        && mv -f "$dir/$SCRIPT_NAME.new" "$dir/$SCRIPT_NAME" \
+        && step "Writing the settings" create_env "$name" "$branch"; }; then
+        rm -rf "$dir" # created above in this run
+        error "Nothing was installed"
     fi
-    log "Stopping service '${SCRIPT_NAME}_$instance_name'"
-    systemctl stop "${SCRIPT_NAME}_$instance_name" || error "Failed to stop service"
-    success "Service '${SCRIPT_NAME}_$instance_name' stopped"
+    step "Creating the service" create_service "$name" || error "The service could not be created"
+    step "Starting the panel" start_healthy "$name" || error "The panel is installed but did not start" "Read more: $SCRIPT_NAME logs"
+    cmd_setup
 }
 
-service_status() {
-    # check service status
-    local instance_name="$1"
-    local full_service_name="${SCRIPT_NAME}_$instance_name"
-    if [[ ! -f "/etc/systemd/system/${full_service_name}.service" ]]; then
-        error "Service '${full_service_name}' does not exist"
-    fi
-    local status
-    status=$(systemctl is-active "$full_service_name" 2>/dev/null)
-    if [[ "$status" == "active" ]]; then
-        success "Service '${full_service_name}' is running"
-    else
-        warn "Service '${full_service_name}' is not running"
-    fi
-}
-
-service_remove() {
-    # remove service
-    local instance_name="$1"
-    local service_file="/etc/systemd/system/${SCRIPT_NAME}_$instance_name.service"
-    if [[ ! -f "$service_file" ]]; then
-        warn "Service file '$service_file' does not exist"
+cmd_setup() {
+    local token
+    resolve_instance
+    is_running "$NAME" || error "The panel is stopped" "Start it: $SCRIPT_NAME start"
+    # shortcut: assumes the default ACCOUNTS_FILE folder (data/), read it from .env if people move it
+    token=$(cat "$(instance_dir "$NAME")/data/setup-token" 2>/dev/null)
+    if [[ -z "$token" ]]; then
+        success "The panel is already set up: $(panel_url "$NAME")"
         return
     fi
-    log "Stopping and disabling service '${SCRIPT_NAME}_$instance_name'"
-    systemctl stop "${SCRIPT_NAME}_$instance_name" || warn "Failed to stop service"
-    systemctl disable "${SCRIPT_NAME}_$instance_name" || warn "Failed to disable service"
-    rm -f "$service_file" || error "Failed to remove service file"
-    systemctl daemon-reload || error "Failed to reload systemd daemon"
-    success "Service '${SCRIPT_NAME}_$instance_name' removed"
+    echo
+    echo "  ${BOLD}Open this link to create your login and first project:${NC}"
+    echo
+    echo "  ${GREEN}$(panel_url "$NAME")/setup#$token${NC}"
+    echo
+    echo "  ${DIM}It works once. Anyone with the link can claim the panel, so don't share it.${NC}"
+    echo "  ${DIM}Show it again: $SCRIPT_NAME setup${NC}"
+    echo
 }
 
-### script management functions
-script_install() {
-    local script_path="/usr/local/bin/$SCRIPT_NAME"
-    local script_url="https://raw.githubusercontent.com/$USERNAME/$REPO_NAME/${DEFAULT_BRANCH}/install.sh"
-
-    ### check if script exists
-    if [[ -f "$script_path" ]]; then
-        warn "$SCRIPT_NAME script already exists. It will be replaced."
-        log "Removing existing script..."
-        rm -f "$script_path"
-        success "Existing script removed"
+cmd_update() {
+    local branch="${1:-$DEFAULT_BRANCH}" dir
+    resolve_instance
+    dir=$(instance_dir "$NAME")
+    ( cmd_script_install "$branch" ) # subshell: the panel can be updated even if this fails
+    step "Downloading the latest $branch build" download_binary "$NAME" "$branch" || error "The panel was not changed"
+    if cmp -s "$dir/$SCRIPT_NAME.new" "$dir/$SCRIPT_NAME"; then
+        rm -f "$dir/$SCRIPT_NAME.new"
+        success "The panel already has the latest build"
+        return
     fi
-
-    ### Download the script (-f: fail on HTTP errors instead of installing "404: Not Found")
-    log "Installing $SCRIPT_NAME script..."
-    if ! curl -fsSL -o "$script_path" "$script_url"; then
-        rm -f "$script_path"
-        error "Failed to download the script from '$script_url'"
+    if [[ -f "$dir/$SCRIPT_NAME" ]]; then
+        cp -p "$dir/$SCRIPT_NAME" "$dir/$SCRIPT_NAME.old" || error "Could not keep the old build, the panel was not changed"
     fi
-
-    ### Verify the downloaded script starts with a shebang
-    if ! head -n1 "$script_path" | grep -q '^#!'; then
-        rm -f "$script_path"
-        error "Downloaded script is invalid"
+    mv -f "$dir/$SCRIPT_NAME.new" "$dir/$SCRIPT_NAME" || error "Could not replace the build"
+    if ! is_running "$NAME"; then
+        success "The panel is updated and still stopped"
+        return
     fi
-
-    ### Set execute permissions
-    chmod +x "$script_path" || error "Failed to set execute permissions"
-
-    ### Verify installation
-    if [[ -x "$script_path" ]]; then
-        success "$SCRIPT_NAME script successfully installed in $script_path"
-        echo "You can now run it with: $SCRIPT_NAME"
-    else
-        error "Installation verification failed"
+    if step "Restarting the panel" start_healthy "$NAME"; then
+        success "The panel is updated: $(panel_url "$NAME")"
+        setup_pending "$NAME" && cmd_setup
+        return 0
     fi
-}
-script_remove() {
-    local script_path="/usr/local/bin/$SCRIPT_NAME"
-
-    ### Check if script exists
-    if [[ -f "$script_path" ]]; then
-        log "Removing $SCRIPT_NAME script..."
-        rm -f "$script_path" || error "Failed to remove the script"
-        success "$SCRIPT_NAME script removed from $script_path"
-    else
-        warn "$SCRIPT_NAME script not found at $script_path"
-    fi
+    [[ -f "$dir/$SCRIPT_NAME.old" ]] || error "The panel did not start"
+    mv -f "$dir/$SCRIPT_NAME.old" "$dir/$SCRIPT_NAME"
+    step "Going back to the previous build" start_healthy "$NAME"
+    error "The new build did not start"
 }
 
-### Print what actually landed: the short hash makes a stale download (raw CDN
-### cache or wrong branch) visible at update time.
-binary_report() {
-    local path="$1"
-    [ -s "$path" ] || return 0
-    log "Installed $(basename "$path"): $(sha256sum "$path" | cut -c1-16) ($(stat -c%s "$path") bytes)"
+cmd_status() {
+    local name state found=""
+    while IFS= read -r name; do
+        found=1
+        state="${RED}○${NC} stopped"
+        is_running "$name" && state="${GREEN}●${NC} running"
+        setup_pending "$name" && state="${YELLOW}●${NC} waiting for setup"
+        echo "  $state   $(panel_url "$name")   ${DIM}$(instance_dir "$name")${NC}"
+    done < <(instances)
+    [[ -n "$found" ]] || warn "Hector is not installed yet. Install it: $SCRIPT_NAME install"
 }
 
-### binary functions
-detect_arch() {
-    local arch
-    arch=$(uname -m)
-    case "$arch" in
-        x86_64)  echo "amd64" ;;
-        aarch64) echo "arm64" ;;
-        armv7l)  echo "armv7" ;;
-        armv6l)  echo "armv6" ;;
-        *) error "Unsupported architecture: $arch" ;;
+cmd_start() {
+    resolve_instance
+    step "Starting the panel" start_healthy "$NAME" || error "The panel did not start" "Read more: $SCRIPT_NAME logs"
+}
+
+cmd_stop() {
+    resolve_instance
+    step "Stopping the panel" systemctl stop "$(service "$NAME")" || error "The panel could not be stopped"
+}
+
+cmd_logs() {
+    local lines="${1:-20}"
+    [[ "$lines" =~ ^[0-9]+$ ]] || error "The number of lines must be a number"
+    resolve_instance
+    echo "  ${DIM}Ctrl+C to leave${NC}"
+    tail -n "$lines" -f "$(instance_dir "$NAME")/$NAME.log"
+}
+
+cmd_env() {
+    local editor="${EDITOR:-nano}" env_file
+    resolve_instance
+    env_file="$(instance_dir "$NAME")/.env"
+    command -v "${editor%% *}" > /dev/null || editor=vi
+    $editor "$env_file"
+    confirm "Restart the panel to apply the changes?" && cmd_start
+    return 0
+}
+
+# Removes everything: panel, data, service and this command. With an older
+# panel's name it removes only that panel.
+cmd_uninstall() {
+    local all=() name
+    while IFS= read -r name; do all+=("$name"); done < <(instances)
+    # several older panels and one was chosen: the others and the command stay
+    if [[ -n "$NAME" && ${#all[@]} -gt 1 ]]; then all=("$NAME"); else NAME=""; fi
+    warn "This deletes the panel with its settings, login and saved projects:"
+    for name in "${all[@]}"; do echo "      $(instance_dir "$name")"; done
+    [[ -n "$NAME" ]] || echo "      $SCRIPT_PATH"
+    echo "    Your servers at Hetzner are not touched. This cannot be undone."
+    confirm "Uninstall?" || { echo "  Nothing was deleted."; return; }
+    for name in "${all[@]}"; do
+        systemctl disable --now "$(service "$name")" > /dev/null 2>&1
+        is_running "$name" && error "The panel could not be stopped, it was not deleted" "$(instance_dir "$name")"
+        rm -f "$SERVICE_DIR/$(service "$name").service"
+        rm -rf "$(instance_dir "$name")" || error "Could not delete $(instance_dir "$name")"
+    done
+    systemctl daemon-reload
+    [[ -n "$NAME" ]] || rm -f "$SCRIPT_PATH" || error "Could not delete $SCRIPT_PATH"
+    success "Uninstalled"
+}
+
+cmd_script_install() {
+    ensure_dependencies
+    local tmp="$SCRIPT_PATH.new"
+    if ! step "Getting the $SCRIPT_NAME command" curl -fsSL -o "$tmp" "$RAW_URL/${1:-$DEFAULT_BRANCH}/install.sh"; then
+        rm -f "$tmp"
+        error "The $SCRIPT_NAME command was not changed"
+    fi
+    if ! head -n1 "$tmp" | grep -q '^#!' || ! bash -n "$tmp"; then
+        rm -f "$tmp"
+        error "The downloaded script is broken, nothing was changed"
+    fi
+    chmod +x "$tmp" && mv -f "$tmp" "$SCRIPT_PATH" || error "Could not write $SCRIPT_PATH"
+}
+
+cmd_help() {
+    cat <<EOF
+
+  ${BOLD}$SCRIPT_NAME${NC}                      open the menu
+
+  ${BOLD}Everyday${NC}
+    status                    show the panel's address and state
+    start | stop | restart    control the panel
+    logs [lines]              follow the log
+    update [branch]           update everything, goes back if it fails
+
+  ${BOLD}Set up${NC}
+    install [branch]          install the panel and print its setup link
+    setup                     show the one-time setup link again
+    env                       edit the settings file
+
+  ${BOLD}Other${NC}
+    dir                       print the panel's folder
+    uninstall                 delete the panel, its data and this command
+    help                      show this help
+
+  The branch is $DEFAULT_BRANCH unless you name one. Add -y to skip questions.
+
+EOF
+}
+
+### Menu
+menu_header() {
+    clear
+    echo
+    echo "  ${RED}■${NC} ${BOLD}HECTOR${NC}  ${DIM}Hetzner panel manager${NC}"
+    echo
+    cmd_status
+    echo
+}
+
+# Runs a command from the menu; an error or Ctrl+C comes back here.
+menu_run() {
+    echo
+    trap : INT
+    ( trap - INT; "$@" )
+    trap - INT
+    echo
+    read -rsn1 -p "  ${DIM}Press any key to go back${NC}"
+}
+
+menu() {
+    local entries
+    while true; do
+        entries=()
+        menu_header
+        if [[ -z "$(instances)" ]]; then
+            NAME=""
+            entries+=("cmd_install|Install the panel|$SCRIPT_NAME install")
+        else
+            resolve_instance
+            setup_pending "$NAME" && entries+=("cmd_setup|Finish setup|$SCRIPT_NAME setup")
+            if is_running "$NAME"; then
+                entries+=("cmd_update|Update to the latest version|$SCRIPT_NAME update"
+                    "cmd_logs|Watch the log|$SCRIPT_NAME logs"
+                    "cmd_start|Restart|$SCRIPT_NAME restart"
+                    "cmd_stop|Stop|$SCRIPT_NAME stop")
+            else
+                entries+=("cmd_start|Start|$SCRIPT_NAME start"
+                    "cmd_logs|Watch the log|$SCRIPT_NAME logs"
+                    "cmd_update|Update to the latest version|$SCRIPT_NAME update")
+            fi
+            entries+=("cmd_env|Edit settings|$SCRIPT_NAME env"
+                "cmd_uninstall|Uninstall|$SCRIPT_NAME uninstall")
+        fi
+        entries+=("cmd_help|Show every command|$SCRIPT_NAME help" "quit|Quit|")
+        pick "What do you want to do?" "${entries[@]}"
+        case "$PICKED" in
+            ''|quit) return ;;
+            *) menu_run "$PICKED" ;;
+        esac
+        [[ -e "$SCRIPT_PATH" ]] || return 0 # uninstalled
+        [[ -d "$(instance_dir "$NAME")" ]] || NAME=""
+    done
+}
+
+### Entry
+args=()
+for arg in "$@"; do
+    case "$arg" in
+        -y|--yes) ASSUME_YES=1 ;;
+        *) args+=("$arg") ;;
     esac
-}
-
-binary_download() {
-    local instance_name="$1"
-    local branch_name="$2"
-    local instance_dir="$INSTALL_BASE_DIR/$instance_name"
-    local arch
-    arch=$(detect_arch)
-    local tag="${branch_name}-latest"
-    local binary_name="${SCRIPT_NAME}-linux-${arch}"
-    log "Fetching release info for tag '$tag' (arch: $arch)"
-    local release_json
-    release_json=$(curl -sSf \
-        "https://api.github.com/repos/${USERNAME}/${REPO_NAME}/releases/tags/${tag}") \
-        || error "Failed to fetch release '$tag'"
-    local asset_url
-    asset_url=$(echo "$release_json" | jq -r \
-        ".assets[] | select(.name == \"${binary_name}\") | .url")
-    if [[ -z "$asset_url" || "$asset_url" == "null" ]]; then
-        error "Binary '$binary_name' not found in release '$tag'"
-    fi
-    log "Downloading binary '$binary_name'"
-    curl -sSfL \
-        -H "Accept: application/octet-stream" \
-        "$asset_url" \
-        -o "$instance_dir/$SCRIPT_NAME.new" || error "Failed to download binary"
-    chmod +x "$instance_dir/$SCRIPT_NAME.new" || error "Failed to set execute permissions"
-    mv -f "$instance_dir/$SCRIPT_NAME.new" "$instance_dir/$SCRIPT_NAME" || error "Failed to replace binary"
-    binary_report "$instance_dir/$SCRIPT_NAME"
-    success "Binary '$binary_name' installed"
-}
-
-binary_update() {
-    local instance_name="$1"
-    local branch_name="$2"
-    log "Updating binary for instance '$instance_name' (branch: $branch_name)"
-    binary_download "$instance_name" "$branch_name"
-    success "Binary updated for instance '$instance_name'"
-}
-
-### directory functions
-directory_create() {
-    local instance_name="$1"
-    local instance_dir="$INSTALL_BASE_DIR/$instance_name"
-    log "Checking directory '$instance_dir'"
-    if [[ -d "$instance_dir" ]]; then
-        error "Directory '$instance_dir' already exists"
-    fi
-    log "Creating directory '$instance_dir'"
-    mkdir -p "$instance_dir" || error "Failed to create directory '$instance_dir'"
-    success "Directory '$instance_dir' created"
-}
-directory_remove() {
-    local instance_name="$1"
-    local instance_dir="$INSTALL_BASE_DIR/$instance_name"
-    log "Checking directory '$instance_dir'"
-    if [[ ! -d "$instance_dir" ]]; then
-        warn "Directory '$instance_dir' does not exist"
-        return
-    fi
-    log "Removing directory '$instance_dir'"
-    rm -rf "$instance_dir" || error "Failed to remove directory '$instance_dir'"
-    success "Directory '$instance_dir' removed"
-}
-
-
-### extra functions
-ask_confirmation() {
-    operation_description="$1"
-    read -p "Are you sure you want to proceed with $operation_description? [y/N] " confirm
-    if [[ ! "$confirm" =~ ^[Yy]$ ]]; then
-        warn "Operation '$operation_description' cancelled"
-        exit 0
-    fi
-}
+done
+set -- "${args[@]}"
 
 case "$1" in
-    install)
-        subscription_install "$2" "$3"
-        subscription_logs "$2"
-        ;;
-    update)
-        subscription_update "$2" "$3"
-        subscription_logs "$2"
-        ;;
-    remove)
-        subscription_remove "$2"
-        ;;
-    status)
-        subscription_status "$2"
-        ;;
-    start)
-        subscription_start "$2"
-        subscription_logs "$2"
-        ;;
-    stop)
-        subscription_stop "$2"
-        ;;
-    restart)
-        subscription_stop "$2"
-        subscription_start "$2"
-        subscription_logs "$2"
-        ;;
-    logs)
-        subscription_logs "$2" "$3"
-        ;;
-    env)
-        subscription_show_env "$2"
-        echo ""
-        read -p "Do you want to restart this instance to apply changes? [y/N] " restart_confirm
-        if [[ "$restart_confirm" =~ ^[Yy]$ ]]; then
-            log "Restarting instance '$2'..."
-            service_stop "$2"
-            service_start "$2"
-            success "Instance '$2' restarted"
-            subscription_logs "$2"
+    help|-h|--help) cmd_help; exit 0 ;;
+esac
+[[ "$(id -u)" == 0 ]] || error "Run this as root" "sudo $SCRIPT_NAME $*"
+
+command="$1"
+shift
+# The older `hector update mypanel master` form: a panel's name may come first.
+NAME=""
+if valid_name "$1" && [[ -d "$(instance_dir "$1")" ]]; then
+    NAME="$1"
+    shift
+fi
+case "$command" in
+    install|update|logs) max_args=1 ;;
+    *) max_args=0 ;;
+esac
+(( $# <= max_args )) || error "'$command' does not take '${*: -1}'" "See every command: $SCRIPT_NAME help"
+
+case "$command" in
+    '')
+        # Piped from curl rather than run as the installed command: install it first.
+        if [[ "$(basename "$0")" != "$SCRIPT_NAME" ]]; then
+            cmd_script_install
+            exec "$SCRIPT_PATH"
         fi
+        if interactive; then menu; else cmd_help; fi
         ;;
-    list)
-        subscription_list
-        ;;
-    dir)
-        subscription_dir "$2"
-        ;;
-    update-all)
-        subscription_update_all "$2"
-        ;;
-    script-install)
-        script_install
-        ;;
-    script-update)
-        script_install
-        ;;
-    script-remove)
-        script_remove
-        ;;
-    help)
-        ### Display help message
-        echo "Script Management for $SCRIPT_NAME"
-        echo
-        echo "Commands:"
-        echo "  install            Install a new instance"
-        echo "  update             Update an existing instance"
-        echo "  remove             Remove an existing instance"
-        echo "  status             Check the status of an instance"
-        echo "  start              Start an instance"
-        echo "  stop               Stop an instance"
-        echo "  restart            Restart an instance"
-        echo "  logs               View logs of an instance"
-        echo "  env                Edit the .env file, then optionally restart"
-        echo "  list               List all instances with status"
-        echo "  dir                Print instance directory path (cd \$(hector dir <name>))"
-        echo
-        echo "  update-all         Update all instances to a branch"
-        echo "  script-install     Install or update the $SCRIPT_NAME script"
-        echo "  script-update      Install or update the $SCRIPT_NAME script"
-        echo "  script-remove      Remove the $SCRIPT_NAME script"
-        echo "  help               Show this help message"
-        echo
-        echo "Telegram: https://t.me/erfjabs"
-        ;;
-    *)
-        error "Invalid command. Use '$SCRIPT_NAME help' for full usage instructions."
-        ;;
+    install)       cmd_install "$1" ;;
+    setup)         cmd_setup ;;
+    status|list)   cmd_status ;;
+    update)        cmd_update "$1" ;;
+    start|restart) cmd_start ;;
+    stop)          cmd_stop ;;
+    logs)          cmd_logs "$1" ;;
+    env)           cmd_env ;;
+    dir)           resolve_instance; instance_dir "$NAME" ;;
+    uninstall|remove) cmd_uninstall ;;
+    script-install|script-update) cmd_script_install ;;
+    *) error "There is no command '$command'" "See every command: $SCRIPT_NAME help" ;;
 esac

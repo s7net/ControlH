@@ -12,11 +12,10 @@ export function Tag({ cls, children, style }: { cls: string; children: ReactNode
   )
 }
 
-export function Sec({ n, title, right }: { n: string; title: string; right?: ReactNode }) {
+export function Sec({ title, right }: { title: string; right?: ReactNode }) {
   return (
     <div className="sec">
       <h2>
-        <i>{n}</i>
         {title}
       </h2>
       {right}

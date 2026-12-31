@@ -10,7 +10,7 @@ interface Row {
   key: string
   name: string
   hint: string
-  kind: 'SOFT' | 'HARD' | '—'
+  kind: 'Soft' | 'Hard' | '—'
   icon: React.ReactNode
   enabled: boolean
   disabledHint?: string
@@ -58,15 +58,15 @@ export default function PowerSheet({
   const locked = detail.locked || !!detail.busy
 
   const rows: Row[] = [
-    { key: 'reboot', name: 'Reboot', hint: 'ACPI reboot · OS restarts cleanly', kind: 'SOFT', icon: <Ic.Rotate />, enabled: running && !locked },
-    { key: 'shutdown', name: 'Shut down', hint: 'ACPI power button · OS decides', kind: 'SOFT', icon: <Ic.Stop />, enabled: running && !locked },
-    { key: 'poweroff', name: 'Power off', hint: 'Cuts power now · unsaved data is lost', kind: 'HARD', icon: <Ic.Power />, enabled: running && !locked },
-    { key: 'reset', name: 'Reset', hint: 'Hard reset · like the reset button', kind: 'HARD', icon: <Ic.Refresh />, enabled: running && !locked },
+    { key: 'reboot', name: 'Reboot', hint: 'ACPI reboot · OS restarts cleanly', kind: 'Soft', icon: <Ic.Rotate />, enabled: running && !locked },
+    { key: 'shutdown', name: 'Shut down', hint: 'ACPI power button · OS decides', kind: 'Soft', icon: <Ic.Stop />, enabled: running && !locked },
+    { key: 'poweroff', name: 'Power off', hint: 'Cuts power now · unsaved data is lost', kind: 'Hard', icon: <Ic.Power />, enabled: running && !locked },
+    { key: 'reset', name: 'Reset', hint: 'Hard reset · like the reset button', kind: 'Hard', icon: <Ic.Refresh />, enabled: running && !locked },
     {
       key: 'poweron',
       name: 'Power on',
       hint: running ? 'Already running' : off ? 'Boot the server' : 'Action running',
-      kind: off ? 'SOFT' : '—',
+      kind: off ? 'Soft' : '—',
       icon: <Ic.Play />,
       enabled: off && !locked,
     },
@@ -139,11 +139,11 @@ export default function PowerSheet({
               <span style={{ display: 'block', fontSize: 16, fontWeight: 600, color: isArmed ? 'var(--on-accent)' : undefined }}>
                 {isArmed ? `Tap again to ${row.name.toLowerCase()}` : row.name}
               </span>
-              <span className="m" style={{ display: 'block', fontSize: 11, marginTop: 3, letterSpacing: '.02em', color: isArmed ? 'var(--on-accent)' : 'var(--t3)' }}>
+              <span className="m" style={{ display: 'block', fontSize: 12, marginTop: 3, letterSpacing: '.02em', color: isArmed ? 'var(--on-accent)' : 'var(--t3)' }}>
                 {row.hint}
               </span>
             </span>
-            <span className="m" style={{ fontSize: 10, letterSpacing: '.14em', color: dim }}>
+            <span className="m" style={{ fontSize: 12, letterSpacing: '.14em', color: dim }}>
               {row.kind}
             </span>
           </button>
@@ -152,8 +152,8 @@ export default function PowerSheet({
 
       {sent && <SentRow actionId={sent.id} command={sent.command} />}
 
-      <p className="m t3" style={{ margin: '14px 16px 30px', fontSize: 10.5, lineHeight: 1.6, letterSpacing: '.04em' }}>
-        TAP ONCE TO ARM, AGAIN TO RUN. SOFT = THE OS SHUTS DOWN CLEANLY (ACPI); HARD = LIKE THE POWER BUTTON.
+      <p className="m t3" style={{ margin: '14px 16px 30px', fontSize: 12, lineHeight: 1.6, letterSpacing: '.04em' }}>
+        Tap once to arm, again to run. Soft: the OS shuts down cleanly (ACPI); Hard: like the power button.
       </p>
     </Overlay>
   )

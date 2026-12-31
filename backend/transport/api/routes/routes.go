@@ -14,6 +14,7 @@ func RegisterRoutes(app *fiber.App) {
 
 	// public
 	api.Post("/auth/login", handlers.Login)
+	api.Post("/setup", handlers.Setup)
 	api.Get("/health", handlers.Health)
 
 	// session required

@@ -39,14 +39,13 @@ function priceTitle(item: FleetItem): string {
 
 function LegacyNote({ n }: { n: number }) {
   return (
-    <span className="m t3" style={{ display: 'block', fontSize: 10, letterSpacing: '.06em', marginTop: 4 }}>
-      + {n} PRICE UNKNOWN
+    <span className="m t3" style={{ display: 'block', fontSize: 12, letterSpacing: '.06em', marginTop: 4 }}>
+      + {n} price unknown
     </span>
   )
 }
 
 /** "07" — the display count next to the title. */
-const pad2 = (n: number) => String(n).padStart(2, '0')
 
 export default function Servers() {
   const navigate = useNavigate()
@@ -136,7 +135,6 @@ export default function Servers() {
       ) : desktop ? (
         <DesktopFleet
           servers={visible}
-          total={servers.length}
           summary={summary}
           filter={filter}
           setFilter={setFilter}
@@ -149,7 +147,6 @@ export default function Servers() {
       ) : (
         <MobileFleet
           servers={visible}
-          total={servers.length}
           summary={summary}
           filter={filter}
           setFilter={setFilter}
@@ -185,7 +182,6 @@ export default function Servers() {
 
 interface ViewProps {
   servers: FleetItem[]
-  total: number
   summary?: Fleet['summary']
   filter: Filter
   setFilter: (f: Filter) => void
@@ -198,7 +194,6 @@ interface ViewProps {
 
 function MobileFleet({
   servers,
-  total,
   summary,
   filter,
   setFilter,
@@ -211,16 +206,8 @@ function MobileFleet({
   return (
     <>
       <section style={{ padding: '14px 16px 0' }}>
-        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-          <h1 className="d" style={{ margin: 0, fontSize: 46 }}>
-            Servers
-          </h1>
-          <span className="d" style={{ fontSize: 46, color: 'var(--accent)' }}>
-            {pad2(total)}
-          </span>
-        </div>
-
-        <div className="grid1" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', marginTop: 20 }}>
+        <h1 className="sr">Servers</h1>
+        <div className="grid1" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
           <div style={{ padding: 14 }}>
             <div className="eb">vCPU</div>
             <div className="num" style={{ fontSize: 28, marginTop: 8 }}>
@@ -267,7 +254,7 @@ function MobileFleet({
               onChange={(e) => setQuery(e.target.value)}
             />
           </label>
-          <button type="button" className="btn btn-red" style={{ height: 48, padding: '0 14px', flex: 'none' }} onClick={onNew}>
+          <button type="button" className="btn btn-pri" style={{ height: 48, padding: '0 14px', flex: 'none' }} onClick={onNew}>
             <Ic.Plus />
             New
           </button>
@@ -347,11 +334,11 @@ function FleetCard({ item }: { item: FleetItem }) {
         >
           {item.name}
         </span>
-        <span className="m" style={{ color: shape.busy ? 'var(--move)' : shape.running ? 'var(--run)' : 'var(--t3)', fontSize: 10.5, letterSpacing: '.14em', textTransform: 'uppercase' }}>
+        <span className="m" style={{ color: shape.busy ? 'var(--move)' : shape.running ? 'var(--run)' : 'var(--t3)', fontSize: 12, letterSpacing: '.14em', textTransform: 'uppercase' }}>
           {shape.label}
         </span>
       </div>
-      <div className="m t3" style={{ fontSize: 11, letterSpacing: '.06em', margin: '6px 0 0 20px' }}>
+      <div className="m t3" style={{ fontSize: 12, letterSpacing: '.06em', margin: '6px 0 0 20px' }}>
         {metaLine(item)}
       </div>
       {tags.length > 0 && (
@@ -376,7 +363,7 @@ function FleetCard({ item }: { item: FleetItem }) {
         <div style={{ background: 'var(--card)', padding: '10px 10px 11px', minHeight: 76 }}>
           {shape.running && item.cpu ? (
             <>
-              <div className="eb" style={{ fontSize: 9.5, color: picked !== null ? 'var(--fg)' : undefined }}>
+              <div className="eb" style={{ fontSize: 12, color: picked !== null ? 'var(--fg)' : undefined }}>
                 {picked !== null ? `CPU · ${agoLabel(picked, item.cpu.series.slice(-12).length, FLEET_STEP_S)}` : 'CPU · 60 min'}
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 9 }}>
@@ -391,7 +378,7 @@ function FleetCard({ item }: { item: FleetItem }) {
             </>
           ) : item.busy || shape.busy ? (
             <>
-              <div className="eb" style={{ fontSize: 9.5, color: 'var(--move)' }}>
+              <div className="eb" style={{ fontSize: 12, color: 'var(--move)' }}>
                 {item.busy?.command ?? shape.label}
               </div>
               <div className="num" style={{ fontSize: 22, fontWeight: 500, lineHeight: 1, marginTop: 9 }}>
@@ -403,14 +390,14 @@ function FleetCard({ item }: { item: FleetItem }) {
             </>
           ) : shape.running ? (
             <>
-              <div className="eb" style={{ fontSize: 9.5 }}>CPU</div>
+              <div className="eb" style={{ fontSize: 12 }}>CPU</div>
               <div className="m t3" style={{ fontSize: 12, marginTop: 10, lineHeight: 1.35 }}>
                 No metrics yet.
               </div>
             </>
           ) : (
             <>
-              <div className="eb" style={{ fontSize: 9.5 }}>CPU</div>
+              <div className="eb" style={{ fontSize: 12 }}>CPU</div>
               <div className="m t3" style={{ fontSize: 12, marginTop: 10, lineHeight: 1.35 }}>
                 Powered off.
                 <br />
@@ -420,7 +407,7 @@ function FleetCard({ item }: { item: FleetItem }) {
           )}
         </div>
         <div style={{ background: 'var(--card)', padding: '10px 10px 11px' }}>
-          <div className="eb" style={{ fontSize: 9.5 }}>Out traffic</div>
+          <div className="eb" style={{ fontSize: 12 }}>Out traffic</div>
           <div className="num" style={{ fontSize: 15, marginTop: 9 }}>
             <span style={frac >= 0.8 ? { color: 'var(--warn)' } : undefined}>{tb(item.traffic.outBytes)}</span>
             <span className="t3"> / {tb(item.traffic.includedBytes)} TB</span>
@@ -434,8 +421,8 @@ function FleetCard({ item }: { item: FleetItem }) {
         <span className="m" style={{ fontSize: 13, letterSpacing: '.02em', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {maskIp(item.ipv4 || item.ipv6) || 'No public IP'}
         </span>
-        <span className="m t3" style={{ fontSize: 11.5, flex: 'none' }} title={priceTitle(item)}>
-          {item.priceUnknown ? 'PRICE UNKNOWN' : `${euro(item.price)}/mo`}
+        <span className="m t3" style={{ fontSize: 12, flex: 'none' }} title={priceTitle(item)}>
+          {item.priceUnknown ? 'Price unknown' : `${euro(item.price)}/mo`}
         </span>
       </div>
     </Link>
@@ -446,7 +433,6 @@ function FleetCard({ item }: { item: FleetItem }) {
 
 function DesktopFleet({
   servers,
-  total,
   summary,
   filter,
   setFilter,
@@ -458,17 +444,7 @@ function DesktopFleet({
 }: ViewProps) {
   return (
     <>
-      <section style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', padding: '26px 40px 0', gap: 40 }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 18 }}>
-          <h1 className="d" style={{ margin: 0, fontSize: 104 }}>
-            Servers
-          </h1>
-          <span className="d" style={{ fontSize: 40, color: 'var(--accent)', marginTop: 4 }}>
-            {pad2(total)}
-          </span>
-        </div>
-      </section>
-
+      <h1 className="sr">Servers</h1>
       <section style={{ padding: '26px 40px 0' }}>
         <div className="grid1" style={{ gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' }}>
           <div style={{ padding: '16px 18px' }}>
@@ -527,7 +503,7 @@ function DesktopFleet({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <span className="m t3" style={{ fontSize: 10, border: '1px solid var(--line3)', padding: '2px 6px' }}>
+          <span className="m t3" style={{ fontSize: 12, border: '1px solid var(--line3)', borderRadius: 4, padding: '2px 6px' }}>
             /
           </span>
         </label>
@@ -548,7 +524,7 @@ function DesktopFleet({
             )
           })}
         </div>
-        <button type="button" className="btn btn-red" style={{ marginLeft: 'auto', height: 44, padding: '0 22px' }} onClick={onNew}>
+        <button type="button" className="btn btn-pri" style={{ marginLeft: 'auto', height: 44, padding: '0 22px' }} onClick={onNew}>
           <Ic.Plus />
           New server
         </button>
@@ -562,7 +538,7 @@ function DesktopFleet({
             gridTemplateColumns: DESKTOP_COLS,
             padding: '0 0 10px',
             borderBottom: '1px solid var(--line3)',
-            fontSize: 10,
+            fontSize: 12,
           }}
         >
           <span style={{ paddingLeft: 22 }}>Server</span>
@@ -616,14 +592,14 @@ function DesktopRow({ item }: { item: FleetItem }) {
           <span style={{ display: 'block', fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {item.name}
           </span>
-          <span className="m" style={{ display: 'block', fontSize: 10.5, letterSpacing: '.12em', textTransform: 'uppercase', marginTop: 3, color: shape.busy ? 'var(--move)' : shape.running ? 'var(--run)' : 'var(--t3)' }}>
+          <span className="m" style={{ display: 'block', fontSize: 12, letterSpacing: '.12em', textTransform: 'uppercase', marginTop: 3, color: shape.busy ? 'var(--move)' : shape.running ? 'var(--run)' : 'var(--t3)' }}>
             {shape.label}
           </span>
         </span>
         {tags.length > 0 && (
           <span style={{ display: 'flex', gap: 4 }}>
             {tags.slice(0, 2).map((t) => (
-              <span key={t.label} className={t.cls} style={{ height: 20, fontSize: 9 }}>
+              <span key={t.label} className={t.cls} style={{ height: 20, fontSize: 12 }}>
                 {t.label}
               </span>
             ))}
@@ -632,11 +608,11 @@ function DesktopRow({ item }: { item: FleetItem }) {
       </span>
       <span>
         <span className="num" style={{ display: 'block', fontSize: 14 }}>{item.type.name.toUpperCase()}</span>
-        <span className="m t3" style={{ display: 'block', fontSize: 10.5, marginTop: 3 }}>{specLine(item)}</span>
+        <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 3 }}>{specLine(item)}</span>
       </span>
       <span>
         <span className="num" style={{ display: 'block', fontSize: 14 }}>{item.location.code}</span>
-        <span className="m t3" style={{ display: 'block', fontSize: 10.5, marginTop: 3 }}>{item.location.city}</span>
+        <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 3 }}>{item.location.city}</span>
       </span>
       <span className="m" style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingRight: 12 }}>
         {maskIp(item.ipv4 || item.ipv6) || '—'}
@@ -649,7 +625,7 @@ function DesktopRow({ item }: { item: FleetItem }) {
             {picked !== null ? (
               <span className="num" style={{ fontSize: 13, whiteSpace: 'nowrap' }}>
                 {pct(item.cpu.series[picked])}
-                <span className="m t3" style={{ fontSize: 10, marginLeft: 6 }}>{agoLabel(picked, item.cpu.series.length, FLEET_STEP_S)}</span>
+                <span className="m t3" style={{ fontSize: 12, marginLeft: 6 }}>{agoLabel(picked, item.cpu.series.length, FLEET_STEP_S)}</span>
               </span>
             ) : (
               <span className="num" style={{ color: hot ? 'var(--accent)' : 'var(--fg)', fontSize: 16, width: 44 }}>{pct(item.cpu.now)}</span>
@@ -660,14 +636,14 @@ function DesktopRow({ item }: { item: FleetItem }) {
             <span style={{ height: 8, width: 90, flex: 'none', background: 'var(--line)' }}>
               <span className="hatch" style={{ display: 'block', height: 8, width: `${item.busy?.progress ?? 100}%` }} />
             </span>
-            <span className="m" style={{ fontSize: 11, color: 'var(--move)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span className="m" style={{ fontSize: 12, color: 'var(--move)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {item.busy ? `${item.busy.command} ${item.busy.progress}%` : shape.label.toLowerCase()}
             </span>
           </span>
         ) : shape.running ? (
-          <span className="m t3" style={{ fontSize: 11 }}>— no metrics yet</span>
+          <span className="m t3" style={{ fontSize: 12 }}>— no metrics yet</span>
         ) : (
-          <span className="m t3" style={{ fontSize: 11 }}>— no metrics while off</span>
+          <span className="m t3" style={{ fontSize: 12 }}>— no metrics while off</span>
         )}
       </span>
       <span style={{ paddingRight: 24 }}>

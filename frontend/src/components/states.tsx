@@ -7,10 +7,6 @@ export function SkeletonFleet({ desktop }: { desktop: boolean }) {
   if (desktop) {
     return (
       <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 24 }}>
-          <span className="skel" style={{ width: 420, height: 96 }} />
-          <span className="skel" style={{ width: 80, height: 48 }} />
-        </div>
         <div className="grid1" style={{ gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', marginBottom: 22 }}>
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} style={{ padding: '16px 18px', height: 76 }}>
@@ -33,13 +29,7 @@ export function SkeletonFleet({ desktop }: { desktop: boolean }) {
   }
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-        <h1 className="d" style={{ margin: 0, fontSize: 46 }}>
-          Servers
-        </h1>
-        <span className="skel" style={{ width: 60, height: 40 }} />
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 28 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {Array.from({ length: 3 }).map((_, i) => (
           <div key={i} className="card" style={{ padding: 14, height: 176 }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
@@ -76,7 +66,7 @@ export function EmptyFleet({ onNew }: { onNew: () => void }) {
       <p className="t2" style={{ fontSize: 14, lineHeight: 1.5, margin: '10px 0 0' }}>
         Pick a location, an image and a type. It takes about a minute.
       </p>
-      <button type="button" className="btn btn-red" style={{ width: '100%', height: 54, marginTop: 26, fontSize: 13 }} onClick={onNew}>
+      <button type="button" className="btn btn-pri" style={{ width: '100%', height: 54, marginTop: 26, fontSize: 13 }} onClick={onNew}>
         <Ic.Plus />
         New server
       </button>
@@ -107,8 +97,8 @@ export function ErrorPanel({
       <div style={{ border: '1px solid var(--line3)', padding: 16 }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <span className="sq sq-unk" />
-          <span className="m t3" style={{ fontSize: 11, letterSpacing: '.14em' }}>
-            404 · NOT FOUND
+          <span className="m t3" style={{ fontSize: 12, letterSpacing: '.14em' }}>
+            Not found
           </span>
         </div>
         <p style={{ fontSize: 18, fontWeight: 600, margin: '12px 0 0', lineHeight: 1.3 }}>This server doesn't exist anymore.</p>
@@ -124,8 +114,8 @@ export function ErrorPanel({
       <div style={{ border: '1px solid var(--warn-line)', padding: 18, maxWidth: 560 }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <span className="sq sq-warn" />
-          <span className="m" style={{ fontSize: 11, letterSpacing: '.14em', color: 'var(--warn)' }}>
-            NO PROJECT · SETUP REQUIRED
+          <span className="m" style={{ fontSize: 12, letterSpacing: '.14em', color: 'var(--warn)' }}>
+            No project yet
           </span>
         </div>
         <p style={{ fontSize: 18, fontWeight: 600, margin: '12px 0 0', lineHeight: 1.3 }}>
@@ -134,7 +124,7 @@ export function ErrorPanel({
         <p className="t2" style={{ fontSize: 13.5, lineHeight: 1.5, margin: '8px 0 0' }}>
           Add one or more Hetzner API tokens directly from the web panel — no <span className="m">.env</span> edit needed.
         </p>
-        <button type="button" className="btn btn-red" style={{ width: '100%', marginTop: 16 }} onClick={() => navigate('/projects')}>
+        <button type="button" className="btn btn-pri" style={{ width: '100%', marginTop: 16 }} onClick={() => navigate('/projects')}>
           <Ic.Plus />
           New project
         </button>
@@ -147,8 +137,8 @@ export function ErrorPanel({
       <div style={{ border: '1px solid var(--accent)', padding: 16, maxWidth: 560 }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <span className="sq sq-err" />
-          <span className="m" style={{ fontSize: 11, letterSpacing: '.14em', color: 'var(--accent-soft)' }}>
-            401 · UNAUTHORIZED
+          <span className="m" style={{ fontSize: 12, letterSpacing: '.14em', color: 'var(--accent-soft)' }}>
+            Token rejected
           </span>
         </div>
         <p style={{ fontSize: 18, fontWeight: 600, margin: '12px 0 0', lineHeight: 1.3 }}>Hetzner rejected the API token.</p>
@@ -156,7 +146,7 @@ export function ErrorPanel({
           Update the token for this project or open another one in the Projects tab. Read + write access is required.
         </p>
         <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-          <button type="button" className="btn btn-red" style={{ flex: 1 }} onClick={() => navigate('/projects')}>
+          <button type="button" className="btn btn-pri" style={{ flex: 1 }} onClick={() => navigate('/projects')}>
             <Ic.Key />
             Manage projects
           </button>
@@ -174,8 +164,8 @@ export function ErrorPanel({
       <div style={{ border: '1px solid var(--warn-line)', padding: 16 }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <span className="sq sq-warn" />
-          <span className="m" style={{ fontSize: 11, letterSpacing: '.14em', color: 'var(--warn)' }}>
-            PROXY · NO ROUTE
+          <span className="m" style={{ fontSize: 12, letterSpacing: '.14em', color: 'var(--warn)' }}>
+            Proxy · No route
           </span>
         </div>
         <p style={{ fontSize: 18, fontWeight: 600, margin: '12px 0 0', lineHeight: 1.3 }}>The proxy didn't get through.</p>
@@ -195,8 +185,8 @@ export function ErrorPanel({
     <div style={{ border: '1px solid var(--accent-line)', padding: 16 }}>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
         <span className="sq sq-err" />
-        <span className="m" style={{ fontSize: 11, letterSpacing: '.14em', color: 'var(--accent-soft)' }}>
-          HETZNER · {error.status || 'ERROR'}
+        <span className="m" style={{ fontSize: 12, letterSpacing: '.14em', color: 'var(--accent-soft)' }}>
+          Hetzner · {error.status || 'Error'}
         </span>
       </div>
       <p style={{ fontSize: 18, fontWeight: 600, margin: '12px 0 0', lineHeight: 1.3 }}>Can't reach Hetzner.</p>

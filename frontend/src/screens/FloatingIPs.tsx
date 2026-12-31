@@ -14,7 +14,6 @@ import type { Catalog, Fleet, FloatingIPItem, FloatingIPsView } from '../types'
 
 type Filter = 'all' | 'assigned' | 'unassigned' | 'ipv4' | 'ipv6'
 
-const pad2 = (n: number) => String(n).padStart(2, '0')
 
 const DESKTOP_COLS =
   'minmax(190px, 1.4fr) minmax(170px, 1.3fr) minmax(100px, .8fr) minmax(170px, 1.3fr) 90px 32px'
@@ -150,38 +149,7 @@ export default function FloatingIPs() {
         </section>
       ) : (
         <>
-          <section
-            style={{
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'space-between',
-              padding: desktop ? '26px 40px 0' : '14px 16px 0',
-              gap: 16,
-              flexWrap: 'wrap',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: desktop ? 18 : 12 }}>
-              <h1 className="d" style={{ margin: 0, fontSize: desktop ? 92 : 42 }}>
-                Floating IPs
-              </h1>
-              <span className="d" style={{ fontSize: desktop ? 38 : 42, color: 'var(--accent)', marginTop: desktop ? 4 : 0 }}>
-                {pad2(items.length)}
-              </span>
-            </div>
-
-            {items.length === 0 && (
-              <button
-                type="button"
-                className="btn btn-red"
-                style={{ height: 44, padding: '0 20px' }}
-                onClick={() => setCreateOpen(true)}
-              >
-                <Ic.Plus />
-                New Floating IP
-              </button>
-            )}
-          </section>
-
+          <h1 className="sr">Floating IPs</h1>
           {items.length === 0 ? (
             <section style={{ padding: `36px ${px}px 48px` }}>
               <div className="card" style={{ padding: desktop ? 32 : 20, maxWidth: 540 }}>
@@ -193,7 +161,7 @@ export default function FloatingIPs() {
                 </p>
                 <button
                   type="button"
-                  className="btn btn-red"
+                  className="btn btn-pri"
                   style={{ height: 48, padding: '0 20px', marginTop: 20 }}
                   onClick={() => setCreateOpen(true)}
                 >
@@ -266,7 +234,7 @@ export default function FloatingIPs() {
                       onChange={(e) => setQuery(e.target.value)}
                     />
                     {desktop && (
-                      <span className="m t3" style={{ fontSize: 10, border: '1px solid var(--line3)', padding: '2px 6px' }}>
+                      <span className="m t3" style={{ fontSize: 12, border: '1px solid var(--line3)', borderRadius: 4, padding: '2px 6px' }}>
                         /
                       </span>
                     )}
@@ -274,7 +242,7 @@ export default function FloatingIPs() {
                   {!desktop && (
                     <button
                       type="button"
-                      className="btn btn-red"
+                      className="btn btn-pri"
                       style={{ height: 44, padding: '0 14px', flex: 'none' }}
                       onClick={() => setCreateOpen(true)}
                     >
@@ -310,7 +278,7 @@ export default function FloatingIPs() {
                 {desktop && (
                   <button
                     type="button"
-                    className="btn btn-red"
+                    className="btn btn-pri"
                     style={{ marginLeft: 'auto', height: 44, padding: '0 22px' }}
                     onClick={() => setCreateOpen(true)}
                   >
@@ -329,7 +297,7 @@ export default function FloatingIPs() {
                       gridTemplateColumns: DESKTOP_COLS,
                       padding: '0 0 10px',
                       borderBottom: '1px solid var(--line3)',
-                      fontSize: 10,
+                      fontSize: 12,
                     }}
                   >
                     <span style={{ paddingLeft: 22 }}>Floating IP</span>
@@ -366,13 +334,13 @@ export default function FloatingIPs() {
                           <span style={{ display: 'block', fontSize: 15, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {f.name || `floating-ip-${f.id}`}
                           </span>
-                          <span className="m t3" style={{ display: 'block', fontSize: 10.5, marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {f.description || `ID ${f.id} · ${age(f.created)} ago`}
                           </span>
                         </span>
-                        <Tag cls="tag" style={{ height: 20, fontSize: 9 }}>{f.type.toUpperCase()}</Tag>
-                        {f.protectDelete && <Tag cls="tag tag-warn" style={{ height: 20, fontSize: 9 }}>PROT</Tag>}
-                        {f.blocked && <Tag cls="tag tag-red" style={{ height: 20, fontSize: 9 }}>BLOCKED</Tag>}
+                        <Tag cls="tag" style={{ height: 20, fontSize: 12 }}>{f.type.replace('ip', 'IP')}</Tag>
+                        {f.protectDelete && <Tag cls="tag tag-warn" style={{ height: 20, fontSize: 12 }}>Protected</Tag>}
+                        {f.blocked && <Tag cls="tag tag-red" style={{ height: 20, fontSize: 12 }}>Blocked</Tag>}
                       </span>
 
                       <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, paddingRight: 10 }}>
@@ -392,7 +360,7 @@ export default function FloatingIPs() {
 
                       <span>
                         <span className="num" style={{ display: 'block', fontSize: 14 }}>{f.location.code}</span>
-                        <span className="m t3" style={{ display: 'block', fontSize: 10.5, marginTop: 3 }}>{f.location.city}</span>
+                        <span className="m t3" style={{ display: 'block', fontSize: 12, marginTop: 3 }}>{f.location.city}</span>
                       </span>
 
                       <span style={{ minWidth: 0, paddingRight: 12 }}>
@@ -405,7 +373,7 @@ export default function FloatingIPs() {
                             {f.serverName || `Server #${f.serverId}`}
                           </Link>
                         ) : (
-                          <span className="m t3" style={{ fontSize: 11, letterSpacing: '.08em' }}>UNASSIGNED</span>
+                          <span className="m t3" style={{ fontSize: 12, letterSpacing: '.08em' }}>Unassigned</span>
                         )}
                       </span>
 
@@ -446,7 +414,7 @@ export default function FloatingIPs() {
                         <span style={{ fontSize: 16, fontWeight: 600, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {f.name || `floating-ip-${f.id}`}
                         </span>
-                        <Tag cls="tag">{f.type.toUpperCase()}</Tag>
+                        <Tag cls="tag">{f.type.replace('ip', 'IP')}</Tag>
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, marginLeft: 20 }}>
@@ -462,9 +430,9 @@ export default function FloatingIPs() {
                         </button>
                       </div>
 
-                      <div className="m t3" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginTop: 8, marginLeft: 20 }}>
+                      <div className="m t3" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginTop: 8, marginLeft: 20 }}>
                         <span>
-                          {f.location.code} · {f.serverId !== null ? (f.serverName || `Server #${f.serverId}`) : 'UNASSIGNED'}
+                          {f.location.code} · {f.serverId !== null ? (f.serverName || `Server #${f.serverId}`) : 'Unassigned'}
                         </span>
                         <span>{f.price > 0 ? `${euro(f.price)}/mo` : '—'}</span>
                       </div>
@@ -608,7 +576,7 @@ function CreateFloatingIPOverlay({
                 style={{ flex: 1, justifyContent: 'center', height: 42 }}
                 onClick={() => setIpType(t)}
               >
-                {t.toUpperCase()}
+                {t.replace('ip', 'IP')}
               </button>
             ))}
           </div>
@@ -690,7 +658,7 @@ function CreateFloatingIPOverlay({
               fontSize: 12,
             }}
           >
-            <span className="t3">ESTIMATED PRICE ({effectiveLocCode})</span>
+            <span className="t3">Estimated price ({effectiveLocCode})</span>
             <span>{euro(estPrice)} / mo</span>
           </div>
         )}
@@ -704,7 +672,7 @@ function CreateFloatingIPOverlay({
               border: '1px solid var(--accent-line)',
               background: 'var(--accent-dim)',
               color: 'var(--accent-soft)',
-              fontSize: 11.5,
+              fontSize: 12,
             }}
           >
             {error}
@@ -715,7 +683,7 @@ function CreateFloatingIPOverlay({
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button type="submit" className="btn btn-red" disabled={busy}>
+          <button type="submit" className="btn btn-pri" disabled={busy}>
             {busy && <Spinner />}
             Create Floating IP
           </button>
@@ -851,8 +819,8 @@ function FloatingIPDetailSheet({
               {item.name || `floating-ip-${item.id}`}
             </h2>
           </div>
-          <div className="m t3" style={{ fontSize: 11, letterSpacing: '.08em', marginTop: 6, marginLeft: 20 }}>
-            {item.type.toUpperCase()} · {item.location.code} ({item.location.city}) · {item.price > 0 ? `${euro(item.price)}/MO` : '—'} · AGE {age(item.created).toUpperCase()}
+          <div className="m t3" style={{ fontSize: 12, letterSpacing: '.08em', marginTop: 6, marginLeft: 20 }}>
+            {item.type.replace('ip', 'IP')} · {item.location.code} ({item.location.city}) · {item.price > 0 ? `${euro(item.price)}/mo` : '—'} · Age {age(item.created)}
           </div>
         </div>
         <button type="button" className="btn btn-ico btn-bare" aria-label="Close" onClick={onClose}>
@@ -862,10 +830,10 @@ function FloatingIPDetailSheet({
 
       {/* 01 Address & Assignment */}
       <section style={{ padding: `20px ${px}px 0` }}>
-        <Sec n="01" title="Address & assignment" />
+        <Sec title="Address & assignment" />
         <div className="card">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 6px 12px 14px', borderBottom: '1px solid var(--line)' }}>
-            <span className="eb" style={{ width: 42 }}>{item.type.toUpperCase()}</span>
+            <span className="eb" style={{ width: 42 }}>{item.type.replace('ip', 'IP')}</span>
             <span className="m" style={{ flex: 1, fontSize: 15 }}>{item.ip}</span>
             <button type="button" className="btn btn-ico btn-bare" aria-label="Copy IP" onClick={copyIp}>
               <Ic.Copy />
@@ -892,7 +860,7 @@ function FloatingIPDetailSheet({
               </div>
               <button
                 type="button"
-                className="btn btn-red"
+                className="btn btn-pri"
                 disabled={!targetServerId || Number(targetServerId) === item.serverId || busyAction}
                 onClick={() => void doAssign()}
               >
@@ -917,7 +885,7 @@ function FloatingIPDetailSheet({
 
       {/* 02 Details */}
       <section style={{ padding: `24px ${px}px 0` }}>
-        <Sec n="02" title="Details" />
+        <Sec title="Details" />
         <form className="card" style={{ padding: 14 }} onSubmit={(e) => void saveMeta(e)}>
           <label className="lbl" htmlFor="fip-edit-name">Name</label>
           <div className="field" style={{ height: 44 }}>
@@ -930,7 +898,7 @@ function FloatingIPDetailSheet({
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
-            <button type="submit" className="btn btn-sm btn-red" disabled={!metaDirty || busyAction}>
+            <button type="submit" className="btn btn-sm btn-pri" disabled={!metaDirty || busyAction}>
               Save details
             </button>
           </div>
@@ -939,7 +907,7 @@ function FloatingIPDetailSheet({
 
       {/* 03 Reverse DNS */}
       <section style={{ padding: `24px ${px}px 0` }}>
-        <Sec n="03" title="Reverse DNS" />
+        <Sec title="Reverse DNS" />
         <div className="card">
           {item.dnsPtr.map((row, i) => (
             <FloatingRdnsRow
@@ -953,14 +921,14 @@ function FloatingIPDetailSheet({
             />
           ))}
         </div>
-        <p className="m t3" style={{ fontSize: 10.5, margin: '8px 0 0', lineHeight: 1.6 }}>
-          LEAVE EMPTY TO RESET PTR RECORD TO HETZNER DEFAULT.
+        <p className="m t3" style={{ fontSize: 12, margin: '8px 0 0', lineHeight: 1.6 }}>
+          Leave empty to reset it to the Hetzner default.
         </p>
       </section>
 
       {/* 04 Protection & Delete */}
       <section style={{ padding: `24px ${px}px 40px` }}>
-        <Sec n="04" title="Protection & delete" />
+        <Sec title="Protection & delete" />
         <div className="card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px', borderBottom: '1px solid var(--line)' }}>
             <div>
@@ -992,7 +960,7 @@ function FloatingIPDetailSheet({
                   <button type="button" className="btn" style={{ flex: 1 }} onClick={() => setConfirmDel(false)} disabled={busyAction}>
                     Cancel
                   </button>
-                  <button type="button" className="btn btn-red" style={{ flex: 1 }} onClick={() => void doDelete()} disabled={busyAction}>
+                  <button type="button" className="btn btn-del" style={{ flex: 1 }} onClick={() => void doDelete()} disabled={busyAction}>
                     Confirm delete
                   </button>
                 </div>
@@ -1067,10 +1035,10 @@ function FloatingRdnsRow({
         <button
           type="submit"
           className="m"
-          style={{ fontSize: 11, letterSpacing: '.12em', color: dirty ? 'var(--accent)' : 'var(--t4)', height: 44 }}
+          style={{ fontSize: 12, letterSpacing: '.12em', color: dirty ? 'var(--sel)' : 'var(--t4)', height: 44 }}
           disabled={!dirty || busy}
         >
-          SAVE
+          Save
         </button>
       </form>
     </div>

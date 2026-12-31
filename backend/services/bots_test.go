@@ -57,7 +57,7 @@ func TestBotLinksAndManages(t *testing.T) {
 			mu.Unlock()
 			fmt.Fprint(w, `{"action":{"id":1,"status":"running"}}`)
 		case r.URL.Path == "/servers":
-			fmt.Fprintf(w, `{"servers":[%s,{"id":8,"name":"shop-db","status":"off","server_type":{"name":"cx32","cores":4,"memory":8}}]}`, web)
+			fmt.Fprintf(w, `{"servers":[%s,{"id":8,"name":"shop-db","status":"off","server_type":{"name":"cx32","cores":4,"memory":8}}],"meta":{"pagination":{"page":1,"next_page":null}}}`, web)
 		case r.URL.Path == "/servers/7":
 			fmt.Fprintf(w, `{"server":%s}`, web)
 		case r.URL.Path == "/servers/7/metrics":

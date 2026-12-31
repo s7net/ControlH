@@ -12,11 +12,11 @@ import (
 	"hector/backend/services"
 )
 
-// ctld looks for this text in the program before it runs a command: an older
+// ctrlh looks for this text in the program before it runs a command: an older
 // build ignores its arguments and would start a second panel.
 const usage = "usage: hector https|allow|ranges"
 
-// command runs one of ctld's commands in the panel's folder. They check and
+// command runs one of ctrlh's commands in the panel's folder. They check and
 // save settings, the panel reads them when it starts.
 func command(args []string) error {
 	log.SetOutput(io.Discard) // the errors below say it all

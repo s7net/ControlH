@@ -68,18 +68,18 @@ jobs:
           test "$(post auth/login)" = 200
           if grep -q "$(jq -r .token <<< "$body")" log; then exit 1; fi
 
-      - name: Smoke test ctld with HTTPS and CDN-only access
+      - name: Smoke test ctrlh with HTTPS and CDN-only access
         run: |
-          sudo apt-get purge -y -qq redis-server redis-tools # ctld must install it
+          sudo apt-get purge -y -qq redis-server redis-tools # ctrlh must install it
           dir=/opt/erfjab/hector/panel; plain=http://127.0.0.1:8799/api/health
-          ctld() { sudo bash "$GITHUB_WORKSPACE/install.sh" "$@" < /dev/null; }
+          ctrlh() { sudo bash "$GITHUB_WORKSPACE/install.sh" "$@" < /dev/null; }
           through() { curl -s -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: $1" "$plain"; }
           refused() { if "$@"; then echo "should have failed: $*"; exit 1; fi; } # `!` does not stop the step
           sudo mkdir -p "$dir"; sudo cp dist/hector-linux-amd64 "$dir/hector"
           echo API_PORT=8799 | sudo tee "$dir/.env"
           printf '[Service]\nWorkingDirectory=%s\nExecStart=%s/hector\nStandardOutput=append:%s/panel.log\nStandardError=append:%s/panel.log\n' $dir $dir $dir $dir | sudo tee /etc/systemd/system/hector_panel.service
           sudo systemctl daemon-reload
-          ctld start
+          ctrlh start
           # a whole update of a panel in the old folder, with this build as the download
           mkdir fake
           cat > fake/curl <<EOF
@@ -91,46 +91,51 @@ jobs:
           esac
           EOF
           chmod +x fake/curl
-          sudo env PATH="$PWD/fake:$PATH" bash install.sh update < /dev/null
+          # started by the earlier ctld, which saves the new script under its own name
+          git fetch -q --depth 1 origin 569325e54c8ee5931c4ec315194a534952137f54
+          git show FETCH_HEAD:install.sh | sudo tee /usr/local/bin/ctld > /dev/null; sudo chmod +x /usr/local/bin/ctld
+          sudo env PATH="$PWD/fake:$PATH" ctld update < /dev/null
+          test "$(readlink /usr/local/bin/ctld)" = /usr/local/bin/ctrlh; test ! -L /usr/local/bin/ctrlh
+          sudo ctld help | grep -q 'ctrlh'
           sudo test -S /run/hector_panel_redis/redis.sock # the update brought the cache
           dir=/opt/controlh/panel
-          test "$(ctld dir)" = "$dir"; test -d "$dir/data"; test ! -e /opt/erfjab
+          test "$(ctrlh dir)" = "$dir"; test -d "$dir/data"; test ! -e /opt/erfjab
           curl -fsS "$plain"
-          ctld cache redis
+          ctrlh cache redis
           grep -q '^REDIS_SOCKET=/run/' <(sudo cat "$dir/.env"); grep -q '^API_PORT=8799' <(sudo cat "$dir/.env")
           test "$(sudo redis-cli -s /run/hector_panel_redis/redis.sock ping)" = PONG
           refused bash -c 'ss -ltn | grep -q :6379'
-          ctld cache memory
+          ctrlh cache memory
           sudo test ! -e /run/hector_panel_redis/redis.sock
-          ctld cache redis
+          ctrlh cache redis
           cd "$(mktemp -d)"
           openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=ci -addext subjectAltName=DNS:localhost -keyout key.pem -out cert.pem 2> /dev/null
           openssl genrsa -out other.pem 2048
-          ctld ssl cloudflare cert.pem key.pem # no port named: the panel's own
+          ctrlh ssl cloudflare cert.pem key.pem # no port named: the panel's own
           curl -fsS --cacert cert.pem https://localhost:8799/api/health
           refused curl -fs "$plain"
-          ctld restart
-          ctld https custom cert.pem key.pem 8443
+          ctrlh restart
+          ctrlh https custom cert.pem key.pem 8443
           curl -fsS --cacert cert.pem https://localhost:8443/api/health
           refused curl -fs "$plain" # HTTPS on closes plain HTTP
-          refused ctld https custom cert.pem other.pem 8444
+          refused ctrlh https custom cert.pem other.pem 8444
           curl -fsS --cacert cert.pem https://localhost:8443/api/health # a refused change keeps the old one
-          ctld ssl custom cert.pem key.pem # a new certificate keeps the port
+          ctrlh ssl custom cert.pem key.pem # a new certificate keeps the port
           curl -fsS --cacert cert.pem https://localhost:8443/api/health
-          ctld https off
+          ctrlh https off
           refused curl -fsk https://localhost:8443/api/health
           test "$(through 8.8.8.8)" = 200
-          ctld allow cloudflare -y
+          ctrlh allow cloudflare -y
           test "$(through 8.8.8.8)" = 403
           test "$(through 173.245.48.9)" = 200
           echo 8.8.8.0/24 > mine.txt
-          ctld allow custom mine.txt -y
+          ctrlh allow custom mine.txt -y
           test "$(through 8.8.8.8)" = 200
           test "$(through 173.245.48.9)" = 403
           echo nonsense > bad.txt
-          refused ctld allow custom bad.txt -y
-          ctld restart
-          ctld allow-all
+          refused ctrlh allow custom bad.txt -y
+          ctrlh restart
+          ctrlh allow-all
           test "$(through 173.245.48.9)" = 200
 
       - name: Update release tag
@@ -159,7 +164,7 @@ jobs:
             Install via:
             ```bash
             sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/install.sh)" @ script-install
-            sudo ctld install ${{ github.ref_name }}
+            sudo ctrlh install ${{ github.ref_name }}
             ```
           files: |
             dist/hector-linux-amd64

@@ -15,12 +15,12 @@ import (
 // The panel can answer only visitors that come through a CDN. Each choice has
 // its IP ranges in data/ip-ranges/<choice>.txt, one per line, so they can be
 // edited. data/allow-only holds the choice; without that file everyone gets
-// through. `ctld allow` changes them, the panel reads them at start.
+// through. `ctrlh allow` changes them, the panel reads them at start.
 
 //go:embed ranges/*.txt
 var builtinRanges embed.FS
 
-// AllowModes are the choices ctld offers.
+// AllowModes are the choices ctrlh offers.
 var AllowModes = []string{"cloudflare", "fastly", "cloudfront", "custom"}
 
 var ErrAllowInput = errors.New("wrong IP range")

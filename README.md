@@ -6,7 +6,7 @@ A fork of [ErfJabs/Hector](https://github.com/ErfJabs/Hector).
 
 ControlH is a web panel for your Hetzner Cloud servers. Add one API token per
 Hetzner project, open a project and manage everything in it from your browser or
-phone. It is a single program with no database, and one command, `ctld`, installs
+phone. It is a single program with no database, and one command, `ctrlh`, installs
 and runs it.
 
 ## What you can do
@@ -26,7 +26,7 @@ and runs it.
   visibility, versioning, CORS, lifecycle and policy.
 - **Admins with limited access:** choose which projects each admin sees, and
   whether they can change anything or only look.
-- **CDN only:** let the panel answer only visitors who come through your CDN, set with `ctld`.
+- **CDN only:** let the panel answer only visitors who come through your CDN, set with `ctrlh`.
 - **HTTPS:** get a free certificate from Let's Encrypt, or use a Cloudflare Origin
   certificate or your own.
 - **Server console:** see the server's screen and type into it from the browser.
@@ -54,7 +54,7 @@ armv6. Run this on it:
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/s7net/ControlH/master/install.sh)"
 ```
 
-It installs the `ctld` command and opens its menu.
+It installs the `ctrlh` command and opens its menu.
 
 1. Choose **Install the panel**.
 2. Open the setup link it prints. The link works once.
@@ -63,12 +63,12 @@ It installs the `ctld` command and opens its menu.
    Hetzner console under **Security → API tokens**, with read and write access.
 
 There is no file to edit. If you lose the link before using it, run
-`sudo ctld setup` to see it again.
+`sudo ctrlh setup` to see it again.
 
 ## SSL certificate
 
 The panel starts on plain HTTP. Before you use it over the internet, run
-`sudo ctld ssl` and choose where the certificate comes from:
+`sudo ctrlh ssl` and choose where the certificate comes from:
 
 - **Let's Encrypt:** point a domain to the server, open port 80 and the
   panel's port, and enter the domain. The panel gets the certificate and renews it.
@@ -83,11 +83,11 @@ The panel stops for a moment while the new settings are checked. If they do not
 work, the old ones stay. The same without questions:
 
 ```bash
-sudo ctld ssl letsencrypt panel.example.com
+sudo ctrlh ssl letsencrypt panel.example.com
 ```
 
 ```bash
-sudo ctld ssl custom cert.pem key.pem 8443
+sudo ctrlh ssl custom cert.pem key.pem 8443
 ```
 
 HTTPS takes over the port the panel already has, so the address stays the same except for
@@ -95,19 +95,19 @@ HTTPS takes over the port the panel already has, so the address stays the same e
 itself; for any other port add an Origin Rule that sends your domain to it.
 
 From then on the panel no longer answers over plain HTTP. Port 80, if it is free, only
-forwards to HTTPS. If you cannot open the panel, `sudo ctld ssl off`
+forwards to HTTPS. If you cannot open the panel, `sudo ctrlh ssl off`
 brings plain HTTP back.
 
 A reverse proxy such as Caddy or nginx works too. Then leave HTTPS off.
 
 ## Who can reach the panel
 
-`sudo ctld allow` limits the panel to visitors who come through Cloudflare,
+`sudo ctrlh allow` limits the panel to visitors who come through Cloudflare,
 Fastly, Amazon CloudFront or your own IP ranges. Everyone else gets `Forbidden`.
 Open the panel through the CDN's address from then on.
 
-- `sudo ctld allow edit` changes the IP ranges in use.
-- `sudo ctld allow-all` lets everyone in again, also if you locked yourself out.
+- `sudo ctrlh allow edit` changes the IP ranges in use.
+- `sudo ctrlh allow-all` lets everyone in again, also if you locked yourself out.
 
 ## Settings, admins and Object Storage
 
@@ -122,44 +122,44 @@ Open the panel through the CDN's address from then on.
   **Object Storage** page. Uploads are limited to 5 GB per file.
 - `/up` answers `Online` while the panel is running, for uptime monitors.
 
-## The ctld command
+## The ctrlh command
 
-Run `sudo ctld` to open the menu. Move with the arrow keys, choose with Enter,
+Run `sudo ctrlh` to open the menu. Move with the arrow keys, choose with Enter,
 leave with `q`. The menu has every command, and next to each choice it
 shows the command that does the same thing:
 
 | Command | What it does |
 | --- | --- |
-| `ctld` | Open the menu |
-| `ctld status` | Show the panel's address and state |
-| `ctld start` | Start the panel |
-| `ctld stop` | Stop the panel |
-| `ctld restart` | Restart the panel |
-| `ctld logs [lines]` | Follow the log, `Ctrl+C` to leave |
-| `ctld update [branch]` | Update the panel and the `ctld` command |
-| `ctld install [branch]` | Install the panel and print its setup link |
-| `ctld setup` | Show the setup link again |
-| `ctld env` | Edit the settings file, then restart if you want |
-| `ctld ssl` | Turn HTTPS on or off and choose its certificate |
-| `ctld ssl off` | Turn HTTPS off, for example when it does not open |
-| `ctld allow` | Choose who can reach the panel and edit the IP ranges |
-| `ctld allow edit` | Change the IP ranges in use |
-| `ctld allow-all` | Let every IP address reach the panel again |
-| `ctld cache redis` or `memory` | Choose where the panel keeps Hetzner's answers |
-| `ctld dir` | Print the panel's folder |
-| `ctld script-update` | Update only the `ctld` command, not the panel |
-| `ctld uninstall` | Delete the panel, its data and the `ctld` command |
-| `ctld help` | Show every command |
+| `ctrlh` | Open the menu |
+| `ctrlh status` | Show the panel's address and state |
+| `ctrlh start` | Start the panel |
+| `ctrlh stop` | Stop the panel |
+| `ctrlh restart` | Restart the panel |
+| `ctrlh logs [lines]` | Follow the log, `Ctrl+C` to leave |
+| `ctrlh update [branch]` | Update the panel and the `ctrlh` command |
+| `ctrlh install [branch]` | Install the panel and print its setup link |
+| `ctrlh setup` | Show the setup link again |
+| `ctrlh env` | Edit the settings file, then restart if you want |
+| `ctrlh ssl` | Turn HTTPS on or off and choose its certificate |
+| `ctrlh ssl off` | Turn HTTPS off, for example when it does not open |
+| `ctrlh allow` | Choose who can reach the panel and edit the IP ranges |
+| `ctrlh allow edit` | Change the IP ranges in use |
+| `ctrlh allow-all` | Let every IP address reach the panel again |
+| `ctrlh cache redis` or `memory` | Choose where the panel keeps Hetzner's answers |
+| `ctrlh dir` | Print the panel's folder |
+| `ctrlh script-update` | Update only the `ctrlh` command, not the panel |
+| `ctrlh uninstall` | Delete the panel, its data and the `ctrlh` command |
+| `ctrlh help` | Show every command |
 
 Run them as root or with `sudo`. The branch is `master` unless you name one. In
 scripts, add `-y` to skip questions.
 
-`ctld update` goes back to the previous build if the new one does not start.
+`ctrlh update` goes back to the previous build if the new one does not start.
 Panels installed before live in `/opt/erfjab/hector`; the update moves them to `/opt/controlh`.
 
 ## Cache
 
-The panel keeps Hetzner's answers for a short time, so pages open quickly. `ctld` runs a
+The panel keeps Hetzner's answers for a short time, so pages open quickly. `ctrlh` runs a
 small Redis for this. It has no network port, only a socket that root can open, uses at most
 64 MB and writes nothing to disk. Without Redis the panel uses its own memory.
 **Settings → Cache** shows what is stored and clears it.
@@ -167,9 +167,9 @@ small Redis for this. It has no network port, only a socket that root can open, 
 ## Move from Hector
 
 ControlH takes over a Hector panel in place. The port, settings and login stay
-the same. Don't run `ctld install` or `ctld uninstall` for this.
+the same. Don't run `ctrlh install` or `ctrlh uninstall` for this.
 
-1. Install the `ctld` command. This does not change your panel yet. Leave the
+1. Install the `ctrlh` command. This does not change your panel yet. Leave the
    menu with `q`.
 
    ```sh
@@ -179,29 +179,29 @@ the same. Don't run `ctld install` or `ctld uninstall` for this.
 2. Back up the panel. The copy contains your tokens and password.
 
    ```sh
-   sudo cp -a "$(sudo ctld dir)" /root/controlh-backup
+   sudo cp -a "$(sudo ctrlh dir)" /root/controlh-backup
    ```
 
 3. Update.
 
    ```sh
-   sudo ctld update
+   sudo ctrlh update
    ```
 
 The `HCLOUD_TOKEN` in your settings file becomes a project named **Default**.
 While that line stays there, deleting every project brings **Default** back on
-the next restart. The old `hector` command keeps working and runs `ctld`.
+the next restart. The earlier commands `ctld` and `hector` keep working and run `ctrlh`.
 
 **Several panels on one server:** put the panel's name after the command, for
-example `sudo ctld update mypanel`. You can also add all your projects to one
-panel and remove the others with `sudo ctld uninstall <name>`.
+example `sudo ctrlh update mypanel`. You can also add all your projects to one
+panel and remove the others with `sudo ctrlh uninstall <name>`.
 
 **To go back**, put the backed-up program in place:
 
 ```sh
-sudo ctld stop
-sudo cp -a /root/controlh-backup/hector "$(sudo ctld dir)/hector"
-sudo ctld start
+sudo ctrlh stop
+sudo cp -a /root/controlh-backup/hector "$(sudo ctrlh dir)/hector"
+sudo ctrlh start
 ```
 
 The older program reads only `HCLOUD_TOKEN`, not the projects you added in the
@@ -209,7 +209,7 @@ panel.
 
 ## Settings and data
 
-Everything is in the folder that `ctld dir` prints:
+Everything is in the folder that `ctrlh dir` prints:
 
 | File | What it holds |
 | --- | --- |
@@ -217,10 +217,10 @@ Everything is in the folder that `ctld dir` prints:
 | `data/accounts.json` | Projects and their API tokens, readable by root only |
 | `data/users.json` | Admins with limited access and all passkeys |
 | `data/tls/` | HTTPS settings, certificate and private key |
-| `data/ip-ranges/*.txt` | IP ranges of each CDN, one per line. Change them with `ctld allow edit`. |
+| `data/ip-ranges/*.txt` | IP ranges of each CDN, one per line. Change them with `ctrlh allow edit`. |
 | `data/admin.json` | Your username and a hash of your password |
 
-**Lost password:** run `sudo ctld env`, set `ADMIN_PASSWORD` and restart. Then
+**Lost password:** run `sudo ctrlh env`, set `ADMIN_PASSWORD` and restart. Then
 sign in as `ADMIN_USERNAME` with that password. Under Settings → Account you can then
 move this login into the panel, which removes it from the settings file.
 

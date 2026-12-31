@@ -22,7 +22,7 @@ import (
 
 // HTTPS for the panel itself. While it is on, the panel does not answer on plain
 // HTTP. The certificate comes from Let's Encrypt or is pasted in (a Cloudflare
-// Origin certificate or any other). Everything is in data/tls. `ctld https`
+// Origin certificate or any other). Everything is in data/tls. `ctrlh https`
 // changes it, the panel reads it at start.
 
 var ErrTLSInput = errors.New("HTTPS was not turned on")

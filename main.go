@@ -50,7 +50,7 @@ func main() {
 	}
 	if !services.LoginConfigured() {
 		// The token itself stays out of the log: the log file is world-readable.
-		log.Printf("[setup] no admin account yet — run `ctld setup` on the server to get the setup link")
+		log.Printf("[setup] no admin account yet — run `ctrlh setup` on the server to get the setup link")
 	}
 	log.Printf("[hetzner] account store ready (accounts: %d, file: %s, default proxy: %v)", store.Count(), config.Cfg.AccountsFile, config.Cfg.Proxy != "")
 	if list := store.List(); len(list) > 0 {
@@ -90,7 +90,7 @@ func main() {
 
 	secure, err := services.InitTLS()
 	if err != nil {
-		log.Fatalf("[tls] HTTPS cannot start: %v. Change it with `ctld ssl`, or turn it off: ctld ssl off", err)
+		log.Fatalf("[tls] HTTPS cannot start: %v. Change it with `ctrlh ssl`, or turn it off: ctrlh ssl off", err)
 	}
 	if secure != nil {
 		log.Fatal(app.Listener(secure))

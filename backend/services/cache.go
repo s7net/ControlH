@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Answers from Hetzner are kept in Redis when ctld has set it up, and in the
+// Answers from Hetzner are kept in Redis when ctrlh has set it up, and in the
 // panel's memory otherwise or while Redis is away.
 
 // Redis may hold other keys, clearing touches only these.

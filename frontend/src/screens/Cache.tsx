@@ -54,7 +54,7 @@ export default function CachePage() {
                 </span>
                 <span className={s.problem ? 'tag tag-red' : 'tag tag-run'}>{s.problem ? 'Redis is down' : 'Working'}</span>
               </div>
-              {s.store !== 'redis' && <footer className="t2" style={{ fontSize: 13 }}>Run <code>sudo ctld cache redis</code> on the server to {s.problem ? 'start it again' : 'use Redis'}.</footer>}
+              {s.store !== 'redis' && <footer className="t2" style={{ fontSize: 13 }}>Run <code>sudo ctrlh cache redis</code> on the server to {s.problem ? 'start it again' : 'use Redis'}.</footer>}
             </div>
           </Block>
           <Block title="How well it works" note="Counted since the panel started.">

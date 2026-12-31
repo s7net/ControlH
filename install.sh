@@ -1,21 +1,21 @@
 #!/bin/bash
-# ctld: installs and runs ControlH. Run it without arguments for the menu.
+# ctrlh: installs and runs ControlH. Run it without arguments for the menu.
 
 USERNAME="s7net"
 REPO_NAME="ControlH"
-COMMAND="ctld"
+COMMAND="ctrlh"
 # Folder, service and binary names match the original Hector on purpose, so
 # this script takes over panels that are already installed.
 SCRIPT_NAME="hector"
-# Branch used when a command names none. Override for testing: CTLD_BRANCH=dev
-DEFAULT_BRANCH="${CTLD_BRANCH:-master}"
+# Branch used when a command names none. Override for testing: CTRLH_BRANCH=dev
+DEFAULT_BRANCH="${CTRLH_BRANCH:-master}"
 INSTALL_BASE_DIR="/opt/controlh"
-# Where panels were before; `ctld update` moves them.
+# Where panels were before; `ctrlh update` moves them.
 OLD_BASE_DIR="/opt/erfjab/${SCRIPT_NAME}"
 [[ ! -e "$INSTALL_BASE_DIR" && -d "$OLD_BASE_DIR" ]] && INSTALL_BASE_DIR="$OLD_BASE_DIR"
 SERVICE_DIR="/etc/systemd/system"
 SCRIPT_PATH="/usr/local/bin/${COMMAND}"
-OLD_SCRIPT_PATH="${SCRIPT_PATH%/*}/hector" # the command's name before ctld
+OLD_SCRIPT_PATHS=(/usr/local/bin/ctld /usr/local/bin/hector) # the command's earlier names
 RAW_URL="https://raw.githubusercontent.com/${USERNAME}/${REPO_NAME}"
 RELEASE_URL="https://github.com/${USERNAME}/${REPO_NAME}/releases/download"
 # Folder of a new install. Older ones could have any name, and several of them.
@@ -426,8 +426,8 @@ cmd_update() {
     resolve_instance
     # The new command does the rest, so one update brings everything. The
     # subshell: the panel can be updated even if this fails.
-    if [[ -z "$CTLD_UPDATED" ]] && ( cmd_script_install "$branch" ); then
-        CTLD_UPDATED=1 exec "$SCRIPT_PATH" update "$NAME" "$branch"
+    if [[ -z "$CTRLH_UPDATED" ]] && ( cmd_script_install "$branch" ); then
+        CTRLH_UPDATED=1 exec "$SCRIPT_PATH" update "$NAME" "$branch"
     fi
     move_folder
     dir=$(instance_dir "$NAME")
@@ -707,7 +707,7 @@ cmd_uninstall() {
     done
     systemctl daemon-reload
     rmdir "$INSTALL_BASE_DIR" 2>/dev/null
-    [[ -n "$NAME" ]] || rm -f "$SCRIPT_PATH" "$OLD_SCRIPT_PATH" || error "Could not delete $SCRIPT_PATH"
+    [[ -n "$NAME" ]] || rm -f "$SCRIPT_PATH" "${OLD_SCRIPT_PATHS[@]}" || error "Could not delete $SCRIPT_PATH"
     success "Uninstalled"
 }
 
@@ -723,8 +723,15 @@ cmd_script_install() {
         error "The downloaded script is broken, nothing was changed"
     fi
     chmod +x "$tmp" && mv -f "$tmp" "$SCRIPT_PATH" || error "Could not write $SCRIPT_PATH"
-    # An old copy would bring back the old program; as a link it keeps working.
-    [[ ! -e "$OLD_SCRIPT_PATH" ]] || ln -sf "$SCRIPT_PATH" "$OLD_SCRIPT_PATH"
+    link_old_names
+}
+
+# An old copy would bring back the old program; as a link it keeps working.
+link_old_names() {
+    local old
+    for old in "${OLD_SCRIPT_PATHS[@]}"; do
+        [[ ! -e "$old" ]] || ln -sf "$SCRIPT_PATH" "$old"
+    done
 }
 
 cmd_help() {
@@ -863,6 +870,11 @@ case "$1" in
     help|-h|--help) cmd_help; exit 0 ;;
 esac
 [[ "$(id -u)" == 0 ]] || error "Run this as root" "sudo $COMMAND $*"
+# An update by the command's earlier version saved this file under the old name.
+if [[ ! -e "$SCRIPT_PATH" && "$0" -ef "${OLD_SCRIPT_PATHS[0]}" ]]; then
+    cp -p "$0" "$SCRIPT_PATH" || error "Could not write $SCRIPT_PATH"
+    link_old_names
+fi
 
 command="$1"
 shift

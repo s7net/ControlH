@@ -4,7 +4,7 @@ import { API, session } from '../api'
 import { Logo } from '../components/topbar'
 import { ThemeToggle } from '../components/theme-toggle'
 
-/** First run: the one-time link from `ctld setup` lands here. The token is
+/** First run: the one-time link from `ctrlh setup` lands here. The token is
  *  in the URL fragment, which browsers never send to servers or log. */
 export default function Setup() {
   const navigate = useNavigate()
@@ -77,7 +77,7 @@ export default function Setup() {
         </form>
       ) : (
         <p className="t2" style={{ fontSize: 14, lineHeight: 1.55, marginTop: 20 }}>
-          This page needs the full setup link. Run <span className="m">ctld setup</span> on your server to see it.
+          This page needs the full setup link. Run <span className="m">ctrlh setup</span> on your server to see it.
         </p>
       )}
     </div>

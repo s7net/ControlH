@@ -45,6 +45,9 @@ func main() {
 	if err := services.LoadAllow(); err != nil {
 		log.Fatalf("[allow] %v", err)
 	}
+	if err := services.InitBots(); err != nil {
+		log.Fatalf("[bot] %v", err)
+	}
 	if !services.LoginConfigured() {
 		// The token itself stays out of the log: the log file is world-readable.
 		log.Printf("[setup] no admin account yet — run `ctld setup` on the server to get the setup link")

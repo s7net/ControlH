@@ -13,6 +13,7 @@ import Projects from './screens/Projects'
 import FloatingIPs from './screens/FloatingIPs'
 import Console from './screens/Console'
 import AccessPage from './screens/Access'
+import BotsPage from './screens/Bots'
 import Profile from './screens/Profile'
 import Resource from './screens/Resource'
 import ObjectStorage from './screens/ObjectStorage'
@@ -124,6 +125,7 @@ export default function App() {
       />
       <Route path="/servers/:id/console" element={<RequireAuth><Console /></RequireAuth>} />
       <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
+      <Route path="/bots" element={<RequireAuth><BotsPage /></RequireAuth>} />
       <Route path="/access" element={<RequireAuth><AccessPage /></RequireAuth>} />
       {['/object-storage', '/object-storage/:location/:bucket'].map((path) => (
         <Route key={path} path={path} element={<RequireAuth><ObjectStorage /></RequireAuth>} />

@@ -82,6 +82,32 @@ func ParseProxy(raw string) (*url.URL, error) {
 // baseURL overrides the API root (development against a local mock);
 // empty keeps the real api.hetzner.cloud/v1.
 func New(token, proxyURL, baseURL string) (*Client, error) {
+	transport, err := Transport(proxyURL)
+	if err != nil {
+		return nil, err
+	}
+	if baseURL == "" {
+		baseURL = BaseURL
+	}
+
+	c := &Client{
+		http:    &http.Client{Timeout: 20 * time.Second, Transport: transport},
+		token:   token,
+		baseURL: strings.TrimSuffix(baseURL, "/"),
+	}
+	if proxyURL != "" {
+		u, _ := ParseProxy(proxyURL)
+		c.proxyAddr = u.Host
+		c.proxyLabel = u.Scheme + "://" + u.Host
+		if u.User != nil {
+			c.proxyLabel += " (auth)"
+		}
+	}
+	return c, nil
+}
+
+// Transport connects through the proxy, or directly when proxyURL is empty.
+func Transport(proxyURL string) (*http.Transport, error) {
 	transport := &http.Transport{
 		// no proxy configured = direct; HTTP(S)_PROXY from the OS env is
 		// deliberately ignored so PROXY_URL is the single switch
@@ -91,15 +117,10 @@ func New(token, proxyURL, baseURL string) (*Client, error) {
 		TLSHandshakeTimeout: 15 * time.Second,
 	}
 
-	label := ""
 	if proxyURL != "" {
 		u, err := ParseProxy(proxyURL)
 		if err != nil {
 			return nil, err
-		}
-		label = u.Scheme + "://" + u.Host
-		if u.User != nil {
-			label += " (auth)"
 		}
 		switch u.Scheme {
 		case "socks5", "socks5h":
@@ -125,22 +146,7 @@ func New(token, proxyURL, baseURL string) (*Client, error) {
 			transport.Proxy = http.ProxyURL(u)
 		}
 	}
-
-	if baseURL == "" {
-		baseURL = BaseURL
-	}
-
-	c := &Client{
-		http:       &http.Client{Timeout: 20 * time.Second, Transport: transport},
-		token:      token,
-		baseURL:    strings.TrimSuffix(baseURL, "/"),
-		proxyLabel: label,
-	}
-	if proxyURL != "" {
-		u, _ := ParseProxy(proxyURL)
-		c.proxyAddr = u.Host
-	}
-	return c, nil
+	return transport, nil
 }
 
 // ProbeReport is the boot-time connectivity check: is the SOCKS proxy up,

@@ -232,7 +232,7 @@ export function TopBar({
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const height = desktop ? 64 : 52
-  const inProject = !['/projects', '/access', '/profile'].includes(pathname)
+  const inProject = !['/projects', '/access', '/bots', '/profile'].includes(pathname)
   const [menu, setMenuOpen] = useState(false)
   const [place, setPlace] = useState(getMenu)
   const menuButton = (to: MenuPlace, label: string, icon: React.ReactNode) => (
@@ -335,7 +335,7 @@ export function ProfileTabs() {
   if (!me?.owner) return null
   return (
     <nav aria-label="Profile" style={{ display: 'flex', gap: 20, marginBottom: 24, borderBottom: '1px solid var(--line)' }}>
-      {[['/profile', 'Profile'], ['/access', 'Admins']].map(([to, label]) => (
+      {[['/profile', 'Profile'], ['/access', 'Admins'], ['/bots', 'Bots']].map(([to, label]) => (
         <Link key={to} to={to} className={pathname === to ? 'tab tab-on' : 'tab'} aria-current={pathname === to ? 'page' : undefined}>{label}</Link>
       ))}
     </nav>

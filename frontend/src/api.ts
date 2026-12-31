@@ -392,3 +392,21 @@ export const API = {
   floatingIPAction: (id: number, action: string, payload?: unknown) =>
     api<{ action: ActionResult['action'] }>('POST', `/api/floating-ips/${id}/actions/${action}`, payload ?? {}),
 }
+
+export interface Bot {
+  kind: 'telegram' | 'bale'
+  /** '' = not connected */
+  tokenHint: string
+  username: string
+  chats: { id: number; name: string }[]
+  error: string
+}
+
+export const BotAPI = {
+  list: () => api<{ bots: Bot[] }>('GET', '/api/bots').then((r) => r.bots),
+  save: (kind: string, token: string) => api('PUT', `/api/bots/${kind}`, { token }),
+  remove: (kind: string) => api('DELETE', `/api/bots/${kind}`),
+  code: (kind: string) => api<{ code: string }>('POST', `/api/bots/${kind}/code`).then((r) => r.code),
+  test: (kind: string) => api('POST', `/api/bots/${kind}/test`),
+  unlink: (kind: string, chat: number) => api('DELETE', `/api/bots/${kind}/chats/${chat}`),
+}

@@ -249,10 +249,11 @@ button,.btn,.chip,.tab,.sw,.tile,.bkc,[style*="crosshair"]{user-select:none;-web
 /* project menu: a tab row, or a left sidebar once the server table fits beside it */
 .project-nav{display:flex;gap:20px;padding:0 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .project-nav .tab{height:44px;gap:10px}
+@media (min-width:1100px){.project-nav{padding:0 40px}} /* desktop layout: in line with the logo */
 @media (min-width:1280px){
   .page:has(>.in-project){padding-left:200px}
   .in-project>.topbar{margin-left:-200px;border-bottom:1px solid var(--line)}
-  .project-nav{position:absolute;left:0;top:64px;bottom:0;width:200px;flex-direction:column;gap:2px;padding:16px 12px;border:0;border-right:1px solid var(--line)}
+  .project-nav{position:absolute;left:0;top:64px;bottom:0;width:200px;flex-direction:column;gap:2px;padding:16px 12px 16px 28px;border:0;border-right:1px solid var(--line)}
   .project-nav .tab{height:36px;padding:0 12px;border:0;border-radius:6px}
   .project-nav .tab:hover{background:var(--hover)}
   .project-nav .tab-on{background:var(--hover);font-weight:500}

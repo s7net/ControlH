@@ -36,7 +36,10 @@ func TestSetupLinkWorksOnce(t *testing.T) {
 		t.Fatalf("short password: got %v", err)
 	}
 	session, err := Setup(token, " amir ", "long-enough")
-	if err != nil || CheckToken(session) != nil {
+	if err != nil {
+		t.Fatalf("setup failed: %v", err)
+	}
+	if _, err := CheckToken(session); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
 	if _, err := Setup(token, "eve", "long-enough"); !errors.Is(err, ErrSetupClosed) {

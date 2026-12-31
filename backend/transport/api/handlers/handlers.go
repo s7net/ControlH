@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net"
 	"net/url"
-	"strings"
 
 	"github.com/gofiber/fiber/v2"
 
@@ -12,14 +11,10 @@ import (
 	"hector/backend/config"
 	"hector/backend/hetzner"
 	"hector/backend/services"
+	"hector/backend/transport/api/middlewares"
 )
 
-func accountID(c *fiber.Ctx) string {
-	if id := strings.TrimSpace(c.Get("X-Account-Id")); id != "" {
-		return id
-	}
-	return strings.TrimSpace(c.Query("accountId"))
-}
+func accountID(c *fiber.Ctx) string { return middlewares.ProjectID(c) }
 
 // fail maps an error to the HTTP response. The frontend switches on `code`:
 //   - "session"          -> sign in again
@@ -53,8 +48,10 @@ func fail(c *fiber.Ctx, err error) error {
 		status, code = fiber.StatusBadRequest, "invalid_input"
 	case errors.Is(err, services.ErrActionNotAllowed):
 		status, code = fiber.StatusBadRequest, "action_not_allowed"
-	case errors.Is(err, services.ErrBadRequest):
+	case errors.Is(err, services.ErrBadRequest), errors.Is(err, services.ErrUserInput):
 		status, code = fiber.StatusBadRequest, "invalid_input"
+	case errors.Is(err, services.ErrPasskey):
+		status, code = fiber.StatusUnauthorized, "passkey"
 	case errors.Is(err, services.ErrS3KeysMissing):
 		status, code = fiber.StatusConflict, "s3_keys_missing"
 	case errors.Is(err, services.ErrJobRunning):

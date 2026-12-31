@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { API, ApiError, session } from '../api'
+import { Access, API, ApiError, session } from '../api'
 import { Ic } from '../icons'
 import { Logo } from '../components/topbar'
 import { ThemeToggle } from '../components/theme-toggle'
@@ -32,6 +32,20 @@ export default function SignIn() {
       const message =
         err instanceof ApiError && err.status === 401 ? 'Wrong username or password' : err instanceof Error ? err.message : 'Sign in failed'
       setError(message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function withPasskey() {
+    setBusy(true)
+    setError('')
+    try {
+      const { token } = await Access.passkeyLogin()
+      session.set(token)
+      navigate('/projects', { replace: true })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sign in failed')
     } finally {
       setBusy(false)
     }
@@ -116,6 +130,12 @@ export default function SignIn() {
         >
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
+        {Access.passkeysWork() && (
+          <button type="button" className="btn" disabled={busy} style={{ width: '100%', marginTop: 10 }} onClick={() => void withPasskey()}>
+            <Ic.Key />
+            Sign in with a passkey
+          </button>
+        )}
       </form>
     </div>
   )

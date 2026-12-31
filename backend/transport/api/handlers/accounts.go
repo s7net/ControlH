@@ -1,17 +1,20 @@
 package handlers
 
 import (
+	"slices"
+
 	"github.com/gofiber/fiber/v2"
 
 	"hector/backend/services"
+	"hector/backend/transport/api/middlewares"
 	"hector/backend/types"
 )
 
 // AccountsList — GET /api/accounts
 func AccountsList(c *fiber.Ctx) error {
-	return c.JSON(fiber.Map{
-		"accounts": services.Accounts(),
-	})
+	who := middlewares.Who(c)
+	list := slices.DeleteFunc(services.Accounts(), func(a types.AccountInfo) bool { return !who.CanSee(a.ID) })
+	return c.JSON(fiber.Map{"accounts": list})
 }
 
 // AccountAdd — POST /api/accounts

@@ -6,6 +6,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"hector/backend/services"
+	"hector/backend/transport/api/middlewares"
 )
 
 type loginRequest struct {
@@ -53,7 +54,7 @@ func Setup(c *fiber.Ctx) error {
 
 // Me — GET /api/auth/me (reached only with a valid session)
 func Me(c *fiber.Ctx) error {
-	return c.JSON(fiber.Map{"ok": true})
+	return c.JSON(middlewares.Who(c))
 }
 
 // Health — GET /api/health, public: what is wired up on this instance.

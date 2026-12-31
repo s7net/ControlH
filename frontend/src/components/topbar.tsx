@@ -216,7 +216,7 @@ export function TopBar({
   const desktop = useIsDesktop()
   const { pathname } = useLocation()
   const height = desktop ? 64 : 52
-  const inProject = pathname !== '/projects'
+  const inProject = pathname !== '/projects' && pathname !== '/access'
   const padding = desktop ? '0 28px 0 40px' : '0 8px 0 16px'
 
   return (
@@ -248,6 +248,9 @@ export function TopBar({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: desktop ? 8 : 2 }}>
+          <Link to="/access" className="btn btn-ico btn-bare" aria-label="Admins and passkeys" title="Admins and passkeys">
+            <Ic.Key />
+          </Link>
           <ThemeToggle />
           {showRefresh && (
             <button className="btn btn-ico btn-bare" aria-label="Refresh" onClick={onRefresh} type="button">

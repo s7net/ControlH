@@ -33,25 +33,34 @@ func jwtSecret() string {
 	return jwtSecretCache
 }
 
-// Login checks the single admin account and returns a signed session token.
+// Login checks the owner, then the limited admins, and returns a signed session token.
 func Login(username, password string) (string, error) {
-	if !checkCredentials(username, password) {
-		return "", ErrInvalidCredentials
+	if checkCredentials(username, password) {
+		return newSession(OwnerID)
 	}
-	return newSession()
+	if id, ok := checkUser(username, password); ok {
+		return newSession(id)
+	}
+	return "", ErrInvalidCredentials
 }
 
-func newSession() (string, error) {
+func newSession(userID string) (string, error) {
+	who, ok := identityOf(userID)
+	if !ok {
+		return "", ErrInvalidCredentials
+	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"sub": "admin",
+		"sub": who.ID,
+		"epo": who.epoch,
 		"iat": time.Now().Unix(),
 		"exp": time.Now().Add(sessionTTL).Unix(),
 	})
 	return token.SignedString([]byte(jwtSecret()))
 }
 
-// CheckToken validates a session token from the Authorization header.
-func CheckToken(raw string) error {
+// CheckToken validates a session token and looks its user up, so a changed or
+// deleted admin is affected at once.
+func CheckToken(raw string) (Identity, error) {
 	token, err := jwt.Parse(raw, func(t *jwt.Token) (any, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, errors.New("unexpected signing method")
@@ -59,7 +68,14 @@ func CheckToken(raw string) error {
 		return []byte(jwtSecret()), nil
 	})
 	if err != nil || !token.Valid {
-		return ErrInvalidCredentials
+		return Identity{}, ErrInvalidCredentials
 	}
-	return nil
+	claims, _ := token.Claims.(jwt.MapClaims)
+	id, _ := claims["sub"].(string)
+	epoch, _ := claims["epo"].(float64) // absent in tokens from older versions
+	who, ok := identityOf(id)
+	if !ok || who.epoch != int(epoch) {
+		return Identity{}, ErrInvalidCredentials
+	}
+	return who, nil
 }

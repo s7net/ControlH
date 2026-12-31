@@ -269,6 +269,58 @@ export const Storage = {
     }),
 }
 
+export interface Me {
+  id: string
+  username: string
+  owner: boolean
+  readOnly: boolean
+  projects: string[]
+}
+export type PanelUser = Omit<Me, 'owner'>
+
+const enc = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+const dec = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
+const cancelled = () => new Error('No passkey was used.')
+
+export const Access = {
+  me: () => api<Me>('GET', '/api/auth/me'),
+  users: () => api<{ users: PanelUser[] }>('GET', '/api/users').then((r) => r.users ?? []),
+  saveUser: (id: string, req: { username: string; password: string; readOnly: boolean; projects: string[] }) =>
+    id ? api('PUT', `/api/users/${id}`, req) : api('POST', '/api/users', req),
+  removeUser: (id: string) => api('DELETE', `/api/users/${id}`),
+  passkeys: () => api<{ passkeys: { id: string; name: string; host: string; created: string }[] }>('GET', '/api/passkeys').then((r) => r.passkeys ?? []),
+  removePasskey: (id: string) => api('DELETE', `/api/passkeys/${encodeURIComponent(id)}`),
+  /** false over plain HTTP: browsers offer passkeys only on HTTPS and localhost */
+  passkeysWork: () => window.isSecureContext && 'PublicKeyCredential' in window,
+  addPasskey: async (me: Me, name: string) => {
+    const { challenge } = await api<{ challenge: string }>('POST', '/api/passkeys/start')
+    const cred = (await navigator.credentials
+      .create({
+        publicKey: {
+          challenge: dec(challenge),
+          rp: { name: 'ControlH' },
+          user: { id: new TextEncoder().encode(me.id), name: me.username, displayName: me.username },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+          authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+          excludeCredentials: (await Access.passkeys()).map((p) => ({ type: 'public-key', id: dec(p.id) })),
+        },
+      })
+      .catch(() => null)) as PublicKeyCredential | null
+    if (!cred) throw cancelled()
+    const r = cred.response as AuthenticatorAttestationResponse
+    const key = r.getPublicKey()
+    if (!key) throw new Error('This passkey type is not supported.')
+    await api('POST', '/api/passkeys', { id: cred.id, name, clientData: enc(r.clientDataJSON), authData: enc(r.getAuthenticatorData()), publicKey: enc(key) })
+  },
+  passkeyLogin: async () => {
+    const { challenge } = await api<{ challenge: string }>('POST', '/api/auth/passkey/start')
+    const cred = (await navigator.credentials.get({ publicKey: { challenge: dec(challenge), userVerification: 'required' } }).catch(() => null)) as PublicKeyCredential | null
+    if (!cred) throw cancelled()
+    const r = cred.response as AuthenticatorAssertionResponse
+    return api<{ token: string }>('POST', '/api/auth/passkey', { id: cred.id, clientData: enc(r.clientDataJSON), authData: enc(r.authenticatorData), signature: enc(r.signature) })
+  },
+}
+
 export const API = {
   hetzner: (method: string, path: string, body?: unknown) => api<Row>(method, `/api/hetzner/${path}`, body),
   hetznerList,

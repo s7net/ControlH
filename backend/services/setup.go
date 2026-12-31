@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"hector/backend/config"
 )
@@ -38,6 +39,8 @@ var (
 	// adminMu also serializes hashing, so login floods can't use every core.
 	adminMu sync.Mutex
 	admin   *adminRecord
+	// readable without adminMu, which is held while a password is hashed
+	ownerRecord atomic.Pointer[adminRecord]
 )
 
 // dataPath puts a file next to the accounts file.
@@ -52,10 +55,14 @@ func hashPassword(password string, salt []byte) ([]byte, error) {
 // InitAdmin loads the admin account. When there is none (and no
 // ADMIN_PASSWORD), it makes sure a one-time setup token exists on disk.
 func InitAdmin() error {
+	if err := loadUsers(); err != nil {
+		return err
+	}
 	adminMu.Lock()
 	defer adminMu.Unlock()
 
 	admin = nil
+	ownerRecord.Store(nil)
 	path := dataPath("admin.json")
 	raw, err := os.ReadFile(path)
 	switch {
@@ -68,6 +75,7 @@ func InitAdmin() error {
 			return fmt.Errorf("admin file %s is incomplete", path)
 		}
 		admin = &rec
+		ownerRecord.Store(admin)
 	case !os.IsNotExist(err):
 		return fmt.Errorf("read admin file %s: %w", path, err)
 	}
@@ -97,6 +105,17 @@ func readSetupToken() string {
 	raw, _ := os.ReadFile(dataPath("setup-token"))
 	if token := strings.TrimSpace(string(raw)); len(token) == setupTokenLen {
 		return token
+	}
+	return ""
+}
+
+// ownerName is the username the owner signs in with.
+func ownerName() string {
+	if config.Cfg.AdminPassword != "" {
+		return config.Cfg.AdminUsername
+	}
+	if rec := ownerRecord.Load(); rec != nil {
+		return rec.Username
 	}
 	return ""
 }
@@ -144,8 +163,9 @@ func Setup(token, username, password string) (string, error) {
 		return "", fmt.Errorf("replace admin file: %w", err)
 	}
 	admin = &rec
+	ownerRecord.Store(admin)
 	_ = os.Remove(dataPath("setup-token")) // already useless: loginConfigured() is true now
-	return newSession()
+	return newSession(OwnerID)
 }
 
 // checkCredentials verifies the admin. ADMIN_PASSWORD wins over the account

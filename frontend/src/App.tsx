@@ -11,6 +11,7 @@ import NewServer from './screens/NewServer'
 import Created from './screens/Created'
 import Projects from './screens/Projects'
 import FloatingIPs from './screens/FloatingIPs'
+import AccessPage from './screens/Access'
 import Resource from './screens/Resource'
 import ObjectStorage from './screens/ObjectStorage'
 
@@ -119,6 +120,7 @@ export default function App() {
           </RequireAuth>
         }
       />
+      <Route path="/access" element={<RequireAuth><AccessPage /></RequireAuth>} />
       {['/object-storage', '/object-storage/:location/:bucket'].map((path) => (
         <Route key={path} path={path} element={<RequireAuth><ObjectStorage /></RequireAuth>} />
       ))}

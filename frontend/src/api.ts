@@ -74,13 +74,18 @@ export function notifyAccountChanged() {
   window.dispatchEvent(new Event('hector:changed'))
 }
 
+// Per browser tab, so opening another project elsewhere can't redirect this
+// tab's actions; localStorage only seeds new tabs with the last project.
 export const activeAccount = {
-  get: () => localStorage.getItem(ACCOUNT_KEY) ?? '',
+  get: () => sessionStorage.getItem(ACCOUNT_KEY) ?? localStorage.getItem(ACCOUNT_KEY) ?? '',
   set: (id: string) => {
-    if (id) localStorage.setItem(ACCOUNT_KEY, id)
-    else localStorage.removeItem(ACCOUNT_KEY)
+    sessionStorage.setItem(ACCOUNT_KEY, id)
+    localStorage.setItem(ACCOUNT_KEY, id)
   },
-  clear: () => localStorage.removeItem(ACCOUNT_KEY),
+  clear: () => {
+    sessionStorage.removeItem(ACCOUNT_KEY)
+    localStorage.removeItem(ACCOUNT_KEY)
+  },
 }
 
 /** true once after notifyChanged(): the next fleet read must bypass the

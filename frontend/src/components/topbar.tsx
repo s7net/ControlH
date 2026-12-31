@@ -17,10 +17,10 @@ export function Logo({ size = 22 }: { size?: number }) {
   )
 }
 
-const NAV_ITEMS = [
-  { to: '/projects', label: 'Projects', match: (p: string) => p.startsWith('/projects') },
-  { to: '/', label: 'Servers', match: (p: string) => p === '/' || p.startsWith('/servers') || p === '/new' },
-  { to: '/floating-ips', label: 'Floating IPs', match: (p: string) => p.startsWith('/floating-ips') },
+// Sections inside one project, like the Hetzner console's project menu.
+const PROJECT_NAV = [
+  { to: '/', label: 'Servers', icon: Ic.Box, match: (p: string) => p === '/' || p.startsWith('/servers') || p === '/new' },
+  { to: '/floating-ips', label: 'Floating IPs', icon: Ic.Globe, match: (p: string) => p.startsWith('/floating-ips') },
 ]
 
 function AccountSwitcher({ compact }: { compact?: boolean }) {
@@ -99,7 +99,7 @@ function AccountSwitcher({ compact }: { compact?: boolean }) {
           style={{
             position: 'absolute',
             top: 'calc(100% + 6px)',
-            right: 0,
+            left: 0,
             minWidth: 230,
             maxWidth: 300,
             background: 'var(--card)',
@@ -199,43 +199,33 @@ export function TopBar({
   const desktop = useIsDesktop()
   const { pathname } = useLocation()
   const height = desktop ? 64 : 52
+  const inProject = pathname !== '/projects'
   const padding = desktop ? '0 28px 0 40px' : '0 8px 0 16px'
 
   return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height, padding, gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: desktop ? 28 : 10, minWidth: 0 }}>
-          <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: desktop ? 12 : 10, flex: 'none' }}>
+    <div className={inProject ? 'in-project' : undefined}>
+      <div className="topbar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height, padding, gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: desktop ? 14 : 10, minWidth: 0 }}>
+          <Link to="/projects" aria-label="All projects" style={{ display: 'flex', alignItems: 'center', gap: desktop ? 12 : 10, flex: 'none' }}>
             <Logo size={desktop ? 24 : 22} />
-            <span
-              className="m"
-              style={{ fontSize: desktop ? 12 : 11, letterSpacing: desktop ? '.22em' : '.2em', color: 'var(--t2)' }}
-            >
-              HECTOR
-            </span>
+            {(desktop || !inProject) && (
+              <span
+                className="m"
+                style={{ fontSize: desktop ? 12 : 11, letterSpacing: desktop ? '.22em' : '.2em', color: 'var(--t2)' }}
+              >
+                {inProject ? 'PROJECTS' : 'HECTOR'}
+              </span>
+            )}
           </Link>
-
-          {desktop && (
-            <nav aria-label="Primary" style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
-              {NAV_ITEMS.map((item) => {
-                const active = item.match(pathname)
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    className={active ? 'tab tab-on' : 'tab'}
-                    style={{ height: 64 }}
-                  >
-                    {item.label}
-                  </Link>
-                )
-              })}
-            </nav>
+          {inProject && (
+            <>
+              <span className="t3" aria-hidden="true">/</span>
+              <AccountSwitcher compact={!desktop} />
+            </>
           )}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: desktop ? 8 : 2 }}>
-          <AccountSwitcher compact={!desktop} />
           {desktop && (
             <a
               className="btn btn-ico btn-bare"
@@ -260,27 +250,13 @@ export function TopBar({
         </div>
       </div>
 
-      {!desktop && (
-        <nav
-          aria-label="Primary"
-          className="hscroll"
-          style={{
-            display: 'flex',
-            gap: 20,
-            padding: '0 16px',
-            borderTop: '1px solid var(--line)',
-            borderBottom: '1px solid var(--line)',
-          }}
-        >
-          {NAV_ITEMS.map((item) => {
+      {inProject && (
+        <nav aria-label="Project" className="project-nav hscroll">
+          {PROJECT_NAV.map((item) => {
             const active = item.match(pathname)
             return (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={active ? 'tab tab-on' : 'tab'}
-                style={{ height: 42, fontSize: 11 }}
-              >
+              <Link key={item.to} to={item.to} aria-current={active ? 'page' : undefined} className={active ? 'tab tab-on' : 'tab'}>
+                <item.icon />
                 {item.label}
               </Link>
             )

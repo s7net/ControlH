@@ -249,3 +249,14 @@ body.modal-open{user-select:none;-webkit-user-select:none}
 body.modal-open [role="dialog"][aria-modal="true"]{user-select:text;-webkit-user-select:text}
 button,.btn,.chip,.tab,.sw,.tile,.bkc,[style*="crosshair"]{user-select:none;-webkit-user-select:none}
 .dock{padding-bottom:calc(24px + env(safe-area-inset-bottom)) !important}
+
+/* project menu: a tab row, or a left sidebar once the server table fits beside it */
+.project-nav{display:flex;gap:20px;padding:0 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.project-nav .tab{height:42px;gap:10px;font-size:11px}
+@media (min-width:1280px){
+  .page:has(>.in-project){padding-left:200px}
+  .in-project>.topbar{margin-left:-200px;border-bottom:1px solid var(--line)}
+  .project-nav{position:absolute;left:0;top:64px;bottom:0;width:200px;flex-direction:column;gap:2px;padding:20px 0;border:0;border-right:1px solid var(--line)}
+  .project-nav .tab{height:44px;padding:0 20px 0 38px;border-bottom:0;border-left:2px solid transparent}
+  .project-nav .tab-on{border-left-color:var(--accent);background:var(--card)}
+}

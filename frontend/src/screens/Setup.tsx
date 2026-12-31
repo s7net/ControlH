@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { API, session } from '../api'
-import { Logo } from '../components/topbar'
-import { ThemeToggle } from '../components/theme-toggle'
+import { AuthPage } from '../components/auth-page'
 import { Spinner } from '../components/ui'
 
 /** First run: the one-time link from `ctrlh setup` lands here. The token is
@@ -54,34 +53,23 @@ export default function Setup() {
     </div>
   )
 
+  if (!token)
+    return <AuthPage title="Setup" text={<>This page needs the full setup link. Run <span className="m">ctrlh setup</span> on your server to see it.</>} />
+
   return (
-    <div className="page" style={{ padding: 'clamp(40px, 12vh, 120px) 16px 40px' }}>
-      <div style={{ position: 'absolute', top: 14, right: 14 }}>
-        <ThemeToggle />
-      </div>
-      <Logo size={40} />
-      <h1 className="d" style={{ margin: '26px 0 0', fontSize: 50 }}>Setup</h1>
-      {token ? (
-        <form onSubmit={(e) => void submit(e)} style={{ marginTop: 20 }}>
-          <p className="t2" style={{ fontSize: 14, lineHeight: 1.55, margin: '0 0 28px' }}>
-            Choose the login for this panel. Next you add your first Hetzner project.
-          </p>
-          {field('su', 'Username', username, setUsername, 'username')}
-          {field('sp', 'Password (at least 8 characters)', password, setPassword, 'new-password')}
-          {field('sr', 'Repeat password', repeat, setRepeat, 'new-password')}
-          {error && (
-            <p role="alert" style={{ fontSize: 13, color: 'var(--accent-soft)', margin: '0 0 4px' }}>{error}</p>
-          )}
-          <button type="submit" className="btn btn-pri" style={{ width: '100%', height: 54, fontSize: 13, marginTop: 6 }} disabled={busy}>
-            {busy && <Spinner />}
-            {busy ? 'Creating login…' : 'Create login'}
-          </button>
-        </form>
-      ) : (
-        <p className="t2" style={{ fontSize: 14, lineHeight: 1.55, marginTop: 20 }}>
-          This page needs the full setup link. Run <span className="m">ctrlh setup</span> on your server to see it.
-        </p>
-      )}
-    </div>
+    <AuthPage title="Create your login" text="Next you add your first Hetzner project.">
+      <form onSubmit={(e) => void submit(e)}>
+        {field('su', 'Username', username, setUsername, 'username')}
+        {field('sp', 'Password (at least 8 characters)', password, setPassword, 'new-password')}
+        {field('sr', 'Repeat password', repeat, setRepeat, 'new-password')}
+        {error && (
+          <p role="alert" style={{ fontSize: 13, color: 'var(--accent-soft)', margin: '0 0 4px' }}>{error}</p>
+        )}
+        <button type="submit" className="btn btn-pri" style={{ width: '100%', marginTop: 4 }} disabled={busy}>
+          {busy && <Spinner />}
+          {busy ? 'Creating login…' : 'Create login'}
+        </button>
+      </form>
+    </AuthPage>
   )
 }

@@ -230,6 +230,20 @@ a.card:hover,.card:has(>button:hover){border-color:var(--line4)}
 html,body,#root{min-height:100%}
 body{overscroll-behavior-y:none}
 .page{width:100%;max-width:520px;margin:0 auto;min-height:100vh;min-height:100dvh;position:relative;background:var(--bg)}
+.auth{min-height:100vh;min-height:100dvh;display:grid;background:var(--bg)}
+.auth-side{display:flex;flex-direction:column;padding:16px 24px 40px;min-width:0}
+.auth-side>header{display:flex;align-items:center;justify-content:space-between}
+.auth-brand{display:flex;align-items:center;gap:10px;font-weight:600}
+.auth-form{width:100%;max-width:360px;margin:clamp(24px,10vh,96px) auto 0}
+.auth-form>h1{margin:0}
+.auth-form>p{font-size:14px;line-height:1.5;margin:4px 0 24px}
+.auth-pic{display:none}
+@media (min-width:900px){
+  .auth{grid-template-columns:1fr 1fr}
+  .auth-side{padding:24px 32px}
+  .auth-form{margin:auto;padding:24px 0 56px}
+  .auth-pic{display:block;margin:12px 12px 12px 0;border-radius:12px;background:#0b0b0c url(./assets/signin.webp) 50% 62%/cover}
+}
 .page:has(.dock){max-width:760px} /* focused screens */
 .page:has(.topbar),.page.page--d{max-width:1440px}
 .slide,.pop{--under:var(--panel)}

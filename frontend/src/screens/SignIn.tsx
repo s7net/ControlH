@@ -2,8 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Access, API, ApiError, session } from '../api'
 import { Ic } from '../icons'
-import { Logo } from '../components/topbar'
-import { ThemeToggle } from '../components/theme-toggle'
+import { AuthPage } from '../components/auth-page'
 import { Spinner } from '../components/ui'
 
 /** M · Sign in — the whole panel is one admin account configured on the server. */
@@ -53,26 +52,8 @@ export default function SignIn() {
   }
 
   return (
-    // Flow layout, not absolute offsets: on short phones (SE: 667px) and with
-    // the keyboard open, the old top:150/bottom:197 blocks overlapped.
-    <div
-      className="page"
-      style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', padding: 'clamp(40px, 16vh, 150px) 16px 40px', gap: 40 }}
-    >
-      <div style={{ position: 'absolute', top: 14, right: 14 }}>
-        <ThemeToggle />
-      </div>
-      <div>
-        <Logo size={40} />
-        <h1 className="d" style={{ margin: '26px 0 0', fontSize: 50 }}>
-          ControlH
-        </h1>
-        <p className="t2" style={{ fontSize: 14, margin: '16px 0 0' }}>
-          Sign in to manage your Hetzner projects.
-        </p>
-      </div>
-
-      <form onSubmit={submit} style={{ marginTop: 'auto', marginBottom: 'clamp(0px, 12vh, 157px)' }}>
+    <AuthPage title="Sign in" text="Manage your Hetzner projects.">
+      <form onSubmit={submit}>
         <label className="lbl" htmlFor="u">
           Username
         </label>
@@ -117,7 +98,7 @@ export default function SignIn() {
         )}
 
         {error && (
-          <div role="alert" className="m" style={{ fontSize: 12, color: 'var(--accent-soft)', marginTop: 8, display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div role="alert" style={{ fontSize: 13, color: 'var(--accent-soft)', marginTop: 8, display: 'flex', gap: 8, alignItems: 'center' }}>
             <span className="sq sq-err" style={{ width: 7, height: 7 }} />
             {error}
           </div>
@@ -126,19 +107,19 @@ export default function SignIn() {
         <button
           type="submit"
           className={!!busy || !username.trim() || !password ? 'btn btn-pri btn-dis' : 'btn btn-pri'}
-          style={{ width: '100%', height: 54, fontSize: 13, marginTop: 22 }}
+          style={{ width: '100%', marginTop: 20 }}
           disabled={!!busy || !username.trim() || !password}
         >
           {busy === 'password' && <Spinner />}
           {busy === 'password' ? 'Signing in…' : 'Sign in'}
         </button>
         {Access.passkeysWork() && (
-          <button type="button" className="btn" disabled={!!busy} style={{ width: '100%', marginTop: 10 }} onClick={() => void withPasskey()}>
+          <button type="button" className="btn" disabled={!!busy} style={{ width: '100%', marginTop: 8 }} onClick={() => void withPasskey()}>
             {busy === 'passkey' ? <Spinner /> : <Ic.Key />}
             Sign in with a passkey
           </button>
         )}
       </form>
-    </div>
+    </AuthPage>
   )
 }

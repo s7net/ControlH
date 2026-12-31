@@ -8,7 +8,7 @@ import ServerDetail from './screens/ServerDetail'
 import Rescale from './screens/Rescale'
 import NewServer from './screens/NewServer'
 import Created from './screens/Created'
-import Accounts from './screens/Accounts'
+import Projects from './screens/Projects'
 import FloatingIPs from './screens/FloatingIPs'
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -108,10 +108,10 @@ export default function App() {
         }
       />
       <Route
-        path="/accounts"
+        path="/projects"
         element={
           <RequireAuth>
-            <Accounts />
+            <Projects />
           </RequireAuth>
         }
       />

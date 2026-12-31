@@ -6,14 +6,14 @@ import { useIsDesktop } from '../hooks'
 import { Ic } from '../icons'
 import { TopBar } from '../components/topbar'
 import { Overlay } from '../components/sheets'
-import { Spinner, Tag } from '../components/ui'
+import { Spinner } from '../components/ui'
 import { useToast } from '../components/toast'
 import { age } from '../format'
 import type { AccountInfo, AccountProbe } from '../types'
 
 const pad2 = (n: number) => String(n).padStart(2, '0')
 
-export default function Accounts() {
+export default function Projects() {
   const navigate = useNavigate()
   const desktop = useIsDesktop()
   const toast = useToast()
@@ -27,6 +27,11 @@ export default function Accounts() {
   const signOut = () => {
     session.clear()
     navigate('/signin', { replace: true })
+  }
+
+  const openProject = (acc: AccountInfo) => {
+    select(acc.id)
+    navigate('/')
   }
 
   const openAdd = () => {
@@ -71,7 +76,7 @@ export default function Accounts() {
     } catch (err) {
       toast.push({
         kind: 'error',
-        title: 'Failed to remove account',
+        title: 'Failed to remove project',
         detail: err instanceof Error ? err.message : 'error',
       })
     }
@@ -94,10 +99,10 @@ export default function Accounts() {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: desktop ? 18 : 12 }}>
-          <h1 className="d" style={{ margin: 0, fontSize: desktop ? 92 : 44 }}>
-            Accounts
+          <h1 className="d" style={{ margin: 0, fontSize: desktop ? 92 : 36 }}>
+            Projects
           </h1>
-          <span className="d" style={{ fontSize: desktop ? 38 : 44, color: 'var(--accent)', marginTop: desktop ? 4 : 0 }}>
+          <span className="d" style={{ fontSize: desktop ? 38 : 36, color: 'var(--accent)', marginTop: desktop ? 4 : 0 }}>
             {pad2(accounts.length)}
           </span>
         </div>
@@ -109,7 +114,7 @@ export default function Accounts() {
           onClick={openAdd}
         >
           <Ic.Plus />
-          Add account
+          New project
         </button>
       </section>
 
@@ -117,22 +122,22 @@ export default function Accounts() {
         {loading && accounts.length === 0 ? (
           <div className="card" style={{ padding: 24, display: 'flex', alignItems: 'center', gap: 12 }}>
             <Spinner />
-            <span className="m t3" style={{ fontSize: 12 }}>Loading accounts…</span>
+            <span className="m t3" style={{ fontSize: 12 }}>Loading projects…</span>
           </div>
         ) : accounts.length === 0 ? (
           <div className="card" style={{ padding: desktop ? 32 : 20, maxWidth: 560 }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               <span className="sq sq-warn" />
               <span className="m" style={{ fontSize: 11, letterSpacing: '.14em', color: 'var(--warn)' }}>
-                NO ACCOUNTS CONFIGURED
+                NO PROJECTS YET
               </span>
             </div>
             <p style={{ fontSize: 20, fontWeight: 600, margin: '14px 0 0', lineHeight: 1.25 }}>
-              Add your first Hetzner Cloud API token.
+              Create your first project with a Hetzner Cloud API token.
             </p>
             <p className="t2" style={{ fontSize: 13.5, lineHeight: 1.55, margin: '8px 0 0' }}>
               Tokens are managed right here in the panel — no need to put <span className="m">HCLOUD_TOKEN</span> in{' '}
-              <span className="m">.env</span>. You can add multiple Hetzner projects and switch between them anytime.
+              <span className="m">.env</span>. Each token belongs to one Hetzner project; add as many as you need.
             </p>
             <button
               type="button"
@@ -141,11 +146,11 @@ export default function Accounts() {
               onClick={openAdd}
             >
               <Ic.Plus />
-              Add Hetzner account
+              New project
             </button>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 16 }}>
             {accounts.map((acc) => {
               const isActive = acc.id === activeId
               const probe = probes[acc.id]
@@ -153,100 +158,55 @@ export default function Accounts() {
                 <div
                   key={acc.id}
                   className="card"
-                  style={{
-                    padding: desktop ? '18px 20px' : '14px 14px',
-                    borderColor: isActive ? 'var(--line3)' : 'var(--line)',
-                  }}
+                  style={{ display: 'flex', flexDirection: 'column', borderColor: isActive ? 'var(--ctrl)' : 'var(--line)' }}
                 >
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: desktop ? 'center' : 'flex-start',
-                      justifyContent: 'space-between',
-                      flexDirection: desktop ? 'row' : 'column',
-                      gap: 14,
-                    }}
+                  <button
+                    type="button"
+                    aria-label={`Open project ${acc.name}`}
+                    onClick={() => openProject(acc)}
+                    style={{ flex: 1, padding: '20px 20px 18px', textAlign: 'left', minWidth: 0 }}
                   >
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                        <span className={isActive ? 'sq sq-run' : 'sq sq-off'} />
-                        <span style={{ fontSize: 17, fontWeight: 600, letterSpacing: '-0.01em' }}>{acc.name}</span>
-                        {isActive && <Tag cls="tag tag-run">Active</Tag>}
-                        {acc.hasProxy && <Tag cls="tag">Proxy</Tag>}
-                      </div>
-
-                      <div
-                        className="m t3"
-                        style={{
-                          display: 'flex',
-                          flexWrap: 'wrap',
-                          gap: '6px 18px',
-                          fontSize: 11.5,
-                          marginTop: 8,
-                          marginLeft: 20,
-                        }}
-                      >
-                        <span>TOKEN {acc.tokenHint}</span>
-                        <span>PROXY {acc.hasProxy ? acc.proxy : 'DEFAULT'}</span>
-                        <span>ADDED {age(acc.createdAt).toUpperCase()} AGO</span>
-                      </div>
-
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span className={isActive ? 'sq sq-run' : 'sq sq-off'} />
+                      <span style={{ fontSize: 19, fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{acc.name}</span>
+                    </span>
+                    <span className="m t3" style={{ display: 'grid', gap: 6, fontSize: 11.5, marginTop: 14 }}>
+                      <span>API KEY {acc.tokenHint}</span>
+                      {acc.hasProxy && <span style={{ overflowWrap: 'anywhere' }}>PROXY {acc.proxy}</span>}
+                      <span>ADDED {age(acc.createdAt).toUpperCase()} AGO</span>
                       {probe && probe !== 'loading' && (
-                        <div
-                          className="m"
-                          style={{
-                            fontSize: 11,
-                            marginTop: 10,
-                            marginLeft: 20,
-                            color: probe.ok ? 'var(--run)' : 'var(--accent-soft)',
-                          }}
-                        >
+                        <span style={{ color: probe.ok ? 'var(--run)' : 'var(--accent-soft)', overflowWrap: 'anywhere' }}>
                           {probe.ok
                             ? `OK · HTTP ${probe.status} · ${probe.latencyMs} MS${probe.exitIp ? ` · EXIT ${probe.exitIp}` : ''}`
                             : `FAIL · ${probe.error || `HTTP ${probe.status}`}`}
-                        </div>
+                        </span>
                       )}
-                    </div>
+                    </span>
+                  </button>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      {!isActive && (
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-red"
-                          onClick={() => {
-                            select(acc.id)
-                            toast.push({ kind: 'success', title: `Switched to ${acc.name}` })
-                          }}
-                        >
-                          Use account
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        disabled={probe === 'loading'}
-                        onClick={() => void runTest(acc)}
-                      >
-                        {probe === 'loading' ? <Spinner /> : <Ic.Refresh />}
-                        Test
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => openEdit(acc)}
-                      >
-                        <Ic.Edit />
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-dng"
-                        aria-label={`Remove ${acc.name}`}
-                        onClick={() => setDeleting(acc)}
-                      >
-                        <Ic.Trash />
-                      </button>
-                    </div>
+                  <div style={{ display: 'flex', gap: 8, padding: '10px 12px', borderTop: '1px solid var(--line)' }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={probe === 'loading'}
+                      onClick={() => void runTest(acc)}
+                    >
+                      {probe === 'loading' ? <Spinner /> : <Ic.Refresh />}
+                      Test
+                    </button>
+                    <button type="button" className="btn btn-sm" onClick={() => openEdit(acc)}>
+                      <Ic.Edit />
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-dng"
+                      style={{ marginLeft: 'auto' }}
+                      aria-label={`Remove ${acc.name}`}
+                      onClick={() => setDeleting(acc)}
+                    >
+                      <Ic.Trash />
+                    </button>
                   </div>
                 </div>
               )
@@ -279,10 +239,10 @@ export default function Accounts() {
         }}
       />
 
-      <Overlay open={!!deleting} onClose={() => setDeleting(null)} kind="dialog" label="Remove account" width={460}>
+      <Overlay open={!!deleting} onClose={() => setDeleting(null)} kind="dialog" label="Remove project" width={460}>
         <div style={{ padding: 20 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="eb" style={{ color: 'var(--accent-soft)' }}>Remove account</span>
+            <span className="eb" style={{ color: 'var(--accent-soft)' }}>Remove project</span>
             <button type="button" className="btn btn-ico btn-bare" aria-label="Close" onClick={() => setDeleting(null)}>
               <Ic.X />
             </button>
@@ -347,7 +307,7 @@ function AccountFormOverlay({
     const trimmedProxy = proxy.trim()
 
     if (!trimmedName) {
-      setError('Account name is required.')
+      setError('Project name is required.')
       return
     }
     if (!editing && !trimmedToken) {
@@ -381,17 +341,17 @@ function AccountFormOverlay({
   }
 
   return (
-    <Overlay open={open} onClose={onClose} kind="dialog" label={editing ? 'Edit account' : 'Add Hetzner account'} width={520}>
+    <Overlay open={open} onClose={onClose} kind="dialog" label={editing ? 'Edit project' : 'New project'} width={520}>
       <form onSubmit={(e) => void submit(e)} style={{ padding: 22 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span className="eb">{editing ? 'Edit Hetzner account' : 'Add Hetzner account'}</span>
+          <span className="eb">{editing ? 'Edit project' : 'New project'}</span>
           <button type="button" className="btn btn-ico btn-bare" aria-label="Close" onClick={onClose}>
             <Ic.X />
           </button>
         </div>
 
         <div style={{ marginTop: 18 }}>
-          <label className="lbl" htmlFor="acc-name">Account label</label>
+          <label className="lbl" htmlFor="acc-name">Project name</label>
           <div className="field">
             <input
               id="acc-name"
@@ -481,7 +441,7 @@ function AccountFormOverlay({
           </button>
           <button type="submit" className="btn btn-red" disabled={busy}>
             {busy && <Spinner />}
-            {editing ? 'Save changes' : 'Verify & add'}
+            {editing ? 'Save changes' : 'Create project'}
           </button>
         </div>
       </form>

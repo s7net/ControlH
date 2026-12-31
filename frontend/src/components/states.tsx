@@ -125,18 +125,18 @@ export function ErrorPanel({
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <span className="sq sq-warn" />
           <span className="m" style={{ fontSize: 11, letterSpacing: '.14em', color: 'var(--warn)' }}>
-            NO ACCOUNT · SETUP REQUIRED
+            NO PROJECT · SETUP REQUIRED
           </span>
         </div>
         <p style={{ fontSize: 18, fontWeight: 600, margin: '12px 0 0', lineHeight: 1.3 }}>
-          No Hetzner Cloud account is connected yet.
+          No Hetzner project is connected yet.
         </p>
         <p className="t2" style={{ fontSize: 13.5, lineHeight: 1.5, margin: '8px 0 0' }}>
           Add one or more Hetzner API tokens directly from the web panel — no <span className="m">.env</span> edit needed.
         </p>
-        <button type="button" className="btn btn-red" style={{ width: '100%', marginTop: 16 }} onClick={() => navigate('/accounts')}>
+        <button type="button" className="btn btn-red" style={{ width: '100%', marginTop: 16 }} onClick={() => navigate('/projects')}>
           <Ic.Plus />
-          Add Hetzner account
+          New project
         </button>
       </div>
     )
@@ -153,12 +153,12 @@ export function ErrorPanel({
         </div>
         <p style={{ fontSize: 18, fontWeight: 600, margin: '12px 0 0', lineHeight: 1.3 }}>Hetzner rejected the API token.</p>
         <p className="t2" style={{ fontSize: 13.5, lineHeight: 1.5, margin: '8px 0 0' }}>
-          Update the token for this account or switch to another account in the Accounts tab. Read + write access is required.
+          Update the token for this project or open another one in the Projects tab. Read + write access is required.
         </p>
         <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-          <button type="button" className="btn btn-red" style={{ flex: 1 }} onClick={() => navigate('/accounts')}>
+          <button type="button" className="btn btn-red" style={{ flex: 1 }} onClick={() => navigate('/projects')}>
             <Ic.Key />
-            Manage accounts
+            Manage projects
           </button>
           <button type="button" className="btn" onClick={onRetry}>
             <Ic.Refresh />

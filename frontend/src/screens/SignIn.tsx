@@ -21,7 +21,7 @@ export default function SignIn() {
     try {
       const { token } = await API.login(username, password)
       session.set(token)
-      navigate('/', { replace: true })
+      navigate('/projects', { replace: true })
     } catch (err) {
       const message =
         err instanceof ApiError && err.status === 401 ? 'Wrong username or password' : err instanceof Error ? err.message : 'Sign in failed'

@@ -18,14 +18,15 @@ export function Logo({ size = 22 }: { size?: number }) {
 }
 
 const NAV_ITEMS = [
+  { to: '/projects', label: 'Projects', match: (p: string) => p.startsWith('/projects') },
   { to: '/', label: 'Servers', match: (p: string) => p === '/' || p.startsWith('/servers') || p === '/new' },
   { to: '/floating-ips', label: 'Floating IPs', match: (p: string) => p.startsWith('/floating-ips') },
-  { to: '/accounts', label: 'Accounts', match: (p: string) => p.startsWith('/accounts') },
 ]
 
 function AccountSwitcher({ compact }: { compact?: boolean }) {
   const { accounts, active, select } = useAccounts()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -51,10 +52,10 @@ function AccountSwitcher({ compact }: { compact?: boolean }) {
         type="button"
         className="btn btn-sm btn-red"
         style={{ height: compact ? 32 : 34, padding: compact ? '0 10px' : '0 12px' }}
-        onClick={() => navigate('/accounts')}
+        onClick={() => navigate('/projects')}
       >
         <Ic.Plus />
-        {compact ? 'Token' : 'Add account'}
+        {compact ? 'Project' : 'New project'}
       </button>
     )
   }
@@ -75,7 +76,7 @@ function AccountSwitcher({ compact }: { compact?: boolean }) {
           background: 'var(--card)',
           borderColor: open ? 'var(--ctrl)' : 'var(--line3)',
         }}
-        title={active ? `Active account: ${active.name}` : 'Select account'}
+        title={active ? `Active project: ${active.name}` : 'Select project'}
       >
         <span className="sq sq-run" style={{ width: 7, height: 7 }} />
         <span
@@ -86,7 +87,7 @@ function AccountSwitcher({ compact }: { compact?: boolean }) {
             minWidth: 0,
           }}
         >
-          {active?.name ?? 'Account'}
+          {active?.name ?? 'Project'}
         </span>
         <Ic.ChevronDown />
       </button>
@@ -94,7 +95,7 @@ function AccountSwitcher({ compact }: { compact?: boolean }) {
       {open && (
         <div
           role="listbox"
-          aria-label="Hetzner accounts"
+          aria-label="Projects"
           style={{
             position: 'absolute',
             top: 'calc(100% + 6px)',
@@ -107,7 +108,7 @@ function AccountSwitcher({ compact }: { compact?: boolean }) {
           }}
         >
           <div className="eb" style={{ padding: '10px 12px 6px', fontSize: 9.5 }}>
-            Hetzner accounts ({accounts.length})
+            Projects ({accounts.length})
           </div>
           {accounts.map((acc) => {
             const isCurrent = acc.id === active?.id
@@ -118,8 +119,10 @@ function AccountSwitcher({ compact }: { compact?: boolean }) {
                 role="option"
                 aria-selected={isCurrent}
                 onClick={() => {
-                  select(acc.id)
                   setOpen(false)
+                  select(acc.id)
+                  // An open server belongs to the previous project.
+                  if (pathname.startsWith('/servers/')) navigate('/')
                 }}
                 style={{
                   width: '100%',
@@ -161,7 +164,7 @@ function AccountSwitcher({ compact }: { compact?: boolean }) {
             type="button"
             onClick={() => {
               setOpen(false)
-              navigate('/accounts')
+              navigate('/projects')
             }}
             style={{
               width: '100%',
@@ -175,7 +178,7 @@ function AccountSwitcher({ compact }: { compact?: boolean }) {
           >
             <Ic.Key />
             <span className="m" style={{ fontSize: 11, letterSpacing: '.1em', textTransform: 'uppercase' }}>
-              Manage accounts
+              All projects
             </span>
           </button>
         </div>

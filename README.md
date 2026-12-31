@@ -3,17 +3,18 @@ https://github.com/user-attachments/assets/5b54b18a-e1ad-436f-83ea-656eb4f524be
 # HectorPRO
 
 A fork of [ErfJabs/Hector](https://github.com/ErfJabs/Hector) that adds several
-Hetzner accounts and Floating IPs. Already using Hector?
+Hetzner projects and Floating IPs. Already using Hector?
 [Switch in place](#switch-from-the-original-hector) and keep your settings.
 
 A single-admin web panel for the **Hetzner Cloud API**. One Go binary
 (Fiber v2) serves both the API and an embedded React app — there is no
 database. Server data comes live from `api.hetzner.cloud`, optionally through a
-SOCKS5 or HTTP proxy; accounts are kept in a local JSON file.
+SOCKS5 or HTTP proxy; project tokens are kept in a local JSON file.
 
 ## Features
 
-- several Hetzner accounts, added and switched from the web panel
+- several Hetzner projects in one panel, one API token each, like the Hetzner
+  console: open a project to see its servers and Floating IPs
 - Floating IPs: create, assign, rDNS, protection, delete
 - fleet list + server detail (status, IPs, specs, traffic)
 - power actions, rebuild, rescue, ISO / snapshot management
@@ -58,15 +59,15 @@ stay the same. Do not run `hector install` or `hector remove`.
 
    For every running instance at once: `hector update-all master`.
 
-On first start the `HCLOUD_TOKEN` from your `.env` is imported as an account
-named **Default**. Add more under **Accounts** in the panel. Accounts are stored
+On first start the `HCLOUD_TOKEN` from your `.env` is imported as a project
+named **Default**. Add more with **Projects → New project**. They are stored
 in `data/accounts.json` inside the instance folder and survive updates.
 
-While `HCLOUD_TOKEN` stays in `.env`, deleting every account in the panel brings
+While `HCLOUD_TOKEN` stays in `.env`, deleting every project in the panel brings
 **Default** back on the next restart. Remove the line once you no longer need to
 go back.
 
-**Go back to the original** (needs `HCLOUD_TOKEN` in `.env`; accounts added in
+**Go back to the original** (needs `HCLOUD_TOKEN` in `.env`; projects added in
 the panel are not used by it):
 
 ```sh
@@ -108,8 +109,8 @@ This will:
    and close with `Ctrl+X`,
 4. create a systemd service, start the panel and show the live log.
 
-Then open the panel, sign in and add your Hetzner API token under **Accounts**
-(create one in the Hetzner console → Security → API tokens, with read + write).
+Then open the panel, sign in and add your Hetzner API token with
+**Projects → New project** (create one in the Hetzner console → Security → API tokens, with read + write).
 
 Repeat with another name (`hector install panel-b master`) to run more
 instances on the same server — give each one its own `API_PORT` in its `.env`.
@@ -214,7 +215,7 @@ hector remove mypanel
 ```
 
 Stops and disables the service and deletes `/opt/erfjab/hector/mypanel`
-including its `.env` and saved accounts. This cannot be undone.
+including its `.env` and saved projects. This cannot be undone.
 </details>
 
 <details>

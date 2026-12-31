@@ -20,7 +20,7 @@ import (
 const BaseURL = "https://api.hetzner.cloud/v1"
 
 // ErrNoToken means no Hetzner API token/account is configured; every call fails fast with it.
-var ErrNoToken = errors.New("no Hetzner account configured")
+var ErrNoToken = errors.New("no Hetzner project configured")
 
 // APIError is a decoded Hetzner API error ({error: {code, message}}).
 type APIError struct {

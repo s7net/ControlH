@@ -20,8 +20,8 @@ import (
 )
 
 var (
-	ErrNotFound     = errors.New("account not found")
-	ErrInvalidInput = errors.New("account name and API token are required")
+	ErrNotFound     = errors.New("project not found")
+	ErrInvalidInput = errors.New("project name and API token are required")
 )
 
 // Account is one persisted Hetzner Cloud project token.

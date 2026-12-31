@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { API, notifyAccountChanged, session } from '../api'
 import { useAccounts } from '../accounts'
-import { useIsDesktop } from '../hooks'
+import { useAsync, useIsDesktop } from '../hooks'
 import { Ic } from '../icons'
 import { TopBar } from '../components/topbar'
 import { Overlay } from '../components/sheets'
@@ -179,13 +179,12 @@ export default function Projects() {
                     style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '20px 20px 18px', textAlign: 'left', minWidth: 0 }}
                   >
                     <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span className={isActive ? 'sq sq-run' : 'sq sq-off'} />
-                      <span style={{ fontSize: 19, fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{acc.name}</span>
+                      <span style={{ fontSize: 18, fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{acc.name}</span>
                     </span>
+                    <ProjectLights id={acc.id} />
                     <span className="m t3" style={{ display: 'grid', gap: 6, fontSize: 12, marginTop: 14 }}>
-                      <span>{acc.tokenHint}</span>
+                      <span>Token {acc.tokenHint}, added {age(acc.createdAt)} ago</span>
                       {acc.hasProxy && <span style={{ overflowWrap: 'anywhere' }}>Proxy {acc.proxy}</span>}
-                      <span>Added {age(acc.createdAt)} ago</span>
                       {probe && probe !== 'loading' && (
                         <span style={{ color: probe.ok ? 'var(--run)' : 'var(--accent-soft)', overflowWrap: 'anywhere' }}>
                           {probe.ok
@@ -550,5 +549,30 @@ function ProxyInput({ id, label, value, placeholder, secret, numeric, onChange }
         />
       </div>
     </div>
+  )
+}
+
+/** One light per server, lit while it runs, with the count and monthly cost. */
+function ProjectLights({ id }: { id: string }) {
+  const fleet = useAsync(() => API.fleetOf(id), [id], { pollMs: 60000, cache: { key: `lights:${id}`, ttlMs: 15000 } })
+  if (!fleet.data) {
+    return fleet.error
+      ? <span className="lights-text red">{fleet.error.message}</span>
+      : <span className="skel" role="status" aria-label="Loading servers" style={{ height: 44, marginTop: 16 }} />
+  }
+  const { servers, summary, currency } = fleet.data
+  const off = servers.filter((s) => s.status === 'off').length
+  return (
+    <>
+      <span className="lights" aria-hidden="true">
+        {servers.length
+          ? servers.map((s) => <i key={s.id} title={s.name} className={s.status === 'running' ? 'on' : s.status === 'off' ? undefined : 'move'} />)
+          : <i className="none" />}
+      </span>
+      <span className="lights-text">
+        <span>{!servers.length ? 'No servers yet' : `${summary.total} ${summary.total === 1 ? 'server' : 'servers'}${off ? `, ${off} off` : ''}`}</span>
+        {summary.monthly > 0 && <span className="num">{new Intl.NumberFormat('en', { style: 'currency', currency: currency || 'EUR' }).format(summary.monthly)}<span className="t3">/mo</span></span>}
+      </span>
+    </>
   )
 }

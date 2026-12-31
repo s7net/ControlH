@@ -37,7 +37,7 @@ jobs:
           npm run build
 
       - name: Test
-        run: go test -v ./...
+        run: go test ./...
 
       - name: Cross-compile Go binaries
         run: |
@@ -83,7 +83,11 @@ jobs:
           ctld https custom cert.pem key.pem 8443
           curl -fsS --cacert cert.pem https://localhost:8443/api/health
           refused ctld https custom cert.pem other.pem 8444
+          refused ctld https custom cert.pem key.pem 8799 # the panel's own port
+          refused ctld https cloudflare cert.pem key.pem 9000
           curl -fsS --cacert cert.pem https://localhost:8443/api/health # a refused change keeps the old one
+          ctld ssl custom cert.pem key.pem # no port named
+          curl -fsS --cacert cert.pem https://localhost/api/health
           ctld https off
           refused curl -fsk https://localhost:8443/api/health
           test "$(through 8.8.8.8)" = 200

@@ -65,7 +65,7 @@ It installs the `ctld` command and opens its menu.
 There is no file to edit. If you lose the link before using it, run
 `sudo ctld setup` to see it again.
 
-## HTTPS
+## SSL certificate
 
 The panel starts on plain HTTP. Before you use it over the internet, run
 `sudo ctld https` and choose where the certificate comes from:
@@ -90,8 +90,9 @@ sudo ctld https letsencrypt panel.example.com
 sudo ctld https custom cert.pem key.pem 8443
 ```
 
-HTTPS answers on port 443 unless you name another, and the old address then
-forwards to it. If you cannot open the panel afterwards, run `sudo ctld https off`.
+HTTPS answers on port 443. If another program has it, `ctld` takes the next free port
+that Cloudflare supports and shows the address; you can also name one. The old address
+then forwards to HTTPS. If you cannot open the panel afterwards, run `sudo ctld https off`.
 
 A reverse proxy such as Caddy or nginx works too. Then leave HTTPS off.
 

@@ -224,7 +224,7 @@ a.card:hover,.card:has(>button:hover){border-color:var(--line4)}
 .tile .f{position:absolute;left:0;right:0;bottom:0}
 .tile .s{position:absolute;left:5px;top:5px}
 .row:hover{background:var(--card)}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}.sq-move{animation:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.sq-move,.lights .move{animation:none}}
 
 /* ---- app shell (not part of the design tokens; routing/overlay plumbing) ---- */
 html,body,#root{min-height:100%}
@@ -346,6 +346,13 @@ button,.btn,.chip,.tab,.sw,.tile,.bkc,[style*="crosshair"]{user-select:none;-web
 html[data-menu="mini"]{--side:64px}
 
 .project-note{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;flex:none;margin-top:14px;font-size:13px;line-height:1.6;text-align:start;white-space:pre-line;overflow-wrap:anywhere;color:var(--fg)}
+/* a project's servers as lights */
+.lights{display:flex;flex-wrap:wrap;gap:3px;margin-top:16px}
+.lights i{width:14px;height:20px;border-radius:2px;background:var(--line);box-shadow:inset 0 0 0 1px var(--line2)}
+.lights .on{background:var(--run);box-shadow:none}
+.lights .move{background:var(--move);box-shadow:none;animation:pulse 1.4s ease-in-out infinite}
+.lights .none{width:100%;background:none;box-shadow:inset 0 0 0 1px var(--line)}
+.lights-text{display:flex;justify-content:space-between;gap:12px;margin-top:10px;font-size:14px;overflow-wrap:anywhere}
 /* invoice date: a calendar that shades the days still to go */
 .cal-field{width:100%;font-size:14px;text-align:left;cursor:pointer}
 .cal-field:hover{border-color:var(--line4)}

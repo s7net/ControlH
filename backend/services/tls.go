@@ -19,6 +19,8 @@ import (
 
 	"golang.org/x/crypto/acme"
 	"golang.org/x/crypto/acme/autocert"
+
+	"hector/backend/config"
 )
 
 // HTTPS for the panel itself, next to its plain HTTP port. The certificate
@@ -110,6 +112,9 @@ func InitTLS(serve func(net.Listener) error) {
 func newTLSServer(cfg TLSConfig, cert, key []byte) (*tlsServer, error) {
 	if cfg.Port < 1 || cfg.Port > 65535 {
 		return nil, fmt.Errorf("%w: the port must be between 1 and 65535", ErrTLSInput)
+	}
+	if cfg.Port == config.Cfg.ApiPort {
+		return nil, fmt.Errorf("%w: port %d is the panel's plain HTTP port, HTTPS needs its own", ErrTLSInput, cfg.Port)
 	}
 	s := &tlsServer{TLSConfig: cfg}
 	redirect := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

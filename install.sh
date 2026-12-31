@@ -381,6 +381,21 @@ edit_file() {
 # The panel must not hold the ports while the new settings are tried.
 apply_https() { systemctl stop "$(service "$NAME")" && panel_run https "$@"; }
 
+# The ports Cloudflare passes HTTPS on to.
+CLOUDFLARE_PORTS="443 2053 2083 2087 2096 8443"
+
+# 443, or the first of the others when another program has it.
+https_port() {
+    local port own
+    own=$(sed -n 's/.*"port":\([0-9]*\).*/\1/p' "$(instance_dir "$NAME")/data/tls/tls.json" 2>/dev/null)
+    for port in $CLOUDFLARE_PORTS; do
+        [[ "$port" == "$(panel_port "$NAME")" ]] && continue
+        [[ "$port" == "$own" ]] && { echo "$port"; return; }
+        ss -ltnH "sport = :$port" 2>/dev/null | grep -q . || { echo "$port"; return; }
+    done
+    echo 443
+}
+
 https_answers() {
     local host="${1:-localhost}"
     curl -fsk -m 5 --resolve "$host:$2:127.0.0.1" -o /dev/null "https://$host:$2/api/health"
@@ -402,7 +417,7 @@ cmd_https() {
             fi
             entries+=("off|Turn off HTTPS|")
         fi
-        pick "Where does the HTTPS certificate come from?" "${entries[@]}"
+        pick "SSL Certificate: where does it come from?" "${entries[@]}"
         [[ -n "$PICKED" ]] || return 0
         mode="$PICKED"
         set -- "$mode"
@@ -416,10 +431,8 @@ cmd_https() {
             if [[ -z "$domain" ]]; then
                 ask "Domain, such as panel.example.com"
                 domain="$ANSWER"
-                ask "HTTPS port" 443
-                port="$ANSWER"
             fi
-            port="${port:-443}"
+            port="${port:-$(https_port)}"
             args=("$mode" "$domain" "$port")
             ;;
         cloudflare|custom)
@@ -433,16 +446,16 @@ cmd_https() {
                 printf '%s\n' "#: Paste the certificate and the private key below, one after the other." "#: Then save and close the editor (nano: Ctrl+O, Enter, Ctrl+X)." "" > "$work/pasted.pem"
                 edit_file "$work/pasted.pem"
                 set -- "$mode" "$work/pasted.pem" "$work/pasted.pem"
-                ask "HTTPS port" 443
-                port="$ANSWER"
             fi
             [[ -n "$3" ]] || error "Name the certificate file and the private key file" "$COMMAND https $mode cert.pem key.pem"
             [[ -r "$2" ]] || error "Cannot read $2"
+            [[ "$mode" != cloudflare || -z "$port" || " $CLOUDFLARE_PORTS " == *" $port "* ]] ||
+                error "Cloudflare does not pass HTTPS on to port $port" "Leave the port out, or use one of: $CLOUDFLARE_PORTS"
             [[ -r "$3" ]] || error "Cannot read $3"
             # one block type per file, whatever they were pasted into
             sed -n '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/p' "$2" > "$work/cert.pem"
             sed -n '/-----BEGIN .*PRIVATE KEY-----/,/-----END .*PRIVATE KEY-----/p' "$3" > "$work/key.pem"
-            port="${port:-443}"
+            port="${port:-$(https_port)}"
             args=("$mode" "$work/cert.pem" "$work/key.pem" "$port")
             ;;
         *) error "There is no choice '$mode'" "Use letsencrypt, cloudflare, custom or off" ;;
@@ -601,7 +614,7 @@ cmd_help() {
     setup                     show the one-time setup link again
     env                       edit the settings file
 
-  ${BOLD}HTTPS and access${NC}
+  ${BOLD}SSL Certificate and access${NC}
     https                     choose where the HTTPS certificate comes from
     https letsencrypt DOMAIN [port]
     https cloudflare|custom CERT_FILE KEY_FILE [port]
@@ -667,7 +680,7 @@ menu() {
             https="off" only="everyone"
             [[ -s "$(instance_dir "$NAME")/data/tls/tls.json" ]] && https="on"
             [[ -s "$(instance_dir "$NAME")/data/allow-only" ]] && only=$(cat "$(instance_dir "$NAME")/data/allow-only")
-            entries+=("cmd_https|HTTPS: $https|$COMMAND https"
+            entries+=("cmd_https|SSL Certificate: $https|$COMMAND https"
                 "cmd_allow|Who can reach it: $only|$COMMAND allow")
             entries+=("cmd_uninstall|Uninstall|$COMMAND uninstall")
         fi
@@ -708,7 +721,7 @@ fi
 case "$command" in
     install|update|logs) max_args=1 ;;
     allow) max_args=2 ;;
-    https) max_args=4 ;;
+    https|ssl) max_args=4 ;;
     *) max_args=0 ;;
 esac
 (( $# <= max_args )) || error "'$command' does not take '${*: -1}'" "See every command: $COMMAND help"
@@ -730,7 +743,7 @@ case "$command" in
     stop)          cmd_stop ;;
     logs)          cmd_logs "$1" ;;
     env)           cmd_env ;;
-    https)         cmd_https "$@" ;;
+    https|ssl)     cmd_https "$@" ;;
     allow)         cmd_allow "$@" ;;
     allow-all)     cmd_allow_all ;;
     https-off)     cmd_https_off ;;

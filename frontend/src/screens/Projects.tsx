@@ -7,6 +7,7 @@ import { Ic } from '../icons'
 import { TopBar } from '../components/topbar'
 import { Overlay } from '../components/sheets'
 import { Spinner } from '../components/ui'
+import { dueText, InvoiceDay } from '../components/invoiceday'
 import { useToast } from '../components/toast'
 import { age, daysToInvoice } from '../format'
 import { NO_PROXY, proxyProblem, proxyUrl, readProxy, type ProxyFields } from '../proxy'
@@ -470,13 +471,8 @@ function AccountFormOverlay({
         </div>
 
         <div style={{ marginTop: 20 }}>
-          <label className="lbl" htmlFor="acc-invoice">Hetzner invoice day (optional)</label>
-          <div className="field">
-            <select id="acc-invoice" value={invoiceDay} onChange={(e) => setInvoiceDay(Number(e.target.value))}>
-              <option value={0}>Not set</option>
-              {Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>Day {i + 1} of each month</option>)}
-            </select>
-          </div>
+          <label className="lbl" htmlFor="acc-invoice">Next Hetzner invoice (optional)</label>
+          <InvoiceDay key={key} id="acc-invoice" value={invoiceDay} onChange={setInvoiceDay} />
         </div>
 
         <div style={{ marginTop: 16 }}>
@@ -520,7 +516,7 @@ function InvoiceDue({ day }: { day: number }) {
   const left = daysToInvoice(day)
   return (
     <span style={{ color: left <= 3 ? 'var(--warn)' : undefined }}>
-      {left === 0 ? 'Invoice today' : left === 1 ? 'Invoice tomorrow' : `Invoice in ${left} days`}
+      Invoice {dueText(left)}
     </span>
   )
 }

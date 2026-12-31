@@ -346,6 +346,20 @@ button,.btn,.chip,.tab,.sw,.tile,.bkc,[style*="crosshair"]{user-select:none;-web
 html[data-menu="mini"]{--side:64px}
 
 .project-note{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;flex:none;margin-top:12px;font-size:13px;line-height:1.55;text-align:start;white-space:pre-line;overflow-wrap:anywhere}
+.cal-field{width:100%;font-size:14px;text-align:left;cursor:pointer}
+.cal-field>svg{color:var(--t3);flex:none}
+.cal-left{margin-left:auto;font-size:13px;color:var(--t2)}
+.cal-soon{color:var(--warn)}
+.cal{margin-top:8px;padding:8px 12px 10px;border:1px solid var(--line2);border-radius:10px;background:var(--field)}
+.cal-head{display:flex;align-items:center;justify-content:space-between;font-size:14px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;justify-items:center;margin-top:4px}
+.cal-week{font-size:12px;color:var(--t3);line-height:28px}
+.cal-day{text-align:center;width:36px;height:36px;border-radius:50%;font-size:13px;font-variant-numeric:tabular-nums;color:var(--t2);transition:background .18s,color .18s}
+.cal-day:hover{background:var(--hover);color:var(--fg)}
+.cal-today{box-shadow:inset 0 0 0 1px var(--line3);color:var(--fg)}
+.cal-day:disabled{color:var(--t3);opacity:.45;background:none}
+.cal-on,.cal-on:hover{background:var(--brand);color:#fff;font-weight:600}
+.cal-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;margin-top:6px;font-size:12px}
 fieldset.plain{border:0;margin:0;padding:0;min-width:0}
 .extras{display:grid;gap:16px}
 

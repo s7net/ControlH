@@ -48,19 +48,15 @@ export function Sw({
   )
 }
 
-export function Spinner() {
+/** The logo at work: a quarter turn at a time, its tiles drawn in and let go (styles.css). */
+export function Spinner({ size = 16 }: { size?: number }) {
   return (
-    <span
-      aria-hidden="true"
-      style={{
-        width: 14,
-        height: 14,
-        border: '1.5px solid var(--line4)',
-        borderTopColor: 'var(--fg)',
-        display: 'inline-block',
-        animation: 'spin .8s linear infinite',
-      }}
-    />
+    <svg className="spin" viewBox="0 0 32 32" width={size} height={size} aria-hidden="true" fill="currentColor">
+      <rect x="3" y="3" width="11.5" height="11.5" rx="3" />
+      <circle cx="23.25" cy="8.75" r="5.75" />
+      <rect x="17.5" y="17.5" width="11.5" height="11.5" rx="3" />
+      <rect x="3" y="17.5" width="11.5" height="11.5" rx="3" />
+    </svg>
   )
 }
 

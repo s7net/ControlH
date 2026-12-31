@@ -714,7 +714,7 @@ function FloatingIPDetailSheet({
   const [targetServerId, setTargetServerId] = useState('')
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
-  const [busyAction, setBusyAction] = useState(false)
+  const [busyAction, setBusyAction] = useState<'' | 'assign' | 'unassign' | 'save' | 'protect' | 'delete'>('')
   const [confirmDel, setConfirmDel] = useState(false)
 
   useEffect(() => {
@@ -740,7 +740,7 @@ function FloatingIPDetailSheet({
     if (!targetServerId || busyAction) return
     const sid = Number(targetServerId)
     if (sid === item.serverId) return
-    setBusyAction(true)
+    setBusyAction('assign')
     try {
       const res = await API.floatingIPAction(item.id, 'assign', { server: sid })
       toast.trackAction(`Assigning ${item.ip}`, res.action)
@@ -748,13 +748,13 @@ function FloatingIPDetailSheet({
     } catch (err) {
       toast.push({ kind: 'error', title: 'Assign failed', detail: err instanceof Error ? err.message : 'error' })
     } finally {
-      setBusyAction(false)
+      setBusyAction('')
     }
   }
 
   const doUnassign = async () => {
     if (item.serverId === null || busyAction) return
-    setBusyAction(true)
+    setBusyAction('unassign')
     try {
       const res = await API.floatingIPAction(item.id, 'unassign', {})
       toast.trackAction(`Unassigning ${item.ip}`, res.action)
@@ -762,14 +762,14 @@ function FloatingIPDetailSheet({
     } catch (err) {
       toast.push({ kind: 'error', title: 'Unassign failed', detail: err instanceof Error ? err.message : 'error' })
     } finally {
-      setBusyAction(false)
+      setBusyAction('')
     }
   }
 
   const saveMeta = async (e: React.FormEvent) => {
     e.preventDefault()
     if (busyAction) return
-    setBusyAction(true)
+    setBusyAction('save')
     try {
       await API.floatingIPUpdate(item.id, { name: name.trim(), description: description.trim() })
       toast.push({ kind: 'success', title: 'Floating IP updated' })
@@ -777,13 +777,13 @@ function FloatingIPDetailSheet({
     } catch (err) {
       toast.push({ kind: 'error', title: 'Update failed', detail: err instanceof Error ? err.message : 'error' })
     } finally {
-      setBusyAction(false)
+      setBusyAction('')
     }
   }
 
   const toggleProtection = async () => {
     if (busyAction) return
-    setBusyAction(true)
+    setBusyAction('protect')
     try {
       const next = !item.protectDelete
       const res = await API.floatingIPAction(item.id, 'change_protection', { delete: next })
@@ -792,13 +792,13 @@ function FloatingIPDetailSheet({
     } catch (err) {
       toast.push({ kind: 'error', title: 'Protection update failed', detail: err instanceof Error ? err.message : 'error' })
     } finally {
-      setBusyAction(false)
+      setBusyAction('')
     }
   }
 
   const doDelete = async () => {
     if (busyAction) return
-    setBusyAction(true)
+    setBusyAction('delete')
     try {
       await API.floatingIPDelete(item.id)
       toast.push({ kind: 'success', title: `Deleted ${item.ip}` })
@@ -806,7 +806,7 @@ function FloatingIPDetailSheet({
     } catch (err) {
       toast.push({ kind: 'error', title: 'Delete failed', detail: err instanceof Error ? err.message : 'error' })
     } finally {
-      setBusyAction(false)
+      setBusyAction('')
     }
   }
 
@@ -865,20 +865,20 @@ function FloatingIPDetailSheet({
               <button
                 type="button"
                 className="btn btn-pri"
-                disabled={!targetServerId || Number(targetServerId) === item.serverId || busyAction}
+                disabled={!targetServerId || Number(targetServerId) === item.serverId || !!busyAction}
                 onClick={() => void doAssign()}
               >
-                <Ic.Link />
+                {busyAction === 'assign' ? <Spinner /> : <Ic.Link />}
                 {item.serverId !== null ? 'Reassign' : 'Assign'}
               </button>
               {item.serverId !== null && (
                 <button
                   type="button"
                   className="btn"
-                  disabled={busyAction}
+                  disabled={!!busyAction}
                   onClick={() => void doUnassign()}
                 >
-                  <Ic.Unlink />
+                  {busyAction === 'unassign' ? <Spinner /> : <Ic.Unlink />}
                   Unassign
                 </button>
               )}
@@ -902,7 +902,8 @@ function FloatingIPDetailSheet({
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
-            <button type="submit" className="btn btn-sm btn-pri" disabled={!metaDirty || busyAction}>
+            <button type="submit" className="btn btn-sm btn-pri" disabled={!metaDirty || !!busyAction}>
+              {busyAction === 'save' && <Spinner />}
               Save details
             </button>
           </div>
@@ -939,7 +940,7 @@ function FloatingIPDetailSheet({
               <div style={{ fontSize: 14, fontWeight: 600 }}>Delete protection</div>
               <div className="t3" style={{ fontSize: 12, marginTop: 2 }}>Prevent accidental deletion of this Floating IP.</div>
             </div>
-            <Sw on={item.protectDelete} onToggle={() => void toggleProtection()} label="Delete protection" disabled={busyAction} />
+            <Sw on={item.protectDelete} onToggle={() => void toggleProtection()} label="Delete protection" disabled={!!busyAction} />
           </div>
 
           <div style={{ padding: 14 }}>
@@ -948,7 +949,7 @@ function FloatingIPDetailSheet({
                 type="button"
                 className="btn btn-dng"
                 style={{ width: '100%' }}
-                disabled={item.protectDelete || busyAction}
+                disabled={item.protectDelete || !!busyAction}
                 title={item.protectDelete ? 'Disable delete protection first' : 'Delete Floating IP'}
                 onClick={() => setConfirmDel(true)}
               >
@@ -961,10 +962,11 @@ function FloatingIPDetailSheet({
                   Permanently release <span className="m" style={{ color: 'var(--fg)' }}>{item.ip}</span>? You will not be able to recover this exact IP address.
                 </p>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <button type="button" className="btn" style={{ flex: 1 }} onClick={() => setConfirmDel(false)} disabled={busyAction}>
+                  <button type="button" className="btn" style={{ flex: 1 }} onClick={() => setConfirmDel(false)} disabled={!!busyAction}>
                     Cancel
                   </button>
-                  <button type="button" className="btn btn-del" style={{ flex: 1 }} onClick={() => void doDelete()} disabled={busyAction}>
+                  <button type="button" className="btn btn-del" style={{ flex: 1 }} onClick={() => void doDelete()} disabled={!!busyAction}>
+                    {busyAction === 'delete' && <Spinner />}
                     Confirm delete
                   </button>
                 </div>
@@ -1040,9 +1042,10 @@ function FloatingRdnsRow({
         <button
           type="submit"
           className="m"
-          style={{ fontSize: 12, letterSpacing: '.12em', color: dirty ? 'var(--sel)' : 'var(--t4)', height: 44 }}
+          style={{ fontSize: 12, letterSpacing: '.12em', color: dirty ? 'var(--sel)' : 'var(--t4)', height: 44, display: 'inline-flex', alignItems: 'center', gap: 8 }}
           disabled={!dirty || busy}
         >
+          {busy && <Spinner />}
           Save
         </button>
       </form>

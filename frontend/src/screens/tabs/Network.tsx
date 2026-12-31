@@ -4,7 +4,7 @@ import { API } from '../../api'
 import { useAccounts } from '../../accounts'
 import { copyText, useAsync, useOnChanged } from '../../hooks'
 import { Ic } from '../../icons'
-import { Sec, Tag } from '../../components/ui'
+import { Sec, Spinner, Tag } from '../../components/ui'
 import { ResourceSections } from '../Resource'
 import { serverExtras } from '../../resources'
 import { useToast } from '../../components/toast'
@@ -219,9 +219,10 @@ function RdnsRow({
         <button
           type="submit"
           className="m"
-          style={{ fontSize: 12, letterSpacing: '.12em', color: dirty ? 'var(--sel)' : 'var(--t4)', height: 44 }}
+          style={{ fontSize: 12, letterSpacing: '.12em', color: dirty ? 'var(--sel)' : 'var(--t4)', height: 44, display: 'inline-flex', alignItems: 'center', gap: 8 }}
           disabled={!dirty || busy}
         >
+          {busy && <Spinner />}
           Save
         </button>
       </form>

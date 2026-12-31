@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { API, session } from '../api'
 import { Logo } from '../components/topbar'
 import { ThemeToggle } from '../components/theme-toggle'
+import { Spinner } from '../components/ui'
 
 /** First run: the one-time link from `ctrlh setup` lands here. The token is
  *  in the URL fragment, which browsers never send to servers or log. */
@@ -72,6 +73,7 @@ export default function Setup() {
             <p role="alert" style={{ fontSize: 13, color: 'var(--accent-soft)', margin: '0 0 4px' }}>{error}</p>
           )}
           <button type="submit" className="btn btn-pri" style={{ width: '100%', height: 54, fontSize: 13, marginTop: 6 }} disabled={busy}>
+            {busy && <Spinner />}
             {busy ? 'Creating login…' : 'Create login'}
           </button>
         </form>

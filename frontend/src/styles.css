@@ -237,7 +237,21 @@ body{overscroll-behavior-y:none}
 button:disabled{cursor:not-allowed}
 input[type="checkbox"]{accent-color:var(--sel)}
 ::selection{background:var(--brand);color:#fff}
-@keyframes spin{to{transform:rotate(360deg)}}
+/* the logo as the "working" sign: four quarter turns; with reduced motion the tiles only light up in turn */
+.spin{flex:none;overflow:visible;color:var(--fg);animation:spin 3.2s cubic-bezier(.65,0,.35,1) infinite}
+.spin>*{transform-origin:center;transform-box:fill-box;animation:spin-tile .8s ease-in-out infinite}
+.spin circle{fill:var(--brand)}
+:is(.btn-pri,.btn-del,.btn[style*="--danger"]) .spin{color:#fff}
+:is(.btn-pri,.btn-del,.btn[style*="--danger"]) .spin circle{fill:none;stroke:#fff;stroke-width:3;r:4.25px}
+.btn:disabled:has(.spin){opacity:.8;cursor:progress}
+@keyframes spin{25%{transform:rotate(90deg)}50%{transform:rotate(180deg)}75%{transform:rotate(270deg)}to{transform:rotate(360deg)}}
+@keyframes spin-tile{50%{scale:.72}}
+@keyframes spin-light{0%,60%,to{opacity:.3}20%{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .spin{animation:none}
+  .spin>*{animation:spin-light 1.6s linear infinite}
+  .spin>:nth-child(2){animation-delay:-1.2s}.spin>:nth-child(3){animation-delay:-.8s}.spin>:nth-child(4){animation-delay:-.4s}
+}
 
 /* ---- fixes from the frontend review ---- */
 /* keyboard focus is visible everywhere; the design removes the input outline, so the field frame lights up instead */

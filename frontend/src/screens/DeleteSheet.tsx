@@ -5,6 +5,7 @@ import { Ic } from '../icons'
 import { Overlay } from '../components/sheets'
 import { BTN, DialogButtons } from '../components/confirm'
 import { useToast } from '../components/toast'
+import { Spinner } from '../components/ui'
 import type { ServerDetail } from '../types'
 
 /**
@@ -150,7 +151,7 @@ export default function DeleteSheet({
               disabled={!match || busy}
               onClick={remove}
             >
-              <Ic.Trash />
+              {busy ? <Spinner /> : <Ic.Trash />}
               Delete
             </button>
           }

@@ -4,6 +4,7 @@ import { API } from '../api'
 import { copyText, useAsync } from '../hooks'
 import { Ic } from '../icons'
 import { useToast } from '../components/toast'
+import { Spinner } from '../components/ui'
 import { duration } from '../format'
 import type { ActionInfo } from '../types'
 
@@ -74,7 +75,7 @@ export default function Created() {
           {actions.map((a, i) => (
             <div key={a.id} style={{ padding: '12px 14px', borderBottom: i === actions.length - 1 ? undefined : '1px solid var(--line)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span className={a.status === 'error' ? 'sq sq-err' : a.status === 'running' ? 'sq sq-move' : 'sq sq-run'} />
+                {a.status === 'running' ? <Spinner /> : <span className={a.status === 'error' ? 'sq sq-err' : 'sq sq-run'} />}
                 <span className="m" style={{ flex: 1, fontSize: 12 }}>
                   {a.command}
                 </span>

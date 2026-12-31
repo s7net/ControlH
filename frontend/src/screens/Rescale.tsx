@@ -4,7 +4,7 @@ import { API, CATALOG_CACHE, notifyChanged } from '../api'
 import { useAsync, useIsDesktop } from '../hooks'
 import { leaving } from '../motion'
 import { Ic } from '../icons'
-import { Sw } from '../components/ui'
+import { Spinner, Sw } from '../components/ui'
 import { ErrorPanel } from '../components/states'
 import { useToast } from '../components/toast'
 import { euro, tierOf, type Tier } from '../format'
@@ -272,6 +272,7 @@ export default function Rescale() {
           disabled={busy || !selected || blocked}
           onClick={submit}
         >
+          {busy && <Spinner />}
           {running ? 'Shut down & rescale' : 'Rescale'}
         </button>
       </div>

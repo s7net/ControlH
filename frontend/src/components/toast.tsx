@@ -10,6 +10,7 @@ import {
 import { API, ApiError, notifyChanged } from '../api'
 import { Ic } from '../icons'
 import { leaving } from '../motion'
+import { Spinner } from './ui'
 import type { ActionResult, Job } from '../types'
 
 interface ToastItem {
@@ -226,7 +227,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             }}
           >
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              <span className={t.kind === 'success' ? 'sq sq-run' : t.kind === 'error' ? 'sq sq-err' : 'sq sq-move'} />
+              {t.kind === 'progress' ? <Spinner /> : <span className={t.kind === 'success' ? 'sq sq-run' : 'sq sq-err'} />}
               <span style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>{t.title}</span>
               {t.kind === 'progress' && (
                 <span className="num" style={{ fontSize: 12, color: 'var(--move)' }}>

@@ -168,7 +168,7 @@ function LinkChat({ bot, me, linked, onWait, onLinked }: { bot: Bot; me: Me; lin
   const [code, setCode] = useState<{ text: string; until: number; linked: number } | null>(null)
   const [now, setNow] = useState(Date.now)
   const [id, setId] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'' | 'link' | 'claim'>('')
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
   const left = code ? Math.max(0, Math.ceil((code.until - now) / 1000)) : 0
@@ -185,19 +185,19 @@ function LinkChat({ bot, me, linked, onWait, onLinked }: { bot: Bot; me: Me; lin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
-  const attempt = async (run: () => Promise<void>) => {
-    setBusy(true)
+  const attempt = async (what: 'link' | 'claim', run: () => Promise<void>) => {
+    setBusy(what)
     setError('')
     try {
       await run()
     } catch (err) {
       setError(message(err))
     } finally {
-      setBusy(false)
+      setBusy('')
     }
   }
   const makeLink = () =>
-    attempt(async () => {
+    attempt('link', async () => {
       const text = await BotAPI.code(bot.kind)
       setNow(Date.now())
       setCopied(false)
@@ -205,7 +205,7 @@ function LinkChat({ bot, me, linked, onWait, onLinked }: { bot: Bot; me: Me; lin
     })
   const claim = (e: React.FormEvent) => {
     e.preventDefault()
-    void attempt(async () => {
+    void attempt('claim', async () => {
       const name = await BotAPI.claim(bot.kind, Number(id))
       toast.push({ kind: 'success', title: `${name || id} linked to ${me.username}` })
       setId('')
@@ -237,12 +237,12 @@ function LinkChat({ bot, me, linked, onWait, onLinked }: { bot: Bot; me: Me; lin
   return (
     <>
       {code && left === 0 && code.linked >= linked && <p className="t2" role="status" style={{ margin: '0 0 12px', fontSize: 13 }}>The link has expired. Make a new one.</p>}
-      <button type="button" className={linked ? 'btn' : 'btn btn-pri'} style={{ width: '100%' }} disabled={busy} onClick={() => void makeLink()}><Ic.Link />{linked ? 'Link another chat' : 'Get my link'}</button>
+      <button type="button" className={linked ? 'btn' : 'btn btn-pri'} style={{ width: '100%' }} disabled={!!busy} onClick={() => void makeLink()}>{busy === 'link' ? <Spinner /> : <Ic.Link />}{linked ? 'Link another chat' : 'Get my link'}</button>
       <form onSubmit={claim} className="claim">
         <label htmlFor={`id-${bot.kind}`}>Or use your numeric ID</label>
         <div className="field" style={{ paddingRight: 4 }}>
           <input id={`id-${bot.kind}`} inputMode="numeric" autoComplete="off" placeholder="123456789" value={id} onChange={(e) => { setId(e.target.value.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/\D/g, '')); setError('') }} />
-          <button type="submit" className="btn btn-sm" disabled={busy || !id}>Link</button>
+          <button type="submit" className="btn btn-sm" disabled={!!busy || !id}>{busy === 'claim' && <Spinner />}Link</button>
         </div>
         <p>Open the bot and press Start first. It shows you your ID.</p>
       </form>

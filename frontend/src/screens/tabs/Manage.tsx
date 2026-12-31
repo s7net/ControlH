@@ -3,7 +3,7 @@ import { API, CATALOG_CACHE, notifyChanged } from '../../api'
 import { copyText, useAsync, useIsDesktop } from '../../hooks'
 import { toServerName } from '../../format'
 import { Ic } from '../../icons'
-import { Sw } from '../../components/ui'
+import { Spinner, Sw } from '../../components/ui'
 import { Overlay } from '../../components/sheets'
 import { BTN, ConfirmDialog, DialogButtons } from '../../components/confirm'
 import { ImagePicker, imageRef } from '../../components/images'
@@ -347,9 +347,10 @@ function NameField({ detail, onSaved }: { detail: ServerDetail; onSaved: () => v
         <button
           type="submit"
           className="m"
-          style={{ fontSize: 12, letterSpacing: '.12em', color: dirty ? 'var(--sel)' : 'var(--t4)', height: 44 }}
+          style={{ fontSize: 12, letterSpacing: '.12em', color: dirty ? 'var(--sel)' : 'var(--t4)', height: 44, display: 'inline-flex', alignItems: 'center', gap: 8 }}
           disabled={!dirty || busy}
         >
+          {busy && <Spinner />}
           Save
         </button>
       </form>
@@ -489,6 +490,7 @@ function RebuildDialog({
               disabled={!image || busy || detail.protectRebuild}
               onClick={() => (sure ? void rebuild() : setSure(true))}
             >
+              {busy && <Spinner />}
               {sure ? 'Yes, rebuild' : 'Rebuild'}
             </button>
           }
@@ -515,7 +517,7 @@ function IsoDialog({
 }) {
   const toast = useToast()
   const [iso, setIso] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'' | 'attach' | 'detach'>('')
 
   useEffect(() => {
     if (!open) setIso('')
@@ -526,16 +528,16 @@ function IsoDialog({
 
   const attach = async () => {
     if (!iso || busy) return
-    setBusy(true)
+    setBusy('attach')
     const res = await toast.runTracked(`Mounting ISO on ${detail.name}`, API.action(detail.id, 'attach_iso', { iso }))
-    setBusy(false)
+    setBusy('')
     if (res) onDone()
   }
 
   const detach = async () => {
-    setBusy(true)
+    setBusy('detach')
     const res = await toast.runTracked(`Unmounting ISO from ${detail.name}`, API.action(detail.id, 'detach_iso'))
-    setBusy(false)
+    setBusy('')
     if (res) onDone()
   }
 
@@ -569,10 +571,12 @@ function IsoDialog({
           {catalog && list.length === 0 && <p className="m t3" style={{ fontSize: 12, padding: '12px 0', margin: 0 }}>No ISOs for this architecture.</p>}
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 18 }}>
-          <button type="button" className="btn" style={BTN} onClick={detail.iso ? detach : onClose} disabled={busy}>
+          <button type="button" className="btn" style={BTN} onClick={detail.iso ? detach : onClose} disabled={!!busy}>
+            {busy === 'detach' && <Spinner />}
             {detail.iso ? 'Detach current' : 'Cancel'}
           </button>
-          <button type="button" className={iso && !busy ? 'btn btn-pri' : 'btn btn-pri btn-dis'} style={BTN} disabled={!iso || busy} onClick={attach}>
+          <button type="button" className={iso && !busy ? 'btn btn-pri' : 'btn btn-pri btn-dis'} style={BTN} disabled={!iso || !!busy} onClick={attach}>
+            {busy === 'attach' && <Spinner />}
             Attach
           </button>
         </div>
@@ -622,6 +626,7 @@ function SnapshotDialog({ open, onClose, detail, onDone }: { open: boolean; onCl
           onCancel={onClose}
           confirm={
             <button type="submit" className={busy ? 'btn btn-pri btn-dis' : 'btn btn-pri'} style={BTN} disabled={busy}>
+              {busy && <Spinner />}
               Create
             </button>
           }

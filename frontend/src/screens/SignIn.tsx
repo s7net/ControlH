@@ -4,6 +4,7 @@ import { Access, API, ApiError, session } from '../api'
 import { Ic } from '../icons'
 import { Logo } from '../components/topbar'
 import { ThemeToggle } from '../components/theme-toggle'
+import { Spinner } from '../components/ui'
 
 /** M · Sign in — the whole panel is one admin account configured on the server. */
 export default function SignIn() {
@@ -12,7 +13,7 @@ export default function SignIn() {
   const [password, setPassword] = useState('')
   const [reveal, setReveal] = useState(false)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'' | 'password' | 'passkey'>('')
 
   const [needsSetup, setNeedsSetup] = useState(false)
 
@@ -22,7 +23,7 @@ export default function SignIn() {
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    setBusy(true)
+    setBusy('password')
     setError('')
     try {
       const { token } = await API.login(username, password)
@@ -33,12 +34,12 @@ export default function SignIn() {
         err instanceof ApiError && err.status === 401 ? 'Wrong username or password' : err instanceof Error ? err.message : 'Sign in failed'
       setError(message)
     } finally {
-      setBusy(false)
+      setBusy('')
     }
   }
 
   async function withPasskey() {
-    setBusy(true)
+    setBusy('passkey')
     setError('')
     try {
       const { token } = await Access.passkeyLogin()
@@ -47,7 +48,7 @@ export default function SignIn() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign in failed')
     } finally {
-      setBusy(false)
+      setBusy('')
     }
   }
 
@@ -124,15 +125,16 @@ export default function SignIn() {
 
         <button
           type="submit"
-          className={busy || !username.trim() || !password ? 'btn btn-pri btn-dis' : 'btn btn-pri'}
+          className={!!busy || !username.trim() || !password ? 'btn btn-pri btn-dis' : 'btn btn-pri'}
           style={{ width: '100%', height: 54, fontSize: 13, marginTop: 22 }}
-          disabled={busy || !username.trim() || !password}
+          disabled={!!busy || !username.trim() || !password}
         >
-          {busy ? 'Signing in…' : 'Sign in'}
+          {busy === 'password' && <Spinner />}
+          {busy === 'password' ? 'Signing in…' : 'Sign in'}
         </button>
         {Access.passkeysWork() && (
-          <button type="button" className="btn" disabled={busy} style={{ width: '100%', marginTop: 10 }} onClick={() => void withPasskey()}>
-            <Ic.Key />
+          <button type="button" className="btn" disabled={!!busy} style={{ width: '100%', marginTop: 10 }} onClick={() => void withPasskey()}>
+            {busy === 'passkey' ? <Spinner /> : <Ic.Key />}
             Sign in with a passkey
           </button>
         )}

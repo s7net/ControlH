@@ -4,6 +4,7 @@ import { useAsync } from '../hooks'
 import { Ic } from '../icons'
 import { Overlay } from '../components/sheets'
 import { useToast } from '../components/toast'
+import { Spinner } from '../components/ui'
 import type { ServerDetail } from '../types'
 
 interface Row {
@@ -36,7 +37,7 @@ export default function PowerSheet({
   const toast = useToast()
   const [armed, setArmed] = useState<string | null>(null)
   const [sent, setSent] = useState<{ id: number; command: string } | null>(null)
-  const [pending, setPending] = useState(false)
+  const [pending, setPending] = useState<string | null>(null)
 
   // Safety: an armed hard action must never survive closing the sheet
   // (reopening would run Power off / Reset on a single tap), and it
@@ -80,7 +81,7 @@ export default function PowerSheet({
       return
     }
     setArmed(null)
-    setPending(true) // one request per tap burst — no double reboot
+    setPending(row.key) // one request per tap burst — no double reboot
     void toast
       .runTracked(`${row.name} ${detail.name}`, API.action(detail.id, row.key))
       .then((res) => {
@@ -89,7 +90,7 @@ export default function PowerSheet({
           onSent()
         }
       })
-      .finally(() => setPending(false))
+      .finally(() => setPending(null))
   }
 
   return (
@@ -133,8 +134,8 @@ export default function PowerSheet({
         }
         const dim = isArmed ? 'var(--on-accent)' : 'var(--t3)'
         return (
-          <button key={row.key} style={st} onClick={() => send(row)} disabled={!row.enabled || pending} type="button">
-            <span style={icoSt}>{row.icon}</span>
+          <button key={row.key} style={st} onClick={() => send(row)} disabled={!row.enabled || !!pending} type="button">
+            <span style={icoSt}>{pending === row.key ? <Spinner /> : row.icon}</span>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: 'block', fontSize: 16, fontWeight: 600, color: isArmed ? 'var(--on-accent)' : undefined }}>
                 {isArmed ? `Tap again to ${row.name.toLowerCase()}` : row.name}
@@ -167,7 +168,7 @@ function SentRow({ actionId, command }: { actionId: number; command: string }) {
   const done = action && action.status !== 'running'
   return (
     <div style={{ margin: '12px 16px 0', padding: '12px 14px', border: `1px solid ${done ? (action.status === 'success' ? 'var(--run-line)' : 'var(--accent-line)') : 'var(--move-line)'}`, display: 'flex', alignItems: 'center', gap: 12 }}>
-      <span className={done ? (action.status === 'success' ? 'sq sq-run' : 'sq sq-err') : 'sq sq-move'} />
+      {done ? <span className={action.status === 'success' ? 'sq sq-run' : 'sq sq-err'} /> : <Spinner />}
       <span className="m" style={{ fontSize: 12, flex: 1 }}>
         {command} · {action?.status ?? 'running'}
       </span>

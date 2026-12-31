@@ -7,7 +7,7 @@ import type { Row } from '../api'
 import { FieldInput, type Field } from '../components/form'
 import { useLook } from './Resource'
 import { Ic } from '../icons'
-import { Flag, Sw } from '../components/ui'
+import { Flag, Spinner, Sw } from '../components/ui'
 import { useToast } from '../components/toast'
 import { ErrorPanel } from '../components/states'
 import { euro, randomServerName, tierOf, toServerName, validServerName, type Tier } from '../format'
@@ -549,7 +549,7 @@ export default function NewServer() {
               disabled={!ready}
               onClick={create}
             >
-              {busy ? 'Creating…' : 'Create server'}
+              {busy && <Spinner />}{busy ? 'Creating…' : 'Create server'}
             </button>
           </div>
         </div>
@@ -649,7 +649,7 @@ export default function NewServer() {
           </span>
         </div>
         <button type="button" className={ready ? 'btn btn-pri' : 'btn btn-pri btn-dis'} style={{ width: '100%', height: 54, fontSize: 13 }} disabled={!ready} onClick={create}>
-          {busy ? 'Creating…' : 'Create server'}
+          {busy && <Spinner />}{busy ? 'Creating…' : 'Create server'}
         </button>
       </div>
     </div>

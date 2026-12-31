@@ -7,6 +7,7 @@ import { Ic } from '../icons'
 import { FormDialog, type Field, type Values } from '../components/form'
 import { useToast } from '../components/toast'
 import { Block, SettingsPage } from '../components/settings'
+import { Spinner } from '../components/ui'
 import { ago } from '../format'
 
 interface Form {
@@ -129,7 +130,7 @@ function LoginForm({ me }: { me: Me }) {
         {password && input('again', 'New password again', again, setAgain, 'new-password')}
         {changed && input('current', 'Current password', current, setCurrent, 'current-password')}
         {error && <p role="alert" className="red" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>{error}</p>}
-        <div><button type="submit" className="btn btn-pri" disabled={busy || !changed}>{me.fromEnv ? 'Move login to the panel' : 'Save'}</button></div>
+        <div><button type="submit" className="btn btn-pri" disabled={busy || !changed}>{busy && <Spinner />}{me.fromEnv ? 'Move login to the panel' : 'Save'}</button></div>
       </form>
   )
 }

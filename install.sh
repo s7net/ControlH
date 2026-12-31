@@ -514,18 +514,11 @@ edit_file() {
 # The panel must not hold the ports while the new settings are tried.
 apply_https() { systemctl stop "$(service "$NAME")" && panel_run https "$@"; }
 
-# The ports Cloudflare passes HTTPS on to.
-CLOUDFLARE_PORTS="443 2053 2083 2087 2096 8443"
-
-# 443, or the first of the others when another program has it.
+# The panel's own port, or the one HTTPS already has.
 https_port() {
-    local port own
+    local own
     own=$(https_value "$NAME" port)
-    for port in $CLOUDFLARE_PORTS; do
-        [[ "$port" == "$own" ]] && { echo "$port"; return; }
-        ss -ltnH "sport = :$port" 2>/dev/null | grep -q . || { echo "$port"; return; }
-    done
-    echo 443
+    echo "${own:-$(panel_port "$NAME")}"
 }
 
 https_answers() {
@@ -558,7 +551,7 @@ cmd_https() {
         off) cmd_https_off; return ;;
         letsencrypt)
             domain="$2" port="$3"
-            echo "  The domain must point to this server, with ports 80 and 443 open."
+            echo "  The domain must point to this server, with port 80 and the panel's port open."
             echo "  ${DIM}By continuing you accept the terms of Let's Encrypt.${NC}"
             if [[ -z "$domain" ]]; then
                 ask "Domain, such as panel.example.com"
@@ -581,8 +574,6 @@ cmd_https() {
             fi
             [[ -n "$3" ]] || error "Name the certificate file and the private key file" "$COMMAND ssl $mode cert.pem key.pem"
             [[ -r "$2" ]] || error "Cannot read $2"
-            [[ "$mode" != cloudflare || -z "$port" || " $CLOUDFLARE_PORTS " == *" $port "* ]] ||
-                error "Cloudflare does not pass HTTPS on to port $port" "Leave the port out, or use one of: $CLOUDFLARE_PORTS"
             [[ -r "$3" ]] || error "Cannot read $3"
             # one block type per file, whatever they were pasted into
             sed -n '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/p' "$2" > "$work/cert.pem"
@@ -608,8 +599,11 @@ cmd_https() {
         error "HTTPS is saved but does not answer" "Read more: $COMMAND logs"
     fi
     success "HTTPS is on: $(panel_url "$NAME")"
-    echo "    Plain HTTP is closed, the old address no longer opens."
-    [[ "$mode" == cloudflare ]] && echo "    In Cloudflare set SSL/TLS to Full (strict) and keep the DNS record proxied."
+    echo "    Plain HTTP is closed."
+    if [[ "$mode" == cloudflare ]]; then
+        echo "    In Cloudflare set SSL/TLS to Full (strict) and keep the DNS record proxied."
+        [[ "$port" == 443 ]] || echo "    Cloudflare connects to port 443 by itself: under Rules, Origin Rules, send the domain to port $port."
+    fi
     echo "    ${DIM}If it does not open, open port $port in the firewall. Turn it off: $COMMAND ssl off${NC}"
 }
 

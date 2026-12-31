@@ -106,17 +106,17 @@ jobs:
           cd "$(mktemp -d)"
           openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=ci -addext subjectAltName=DNS:localhost -keyout key.pem -out cert.pem 2> /dev/null
           openssl genrsa -out other.pem 2048
+          ctld ssl cloudflare cert.pem key.pem # no port named: the panel's own
+          curl -fsS --cacert cert.pem https://localhost:8799/api/health
+          refused curl -fs "$plain"
+          ctld restart
           ctld https custom cert.pem key.pem 8443
           curl -fsS --cacert cert.pem https://localhost:8443/api/health
           refused curl -fs "$plain" # HTTPS on closes plain HTTP
           refused ctld https custom cert.pem other.pem 8444
-          refused ctld https cloudflare cert.pem key.pem 9000
           curl -fsS --cacert cert.pem https://localhost:8443/api/health # a refused change keeps the old one
-          ctld ssl custom cert.pem key.pem # no port named
-          curl -fsS --cacert cert.pem https://localhost/api/health
-          ctld ssl custom cert.pem key.pem 8799 # HTTPS takes over the panel's own port
-          curl -fsS --cacert cert.pem https://localhost:8799/api/health
-          ctld restart
+          ctld ssl custom cert.pem key.pem # a new certificate keeps the port
+          curl -fsS --cacert cert.pem https://localhost:8443/api/health
           ctld https off
           refused curl -fsk https://localhost:8443/api/health
           test "$(through 8.8.8.8)" = 200

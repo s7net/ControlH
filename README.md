@@ -70,8 +70,8 @@ There is no file to edit. If you lose the link before using it, run
 The panel starts on plain HTTP. Before you use it over the internet, run
 `sudo ctld ssl` and choose where the certificate comes from:
 
-- **Let's Encrypt:** point a domain to the server, open ports 80 and 443, and
-  enter the domain. The panel gets the certificate and renews it.
+- **Let's Encrypt:** point a domain to the server, open port 80 and the
+  panel's port, and enter the domain. The panel gets the certificate and renews it.
 - **Cloudflare Origin certificate:** in Cloudflare open **SSL/TLS → Origin Server
   → Create Certificate** and paste both parts. Set the SSL/TLS mode to
   **Full (strict)** and keep the DNS record proxied. Browsers trust this
@@ -90,11 +90,12 @@ sudo ctld ssl letsencrypt panel.example.com
 sudo ctld ssl custom cert.pem key.pem 8443
 ```
 
-HTTPS answers on port 443. If another program has it, `ctld` takes the next free port
-that Cloudflare supports and shows the address; you can also name one.
+HTTPS takes over the port the panel already has, so the address stays the same except for
+`https://`. You can also name another port, as above. Cloudflare connects to port 443 by
+itself; for any other port add an Origin Rule that sends your domain to it.
 
-From then on the panel answers only over HTTPS. Its plain HTTP port is closed, and port 80,
-if it is free, only forwards to HTTPS. If you cannot open the panel, `sudo ctld ssl off`
+From then on the panel no longer answers over plain HTTP. Port 80, if it is free, only
+forwards to HTTPS. If you cannot open the panel, `sudo ctld ssl off`
 brings plain HTTP back.
 
 A reverse proxy such as Caddy or nginx works too. Then leave HTTPS off.

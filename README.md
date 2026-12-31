@@ -68,7 +68,7 @@ There is no file to edit. If you lose the link before using it, run
 ## SSL certificate
 
 The panel starts on plain HTTP. Before you use it over the internet, run
-`sudo ctld https` and choose where the certificate comes from:
+`sudo ctld ssl` and choose where the certificate comes from:
 
 - **Let's Encrypt:** point a domain to the server, open ports 80 and 443, and
   enter the domain. The panel gets the certificate and renews it.
@@ -83,16 +83,19 @@ The panel stops for a moment while the new settings are checked. If they do not
 work, the old ones stay. The same without questions:
 
 ```bash
-sudo ctld https letsencrypt panel.example.com
+sudo ctld ssl letsencrypt panel.example.com
 ```
 
 ```bash
-sudo ctld https custom cert.pem key.pem 8443
+sudo ctld ssl custom cert.pem key.pem 8443
 ```
 
 HTTPS answers on port 443. If another program has it, `ctld` takes the next free port
-that Cloudflare supports and shows the address; you can also name one. The old address
-then forwards to HTTPS. If you cannot open the panel afterwards, run `sudo ctld https off`.
+that Cloudflare supports and shows the address; you can also name one.
+
+From then on the panel answers only over HTTPS. Its plain HTTP port is closed, and port 80,
+if it is free, only forwards to HTTPS. If you cannot open the panel, `sudo ctld ssl off`
+brings plain HTTP back.
 
 A reverse proxy such as Caddy or nginx works too. Then leave HTTPS off.
 
@@ -121,8 +124,8 @@ Open the panel through the CDN's address from then on.
 ## The ctld command
 
 Run `sudo ctld` to open the menu. Move with the arrow keys, choose with Enter,
-leave with `q`. Next to each choice, the menu shows the command that does the
-same thing:
+leave with `q`. The menu has every command, and next to each choice it
+shows the command that does the same thing:
 
 | Command | What it does |
 | --- | --- |
@@ -136,10 +139,13 @@ same thing:
 | `ctld install [branch]` | Install the panel and print its setup link |
 | `ctld setup` | Show the setup link again |
 | `ctld env` | Edit the settings file, then restart if you want |
-| `ctld https` | Turn HTTPS on or off and choose its certificate |
+| `ctld ssl` | Turn HTTPS on or off and choose its certificate |
+| `ctld ssl off` | Turn HTTPS off, for example when it does not open |
 | `ctld allow` | Choose who can reach the panel and edit the IP ranges |
+| `ctld allow edit` | Change the IP ranges in use |
 | `ctld allow-all` | Let every IP address reach the panel again |
 | `ctld dir` | Print the panel's folder |
+| `ctld script-update` | Update only the `ctld` command, not the panel |
 | `ctld uninstall` | Delete the panel, its data and the `ctld` command |
 | `ctld help` | Show every command |
 

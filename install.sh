@@ -126,16 +126,20 @@ env_value() {
 }
 panel_port() { local port; port=$(env_value "$1" API_PORT); echo "${port:-8787}"; }
 
+https_on() { [[ -s "$(instance_dir "$1")/data/tls/tls.json" ]]; }
+
+# https_value NAME domain|port
+https_value() { sed -n "s/.*\"$2\":\"\{0,1\}\([^\",}]*\).*/\1/p" "$(instance_dir "$1")/data/tls/tls.json" 2>/dev/null; }
+
 panel_url() {
-    local host tls domain port
-    tls="$(instance_dir "$1")/data/tls/tls.json"
+    local host domain port
     host=$(env_value "$1" API_HOST)
     if [[ -z "$host" || "$host" == "0.0.0.0" ]]; then
         host=$(hostname -I 2>/dev/null | awk '{print $1}')
     fi
-    if [[ -s "$tls" ]]; then
-        domain=$(sed -n 's/.*"domain":"\([^"]*\)".*/\1/p' "$tls")
-        port=$(sed -n 's/.*"port":\([0-9]*\).*/\1/p' "$tls")
+    if https_on "$1"; then
+        domain=$(https_value "$1" domain)
+        port=$(https_value "$1" port)
         [[ "$port" == 443 ]] && port=""
         echo "https://${domain:-${host:-SERVER_IP}}${port:+:$port}"
         return
@@ -239,17 +243,26 @@ EOF
     systemctl daemon-reload && systemctl enable "$(service "$1")"
 }
 
-# Restarts the panel and waits until it answers.
-start_healthy() {
-    local host _
+panel_answers() {
+    local host
+    if https_on "$1"; then
+        https_answers "$(https_value "$1" domain)" "$(https_value "$1" port)"
+        return
+    fi
     host=$(env_value "$1" API_HOST)
     [[ -z "$host" || "$host" == "0.0.0.0" ]] && host=127.0.0.1
+    curl -fs -m 2 -o /dev/null "http://$host:$(panel_port "$1")/api/health"
+}
+
+# Restarts the panel and waits until it answers.
+start_healthy() {
+    local _
     # systemd refuses a sixth start within 10 seconds, this clears its count
     systemctl reset-failed "$(service "$1")" 2>/dev/null
     systemctl restart "$(service "$1")" || return 1
     # at boot the panel first checks Hetzner and the proxy, up to 22 s when they are slow
     for _ in {1..60}; do
-        curl -fs -m 2 -o /dev/null "http://$host:$(panel_port "$1")/api/health" && is_running "$1" && return
+        panel_answers "$1" && is_running "$1" && return
         sleep 0.5
     done
     echo "The panel did not answer. Last log lines:"
@@ -387,9 +400,8 @@ CLOUDFLARE_PORTS="443 2053 2083 2087 2096 8443"
 # 443, or the first of the others when another program has it.
 https_port() {
     local port own
-    own=$(sed -n 's/.*"port":\([0-9]*\).*/\1/p' "$(instance_dir "$NAME")/data/tls/tls.json" 2>/dev/null)
+    own=$(https_value "$NAME" port)
     for port in $CLOUDFLARE_PORTS; do
-        [[ "$port" == "$(panel_port "$NAME")" ]] && continue
         [[ "$port" == "$own" ]] && { echo "$port"; return; }
         ss -ltnH "sport = :$port" 2>/dev/null | grep -q . || { echo "$port"; return; }
     done
@@ -447,7 +459,7 @@ cmd_https() {
                 edit_file "$work/pasted.pem"
                 set -- "$mode" "$work/pasted.pem" "$work/pasted.pem"
             fi
-            [[ -n "$3" ]] || error "Name the certificate file and the private key file" "$COMMAND https $mode cert.pem key.pem"
+            [[ -n "$3" ]] || error "Name the certificate file and the private key file" "$COMMAND ssl $mode cert.pem key.pem"
             [[ -r "$2" ]] || error "Cannot read $2"
             [[ "$mode" != cloudflare || -z "$port" || " $CLOUDFLARE_PORTS " == *" $port "* ]] ||
                 error "Cloudflare does not pass HTTPS on to port $port" "Leave the port out, or use one of: $CLOUDFLARE_PORTS"
@@ -476,8 +488,9 @@ cmd_https() {
         error "HTTPS is saved but does not answer" "Read more: $COMMAND logs"
     fi
     success "HTTPS is on: $(panel_url "$NAME")"
+    echo "    Plain HTTP is closed, the old address no longer opens."
     [[ "$mode" == cloudflare ]] && echo "    In Cloudflare set SSL/TLS to Full (strict) and keep the DNS record proxied."
-    echo "    ${DIM}If it does not open, open port $port in the firewall. Turn it off: $COMMAND https off${NC}"
+    echo "    ${DIM}If it does not open, open port $port in the firewall. Turn it off: $COMMAND ssl off${NC}"
 }
 
 # Limits the panel to visitors who come through a CDN.
@@ -615,10 +628,10 @@ cmd_help() {
     env                       edit the settings file
 
   ${BOLD}SSL Certificate and access${NC}
-    https                     choose where the HTTPS certificate comes from
-    https letsencrypt DOMAIN [port]
-    https cloudflare|custom CERT_FILE KEY_FILE [port]
-    https off                 turn off HTTPS, for example when it does not open
+    ssl                       choose where the HTTPS certificate comes from
+    ssl letsencrypt DOMAIN [port]
+    ssl cloudflare|custom CERT_FILE KEY_FILE [port]
+    ssl off                   turn off HTTPS, for example when it does not open
     allow                     choose who can reach the panel
     allow cloudflare|fastly|cloudfront
     allow custom [FILE]       only your own IP ranges
@@ -627,12 +640,18 @@ cmd_help() {
 
   ${BOLD}Other${NC}
     dir                       print the panel's folder
+    script-update             update only this command
     uninstall                 delete the panel, its data and this command
     help                      show this help
 
   The branch is $DEFAULT_BRANCH unless you name one. Add -y to skip questions.
 
 EOF
+}
+
+cmd_dir() {
+    resolve_instance
+    instance_dir "$NAME"
 }
 
 ### Menu
@@ -656,7 +675,8 @@ menu_run() {
 }
 
 menu() {
-    local entries https only
+    local entries only loaded
+    loaded=$(cksum < "$SCRIPT_PATH")
     while true; do
         entries=()
         menu_header
@@ -676,21 +696,32 @@ menu() {
                     "cmd_logs|Watch the log|$COMMAND logs"
                     "cmd_update|Update to the latest version|$COMMAND update")
             fi
-            entries+=("cmd_env|Edit settings|$COMMAND env")
-            https="off" only="everyone"
-            [[ -s "$(instance_dir "$NAME")/data/tls/tls.json" ]] && https="on"
-            [[ -s "$(instance_dir "$NAME")/data/allow-only" ]] && only=$(cat "$(instance_dir "$NAME")/data/allow-only")
-            entries+=("cmd_https|SSL Certificate: $https|$COMMAND https"
-                "cmd_allow|Who can reach it: $only|$COMMAND allow")
+            entries+=("cmd_status|Show the address and state|$COMMAND status"
+                "cmd_env|Edit settings|$COMMAND env")
+            if https_on "$NAME"; then
+                entries+=("cmd_https|SSL Certificate: on|$COMMAND ssl"
+                    "cmd_https_off|Turn off SSL|$COMMAND ssl off")
+            else
+                entries+=("cmd_https|SSL Certificate: off|$COMMAND ssl")
+            fi
+            only=$(cat "$(instance_dir "$NAME")/data/allow-only" 2>/dev/null)
+            entries+=("cmd_allow|Who can reach it: ${only:-everyone}|$COMMAND allow")
+            [[ -n "$only" ]] && entries+=("cmd_allow edit|Edit the IP ranges|$COMMAND allow edit"
+                "cmd_allow_all|Let everyone in again|$COMMAND allow-all")
+            entries+=("cmd_dir|Show the panel's folder|$COMMAND dir")
+            [[ "$(instances | wc -l)" -gt 1 ]] && entries+=("switch|Choose another panel|")
             entries+=("cmd_uninstall|Uninstall|$COMMAND uninstall")
         fi
+        entries+=("cmd_script_install|Update only the $COMMAND command|$COMMAND script-update")
         entries+=("cmd_help|Show every command|$COMMAND help" "quit|Quit|")
         pick "What do you want to do?" "${entries[@]}"
         case "$PICKED" in
             ''|quit) return ;;
-            *) menu_run "$PICKED" ;;
+            switch) NAME="" ;;
+            *) menu_run $PICKED ;; # a command and its argument
         esac
         [[ -e "$SCRIPT_PATH" ]] || return 0 # uninstalled
+        [[ "$(cksum < "$SCRIPT_PATH")" == "$loaded" ]] || exec "$SCRIPT_PATH" # updated: show the new menu
         [[ -d "$(instance_dir "$NAME")" ]] || NAME=""
     done
 }
@@ -747,7 +778,7 @@ case "$command" in
     allow)         cmd_allow "$@" ;;
     allow-all)     cmd_allow_all ;;
     https-off)     cmd_https_off ;;
-    dir)           resolve_instance; instance_dir "$NAME" ;;
+    dir)           cmd_dir ;;
     uninstall|remove) cmd_uninstall ;;
     script-install|script-update) cmd_script_install ;;
     *) error "There is no command '$command'" "See every command: $COMMAND help" ;;

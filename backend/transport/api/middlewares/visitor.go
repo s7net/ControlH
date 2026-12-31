@@ -77,16 +77,3 @@ func AllowedOnly(c *fiber.Ctx) error {
 	c.Context().SetConnectionClose()
 	return c.Status(fiber.StatusForbidden).SendString("Forbidden")
 }
-
-// ToHTTPS moves browsers from the plain port to HTTPS once that is on. A
-// reverse proxy or a tool on this machine keeps using plain HTTP.
-func ToHTTPS(c *fiber.Ctx) error {
-	port := services.TLSPort()
-	if port == 0 || c.Context().IsTLS() || local(parseIP(c.IP())) || fromHere(c) {
-		return c.Next()
-	}
-	if c.Method() != fiber.MethodGet {
-		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"message": "Open the panel over HTTPS", "code": "https"})
-	}
-	return c.Redirect(services.HTTPSURL(string(c.Request().Host()), c.OriginalURL(), port))
-}

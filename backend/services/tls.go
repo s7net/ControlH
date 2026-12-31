@@ -14,19 +14,16 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"golang.org/x/crypto/acme"
 	"golang.org/x/crypto/acme/autocert"
-
-	"hector/backend/config"
 )
 
-// HTTPS for the panel itself, next to its plain HTTP port. The certificate
-// comes from Let's Encrypt or is pasted in (a Cloudflare Origin certificate or
-// any other). Everything is in data/tls. `ctld https` changes it, the panel
-// reads it at start.
+// HTTPS for the panel itself. While it is on, the panel does not answer on plain
+// HTTP. The certificate comes from Let's Encrypt or is pasted in (a Cloudflare
+// Origin certificate or any other). Everything is in data/tls. `ctld https`
+// changes it, the panel reads it at start.
 
 var ErrTLSInput = errors.New("HTTPS was not turned on")
 
@@ -48,21 +45,7 @@ type tlsServer struct {
 	helper   *http.Server // port 80: certificate checks and redirects
 }
 
-var (
-	tlsActive atomic.Pointer[tlsServer]
-	// tlsServe answers requests on a listener until it is closed.
-	tlsServe func(net.Listener) error
-)
-
 func tlsPath(name string) string { return dataPath(filepath.Join("tls", name)) }
-
-// TLSPort is the port HTTPS answers on, 0 while it is off.
-func TLSPort() int {
-	if s := tlsActive.Load(); s != nil {
-		return s.Port
-	}
-	return 0
-}
 
 // HTTPSURL turns a request's Host into the panel's HTTPS address.
 func HTTPSURL(host, uri string, port int) string {
@@ -79,42 +62,36 @@ func HTTPSURL(host, uri string, port int) string {
 	return "https://" + host + uri
 }
 
-// InitTLS starts HTTPS if it was turned on. A problem never stops the panel:
-// plain HTTP stays up.
-func InitTLS(serve func(net.Listener) error) {
-	tlsServe = serve
+// InitTLS opens the HTTPS port, or returns nil while HTTPS is off. With an error
+// the panel must not start: falling back to plain HTTP would expose passwords.
+func InitTLS() (net.Listener, error) {
 	raw, err := os.ReadFile(tlsPath("tls.json"))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
 	if err != nil {
-		if !os.IsNotExist(err) {
-			log.Printf("[tls] HTTPS is off: %v", err)
-		}
-		return
+		return nil, err
 	}
 	var cfg TLSConfig
 	if err := json.Unmarshal(raw, &cfg); err != nil {
-		log.Printf("[tls] HTTPS is off: %v", err)
-		return
+		return nil, fmt.Errorf("read tls.json: %w", err)
 	}
 	cert, _ := os.ReadFile(tlsPath("cert.pem"))
 	key, _ := os.ReadFile(tlsPath("key.pem"))
 	s, err := newTLSServer(cfg, cert, key)
-	if err == nil {
-		err = s.start()
-	}
 	if err != nil {
-		log.Printf("[tls] HTTPS is off: %v", err)
-		return
+		return nil, err
 	}
-	tlsActive.Store(s)
-	log.Printf("[tls] HTTPS is on, port %d", cfg.Port)
+	if err := s.start(); err != nil {
+		return nil, err
+	}
+	log.Printf("[tls] HTTPS is on, port %d, plain HTTP is closed", cfg.Port)
+	return s.listener, nil
 }
 
 func newTLSServer(cfg TLSConfig, cert, key []byte) (*tlsServer, error) {
 	if cfg.Port < 1 || cfg.Port > 65535 {
 		return nil, fmt.Errorf("%w: the port must be between 1 and 65535", ErrTLSInput)
-	}
-	if cfg.Port == config.Cfg.ApiPort {
-		return nil, fmt.Errorf("%w: port %d is the panel's plain HTTP port, HTTPS needs its own", ErrTLSInput, cfg.Port)
 	}
 	s := &tlsServer{TLSConfig: cfg}
 	redirect := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -139,9 +116,6 @@ func newTLSServer(cfg TLSConfig, cert, key []byte) (*tlsServer, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%w: the certificate and private key do not fit together or are not in PEM format", ErrTLSInput)
 		}
-		if time.Now().After(pair.Leaf.NotAfter) {
-			return nil, fmt.Errorf("%w: this certificate expired on %s", ErrTLSInput, pair.Leaf.NotAfter.Format(time.DateOnly))
-		}
 		s.config = &tls.Config{Certificates: []tls.Certificate{pair}, NextProtos: []string{"http/1.1"}}
 	default:
 		return nil, fmt.Errorf("%w: unknown choice %q", ErrTLSInput, cfg.Mode)
@@ -165,7 +139,6 @@ func (s *tlsServer) start() error {
 		go func() { _ = s.helper.Serve(helper) }()
 	}
 	s.listener = tls.NewListener(ln, s.config)
-	go func() { _ = tlsServe(s.listener) }()
 	return nil
 }
 
@@ -203,13 +176,17 @@ func TLSSet(cfg TLSConfig, cert, key string) error {
 	if err != nil {
 		return err
 	}
-	tlsServe = func(ln net.Listener) error { // only the certificate check talks to it
-		return http.Serve(ln, http.NotFoundHandler())
+	// checked only here: a panel whose certificate runs out later keeps answering
+	if s.Mode != "letsencrypt" {
+		if end := s.config.Certificates[0].Leaf.NotAfter; time.Now().After(end) {
+			return fmt.Errorf("%w: this certificate expired on %s", ErrTLSInput, end.Format(time.DateOnly))
+		}
 	}
 	if err := s.start(); err != nil {
 		return err
 	}
 	defer s.stop()
+	go func() { _ = http.Serve(s.listener, http.NotFoundHandler()) }() // for the certificate check
 	ctx, cancel := context.WithTimeout(context.Background(), issueTimeout)
 	defer cancel()
 	if err := s.issue(ctx); err != nil {

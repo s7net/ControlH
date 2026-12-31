@@ -81,7 +81,6 @@ func main() {
 	})
 	app.Use(logger.New())
 	app.Use(middlewares.AllowedOnly)
-	app.Use(middlewares.ToHTTPS)
 	app.Use(middlewares.BodyLimit("/api" + handlers.UploadRoute))
 
 	apiRoutes.RegisterRoutes(app)
@@ -89,8 +88,13 @@ func main() {
 	frontend.Register(app)
 	log.Println("[web] frontend registered")
 
-	app.Handler() // builds the routes, HTTPS may answer before Listen does
-	services.InitTLS(app.Server().Serve)
+	secure, err := services.InitTLS()
+	if err != nil {
+		log.Fatalf("[tls] HTTPS cannot start: %v. Change it with `ctld ssl`, or turn it off: ctld ssl off", err)
+	}
+	if secure != nil {
+		log.Fatal(app.Listener(secure))
+	}
 
 	address := config.Cfg.ApiHost + ":" + strconv.Itoa(config.Cfg.ApiPort)
 	log.Printf("[api] listening on %s", address)

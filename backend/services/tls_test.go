@@ -49,10 +49,19 @@ func TestOwnCertificate(t *testing.T) {
 			go func() { _, _ = io.WriteString(c, "hi"); c.Close() }()
 		}
 	}
+	var open net.Listener
 	stop := func() {
-		if s := tlsActive.Swap(nil); s != nil {
-			s.stop()
+		if open != nil {
+			open.Close()
 		}
+	}
+	start := func() error {
+		stop()
+		var err error
+		if open, err = InitTLS(); open != nil {
+			go serve(open)
+		}
+		return err
 	}
 	t.Cleanup(stop)
 
@@ -75,13 +84,13 @@ func TestOwnCertificate(t *testing.T) {
 	if TLSSet(cfg, cert, otherKey) == nil || TLSSet(cfg, oldCert, oldKey) == nil || TLSSet(TLSConfig{Mode: "x", Port: port}, cert, key) == nil {
 		t.Fatal("a wrong or expired certificate must be refused")
 	}
-	if InitTLS(serve); TLSPort() != 0 {
+	if err := start(); err != nil || open != nil {
 		t.Fatal("refused settings were saved")
 	}
 	if err := TLSSet(cfg, cert, key); err != nil {
 		t.Fatal(err)
 	}
-	if InitTLS(serve); !works(port) || TLSPort() != port {
+	if err := start(); err != nil || !works(port) {
 		t.Fatal("HTTPS does not answer")
 	}
 	if st, err := os.Stat(tlsPath("key.pem")); err != nil || st.Mode().Perm() != 0o600 {
@@ -95,8 +104,22 @@ func TestOwnCertificate(t *testing.T) {
 	if TLSSet(TLSConfig{Mode: "custom", Port: taken.Addr().(*net.TCPAddr).Port}, cert, key) == nil {
 		t.Fatal("a port in use must be refused")
 	}
-	if InitTLS(serve); !works(port) {
-		t.Fatal("a failed change broke HTTPS")
+	if err := start(); err != nil || !works(port) {
+		t.Fatal("a failed change broke HTTPS", err)
+	}
+
+	// a certificate that ran out still answers, broken settings never mean plain HTTP
+	if err := saveTLS(cfg, oldCert, oldKey); err != nil {
+		t.Fatal(err)
+	}
+	if err := start(); err != nil || !works(port) {
+		t.Fatal("an expired certificate stopped the panel", err)
+	}
+	if err := saveTLS(cfg, cert, otherKey); err != nil {
+		t.Fatal(err)
+	}
+	if err := start(); err == nil {
+		t.Fatal("HTTPS that cannot start must be an error")
 	}
 }
 

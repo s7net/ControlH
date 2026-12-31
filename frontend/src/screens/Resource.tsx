@@ -308,7 +308,7 @@ function List({ def }: { def: Def }) {
               <span className="t3"><Ic.Search /></span>
               <input type="search" placeholder={`Search ${def.title}`} aria-label={`Search ${def.title}`} value={query} onChange={(e) => setQuery(e.target.value)} />
             </label>
-            {createButtons && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginLeft: desktop ? 'auto' : 0 }}>{createButtons}</div>}
+            {createButtons && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginLeft: desktop ? 'auto' : 0 }} className="creates">{createButtons}</div>}
           </div>
           <Table
             cols={def.cols}
@@ -381,7 +381,7 @@ function Detail({ def, id }: { def: Def; id: string }) {
           <Tag key={k} cls="tag">{v ? `${k}=${v}` : k}</Tag>
         ))}
       </div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 18 }}>
+      <div className="creates" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 18 }}>
         {all.map((a) => (
           <button key={a.label} type="button" className="btn btn-sm" onClick={() => acts.start(a, r, `${a.label} · ${name}`)}>
             {a.label}
@@ -393,7 +393,7 @@ function Detail({ def, id }: { def: Def; id: string }) {
           </button>
         )}
       </div>
-      <div className="grid1" style={{ gridTemplateColumns: desktop ? 'repeat(auto-fit, minmax(200px, 1fr))' : '1fr', marginTop: 24 }}>
+      <div className="grid1" style={{ gridTemplateColumns: desktop ? 'repeat(auto-fit, minmax(200px, 1fr))' : '1fr 1fr', marginTop: 24 }}>
         {[...def.cols, ...(def.facts ?? []), { h: 'ID', v: () => <span className="num">{id}</span> }].map((c) => (
           <div key={c.h} style={{ padding: '14px 16px', minWidth: 0 }}>
             <div className="eb">{c.h}</div>

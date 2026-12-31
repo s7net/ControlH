@@ -140,6 +140,7 @@ function AccountSwitcher({ compact }: { compact?: boolean }) {
                   select(acc.id)
                   // An open server belongs to the previous project.
                   if (pathname.startsWith('/servers/')) navigate('/')
+                  if (pathname.startsWith('/object-storage/')) navigate('/object-storage')
                 }}
                 style={{
                   width: '100%',
@@ -217,6 +218,8 @@ export function TopBar({
   const { pathname } = useLocation()
   const height = desktop ? 64 : 52
   const inProject = pathname !== '/projects' && pathname !== '/access'
+  const [menu, setMenu] = useState(false)
+  const here = PROJECT_NAV.find((item) => item.match(pathname))
   const padding = desktop ? '0 28px 0 40px' : '0 8px 0 16px'
 
   return (
@@ -263,12 +266,19 @@ export function TopBar({
         </div>
       </div>
 
-      {inProject && (
-        <nav aria-label="Project" className="project-nav hscroll">
+      {inProject && !desktop && here && (
+        <button type="button" className="nav-pick" aria-expanded={menu} aria-controls="project-menu" onClick={() => setMenu((v) => !v)}>
+          <here.icon />
+          <span style={{ flex: 1 }}>{here.label}</span>
+          <span className="t3" style={{ display: 'inline-flex', transform: menu ? 'rotate(180deg)' : undefined }}><Ic.ChevronDown /></span>
+        </button>
+      )}
+      {inProject && (desktop || menu || !here) && (
+        <nav id="project-menu" aria-label="Project" className={desktop ? 'project-nav hscroll' : 'nav-grid'}>
           {PROJECT_NAV.map((item) => {
             const active = item.match(pathname)
             return (
-              <Link key={item.to} to={item.to} aria-current={active ? 'page' : undefined} className={active ? 'tab tab-on' : 'tab'}>
+              <Link key={item.to} to={item.to} ref={active && desktop ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined} onClick={() => setMenu(false)} aria-current={active ? 'page' : undefined} className={active ? 'tab tab-on' : 'tab'}>
                 <item.icon />
                 {item.label}
               </Link>

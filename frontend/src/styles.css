@@ -242,7 +242,7 @@ body{overscroll-behavior-y:none}
   .auth{grid-template-columns:1fr 1fr}
   .auth-side{padding:24px 32px}
   .auth-form{margin:auto;padding:24px 0 56px}
-  .auth-pic{display:block;margin:12px 12px 12px 0;border-radius:12px;background:#0b0b0c url(./assets/signin.webp) 50% 62%/cover}
+  .auth-pic{display:block;margin:12px 12px 12px 0;border-radius:12px;background:#0b0b0c url(./assets/signin.svg) 50% 30%/cover}
 }
 .page:has(.dock){max-width:760px} /* focused screens */
 .page:has(.topbar),.page.page--d{max-width:1440px}

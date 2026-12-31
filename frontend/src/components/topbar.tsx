@@ -228,7 +228,6 @@ export function TopBar({
   const desktop = useIsDesktop()
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const { me } = useAccounts()
   const height = desktop ? 64 : 52
   const inProject = !['/projects', '/access', '/profile'].includes(pathname)
   const [menu, setMenu] = useState(false)
@@ -264,11 +263,6 @@ export function TopBar({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: desktop ? 8 : 2 }}>
-          {me?.owner && (
-            <Link to="/access" className="btn btn-ico btn-bare" aria-label="Access and HTTPS" title="Access and HTTPS">
-              <Ic.Key />
-            </Link>
-          )}
           <ThemeToggle />
           {showRefresh && (
             <button className="btn btn-ico btn-bare" aria-label="Refresh" onClick={onRefresh} type="button">
@@ -314,5 +308,19 @@ export function TopBar({
         </nav>
       )}
     </div>
+  )
+}
+
+/** Tabs of the pages about you and the panel, not about one project. */
+export function ProfileTabs() {
+  const { me } = useAccounts()
+  const { pathname } = useLocation()
+  if (!me?.owner) return null
+  return (
+    <nav aria-label="Profile" style={{ display: 'flex', gap: 20, marginBottom: 24, borderBottom: '1px solid var(--line)' }}>
+      {[['/profile', 'Profile'], ['/access', 'Panel access']].map(([to, label]) => (
+        <Link key={to} to={to} className={pathname === to ? 'tab tab-on' : 'tab'} aria-current={pathname === to ? 'page' : undefined}>{label}</Link>
+      ))}
+    </nav>
   )
 }

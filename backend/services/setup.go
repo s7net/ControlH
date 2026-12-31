@@ -137,9 +137,20 @@ func readSetupToken() string {
 	return ""
 }
 
+// movedFromEnv is set once the .env login moved into admin.json.
+var movedFromEnv atomic.Bool
+
+// envPassword is ADMIN_PASSWORD, which wins over admin.json.
+func envPassword() string {
+	if movedFromEnv.Load() {
+		return ""
+	}
+	return config.Cfg.AdminPassword
+}
+
 // ownerName is the username the owner signs in with.
 func ownerName() string {
-	if config.Cfg.AdminPassword != "" {
+	if envPassword() != "" {
 		return config.Cfg.AdminUsername
 	}
 	if rec := ownerRecord.Load(); rec != nil {
@@ -148,12 +159,12 @@ func ownerName() string {
 	return ""
 }
 
-func loginConfigured() bool { return config.Cfg.AdminPassword != "" || admin != nil }
+func loginConfigured() bool { return envPassword() != "" || admin != nil }
 
 // LoginConfigured reports whether an admin account exists.
 func LoginConfigured() bool {
 	// not adminMu: it is held while a password is hashed
-	return config.Cfg.AdminPassword != "" || ownerRecord.Load() != nil
+	return envPassword() != "" || ownerRecord.Load() != nil
 }
 
 // Setup creates the admin account with the one-time token and signs it in.
@@ -184,9 +195,9 @@ func Setup(token, username, password string) (string, error) {
 // checkCredentials verifies the admin. ADMIN_PASSWORD wins over the account
 // from setup, which also makes it the way back in after a lost password.
 func checkCredentials(username, password string) bool {
-	if config.Cfg.AdminPassword != "" {
+	if envPassword() != "" {
 		userOK := subtle.ConstantTimeCompare([]byte(username), []byte(config.Cfg.AdminUsername)) == 1
-		passOK := subtle.ConstantTimeCompare([]byte(password), []byte(config.Cfg.AdminPassword)) == 1
+		passOK := subtle.ConstantTimeCompare([]byte(password), []byte(envPassword())) == 1
 		return userOK && passOK
 	}
 	adminMu.Lock()

@@ -6,9 +6,10 @@ import { useAsync, useIsDesktop } from '../hooks'
 import { Ic } from '../icons'
 import { FormDialog, type Field, type Values } from '../components/form'
 import { useToast } from '../components/toast'
-import { TopBar } from '../components/topbar'
+import { ProfileTabs, TopBar } from '../components/topbar'
 import { Sec } from '../components/ui'
 import { ago } from '../format'
+import { getMenu, setMenu, type MenuPlace } from '../theme'
 
 interface Form {
   title: string
@@ -35,13 +36,14 @@ export default function Profile() {
   return (
     <div className={desktop ? 'page page--d' : 'page'}>
       <TopBar onRefresh={() => keys.reload(true)} onSignOut={signOut} />
-      <div style={{ padding: desktop ? '26px 40px 64px' : '20px 16px 64px', maxWidth: 900 }}>
+      <div style={{ padding: desktop ? '12px 40px 64px' : '8px 16px 64px', maxWidth: 900 }}>
+        <ProfileTabs />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <h1 className="d" style={{ margin: 0 }}>Profile</h1>
           <button type="button" className="btn btn-sm" onClick={signOut}><Ic.SignOut />Sign out</button>
         </div>
         {me && <p className="t2" style={{ margin: '6px 0 0' }}>{me.owner ? 'You own this panel.' : me.readOnly ? 'You can look at your projects but change nothing.' : 'You can manage the projects you were given.'}</p>}
-        {me && <LoginForm me={me} />}
+        {me && <LoginForm key={String(me.fromEnv)} me={me} />}
 
         <section style={{ marginTop: 32 }}>
           <Sec
@@ -77,6 +79,7 @@ export default function Profile() {
             )}
           </div>
         </section>
+        {desktop && <MenuPicker />}
       </div>
       {form && (
         <FormDialog
@@ -107,7 +110,8 @@ function LoginForm({ me }: { me: Me }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => setUsername(me.username), [me.username])
-  const changed = username.trim() !== me.username || password !== ''
+  // a login from the settings file can move over as it is
+  const changed = me.fromEnv || username.trim() !== me.username || password !== ''
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -118,7 +122,7 @@ function LoginForm({ me }: { me: Me }) {
     try {
       const { token } = await Access.saveProfile({ current, username, password })
       session.set(token)
-      toast.push({ kind: 'success', title: password ? 'Saved. Other devices are signed out' : 'Saved' })
+      toast.push({ kind: 'success', title: password || me.fromEnv ? 'Saved. Other devices are signed out' : 'Saved' })
       setPassword('')
       setAgain('')
       setCurrent('')
@@ -142,20 +146,41 @@ function LoginForm({ me }: { me: Me }) {
   return (
     <section style={{ marginTop: 28 }}>
       <Sec title="Username and password" />
-      {me.fromEnv ? (
-        <p className="card t2" style={{ margin: 0, padding: 16, lineHeight: 1.6 }}>
-          You sign in as <b>{me.username}</b>, set in the server's settings file. To change it, run <span className="m">sudo ctld env</span>, edit ADMIN_USERNAME and ADMIN_PASSWORD, and restart the panel.
-        </p>
-      ) : (
-        <form className="card" style={{ padding: 16, display: 'grid', gap: 16 }} onSubmit={(e) => void save(e)}>
-          {input('username', 'Username', username, setUsername, 'username')}
-          {input('new-password', 'New password', password, setPassword, 'new-password', 'Leave empty to keep the current one. A new one signs out your other devices.')}
-          {password && input('again', 'New password again', again, setAgain, 'new-password')}
-          {changed && input('current', 'Current password', current, setCurrent, 'current-password')}
-          {error && <p role="alert" className="red" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>{error}</p>}
-          <div><button type="submit" className="btn btn-pri" disabled={busy || !changed}>Save</button></div>
-        </form>
-      )}
+      <form className="card" style={{ padding: 16, display: 'grid', gap: 16 }} onSubmit={(e) => void save(e)}>
+        {me.fromEnv && (
+          <p className="t2" style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>
+            This login comes from the server's .env file. Move it into the panel to change it here. The password is then stored as a hash in the panel's data folder and removed from .env.
+          </p>
+        )}
+        {input('username', 'Username', username, setUsername, 'username')}
+        {input('new-password', 'New password', password, setPassword, 'new-password', 'Leave empty to keep the current one. A new one signs out your other devices.')}
+        {password && input('again', 'New password again', again, setAgain, 'new-password')}
+        {changed && input('current', 'Current password', current, setCurrent, 'current-password')}
+        {error && <p role="alert" className="red" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>{error}</p>}
+        <div><button type="submit" className="btn btn-pri" disabled={busy || !changed}>{me.fromEnv ? 'Move login to the panel' : 'Save'}</button></div>
+      </form>
+    </section>
+  )
+}
+
+/** Where the project menu sits; saved in this browser. */
+function MenuPicker() {
+  const [place, setPlace] = useState(getMenu)
+  const pick = (p: MenuPlace) => {
+    setMenu(p)
+    setPlace(p)
+  }
+  return (
+    <section style={{ marginTop: 32 }}>
+      <Sec title="Project menu" />
+      <div className="card" style={{ padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+        <span className="t2">Where Servers, Volumes and the rest are listed in this browser</span>
+        <span className="seg" role="group" aria-label="Project menu">
+          {([['side', 'Left'], ['top', 'Top']] as const).map(([p, label]) => (
+            <button key={p} type="button" aria-pressed={place === p} onClick={() => pick(p)}>{label}</button>
+          ))}
+        </span>
+      </div>
     </section>
   )
 }

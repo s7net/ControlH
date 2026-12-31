@@ -58,8 +58,8 @@ There is no file to edit. If you lose the link before using it, run
 
 ## HTTPS
 
-The panel starts on plain HTTP. Before you use it over the internet, open the key
-icon at the top, go to **HTTPS** and choose where the certificate comes from:
+The panel starts on plain HTTP. Before you use it over the internet, open the person
+icon at the top, then **Panel access → HTTPS**, and choose where the certificate comes from:
 
 - **Let's Encrypt:** point a domain to the server, open ports 80 and 443, and
   enter the domain. The panel gets the certificate and renews it.
@@ -79,7 +79,7 @@ panel.
 
 - Open the person icon at the top to change your username and password, add or
   delete passkeys, and sign out.
-- The key icon opens the owner's page, where you add admins. Only the first
+- The **Panel access** tab next to it is for the owner: add admins there. Only the first
   account, the owner, can add projects, admins and S3 keys.
 - The same page can limit the panel to visitors who come through Cloudflare,
   Fastly, Amazon CloudFront or your own IP ranges. Turn it on while you have the
@@ -178,7 +178,8 @@ Everything is in the folder that `ctld dir` prints:
 | `data/admin.json` | Your username and a hash of your password |
 
 **Lost password:** run `sudo ctld env`, set `ADMIN_PASSWORD` and restart. Then
-sign in as `ADMIN_USERNAME` with that password.
+sign in as `ADMIN_USERNAME` with that password. On the profile page you can then
+move this login into the panel, which removes it from the settings file.
 
 ## Build from source
 

@@ -104,7 +104,7 @@ type Identity struct {
 	Owner    bool     `json:"owner"`
 	ReadOnly bool     `json:"readOnly"`
 	Projects []string `json:"projects"`
-	// FromEnv: the login is set in .env, so it cannot be changed in the panel.
+	// FromEnv: the login is set in .env until ProfileSave moves it.
 	FromEnv bool `json:"fromEnv"`
 	epoch   int
 }
@@ -115,7 +115,7 @@ func (i Identity) CanSee(projectID string) bool {
 
 func identityOf(id string) (Identity, bool) {
 	if id == OwnerID {
-		who := Identity{ID: id, Username: ownerName(), Owner: true, Projects: []string{}, FromEnv: config.Cfg.AdminPassword != ""}
+		who := Identity{ID: id, Username: ownerName(), Owner: true, Projects: []string{}, FromEnv: envPassword() != ""}
 		if rec := ownerRecord.Load(); rec != nil && !who.FromEnv {
 			who.epoch = rec.Epoch
 		}
@@ -217,11 +217,8 @@ func saveUser(id, username, password string, edit func(*User)) error {
 
 // ProfileSave changes the signed-in user's own username and, unless it is
 // empty, password. A new password ends their other sessions, so it returns a
-// fresh one.
+// fresh one. A login from .env moves into admin.json and leaves that file.
 func ProfileSave(who Identity, current, username, password string) (string, error) {
-	if who.FromEnv {
-		return "", fmt.Errorf("%w: this login is set by ADMIN_PASSWORD in the settings file. Change it there with `ctld env`", ErrBadRequest)
-	}
 	if !who.Owner {
 		if id, ok := checkUser(who.Username, current); !ok || id != who.ID {
 			return "", ErrInvalidCredentials
@@ -242,8 +239,14 @@ func ProfileSave(who Identity, current, username, password string) (string, erro
 	}
 	adminMu.Lock()
 	defer adminMu.Unlock()
-	rec := *admin
+	var rec adminRecord
+	if admin != nil {
+		rec = *admin
+	}
 	rec.Username = username
+	if password == "" && who.FromEnv {
+		password = current
+	}
 	if password != "" {
 		var err error
 		if rec.Salt, rec.Hash, err = newPassword(password); err != nil {
@@ -253,6 +256,16 @@ func ProfileSave(who Identity, current, username, password string) (string, erro
 	}
 	if err := saveAdmin(rec); err != nil {
 		return "", err
+	}
+	if who.FromEnv { // last: until this works, the .env login stays valid
+		found, err := config.RemoveFromDotEnv("ADMIN_PASSWORD", "ADMIN_USERNAME")
+		if err != nil {
+			return "", fmt.Errorf("remove the login from the settings file: %w", err)
+		}
+		if !found {
+			return "", fmt.Errorf("%w: ADMIN_PASSWORD is not in the panel's .env file but in the system's environment. Remove it there and restart", ErrUserInput)
+		}
+		movedFromEnv.Store(true)
 	}
 	return newSession(who.ID)
 }

@@ -7,7 +7,7 @@ import { Ic } from '../icons'
 import { FieldInput, FormDialog, type Field, type Values } from '../components/form'
 import { ErrorPanel } from '../components/states'
 import { useToast } from '../components/toast'
-import { TopBar } from '../components/topbar'
+import { ProfileTabs, TopBar } from '../components/topbar'
 import { Sec } from '../components/ui'
 
 interface Form {
@@ -59,8 +59,9 @@ export default function AccessPage() {
   return (
     <div className={desktop ? 'page page--d' : 'page'}>
       <TopBar onRefresh={reload} onSignOut={() => { session.clear(); navigate('/signin', { replace: true }) }} />
-      <div style={{ padding: desktop ? '26px 40px 64px' : '20px 16px 64px', maxWidth: 900 }}>
-        <h1 className="d" style={{ margin: 0 }}>Access</h1>
+      <div style={{ padding: desktop ? '12px 40px 64px' : '8px 16px 64px', maxWidth: 900 }}>
+        <ProfileTabs />
+        <h1 className="d" style={{ margin: 0 }}>Panel access</h1>
         {me.error && <div style={{ marginTop: 20 }}><ErrorPanel error={me.error} onRetry={() => me.reload()} /></div>}
 
         {owner && (

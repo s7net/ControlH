@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"fmt"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -120,11 +121,6 @@ func TestProfile(t *testing.T) {
 		}
 		return w
 	}
-	fromEnv, _ := Login("boss", "boss-password")
-	if _, err := ProfileSave(who(fromEnv), "boss-password", "me", ""); err == nil {
-		t.Fatal("a login from .env cannot be changed here")
-	}
-
 	config.Cfg.AdminPassword = ""
 	t.Cleanup(func() { admin = nil; ownerRecord.Store(nil) })
 	salt, hash, _ := newPassword("first-pass")
@@ -165,5 +161,47 @@ func TestProfile(t *testing.T) {
 		if _, err := Login(c.name, c.pass); err == nil {
 			t.Fatal("the old login still works")
 		}
+	}
+}
+
+func TestMoveLoginFromEnv(t *testing.T) {
+	setupPeople(t)
+	t.Chdir(t.TempDir())
+	t.Cleanup(func() { admin = nil; ownerRecord.Store(nil); movedFromEnv.Store(false) })
+	old, _ := Login("boss", "boss-password")
+	me, err := CheckToken(old)
+	if err != nil || !me.FromEnv {
+		t.Fatal(me, err)
+	}
+	if _, err := ProfileSave(me, "boss-password", "boss", ""); err == nil || envPassword() == "" {
+		t.Fatal("a password that is not in .env would come back after a restart")
+	}
+	if err := os.WriteFile(".env", []byte("# mine\nADMIN_USERNAME=boss\nADMIN_PASSWORD='boss-password'\nAPI_PORT=9000\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ProfileSave(me, "wrong", "boss", ""); err == nil {
+		t.Fatal("wrong password accepted")
+	}
+	fresh, err := ProfileSave(me, "boss-password", "amir", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := os.ReadFile(".env"); string(left) != "# mine\nAPI_PORT=9000\n" {
+		t.Fatalf("%q", left)
+	}
+	if now, err := CheckToken(fresh); err != nil || now.FromEnv || now.Username != "amir" {
+		t.Fatal(now, err)
+	}
+	if _, err := CheckToken(old); err == nil {
+		t.Fatal("old sessions must end")
+	}
+	// as after a restart, without the .env login
+	config.Cfg.AdminPassword = ""
+	movedFromEnv.Store(false)
+	if err := InitAdmin(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Login("amir", "boss-password"); err != nil {
+		t.Fatal(err)
 	}
 }

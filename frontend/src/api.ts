@@ -275,7 +275,7 @@ export interface Me {
   owner: boolean
   readOnly: boolean
   projects: string[]
-  /** the login is set in .env and cannot be changed here */
+  /** the login is still set in .env, not in the panel */
   fromEnv: boolean
 }
 export interface Allow {

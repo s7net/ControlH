@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"log"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -104,6 +105,37 @@ func getEnvInt(key string, def int) int {
 
 // loadDotEnv reads KEY=VALUE lines from path if it exists. Existing
 // environment variables always win. Missing file is fine.
+// RemoveFromDotEnv drops keys from the .env file. It changes nothing and
+// reports false when the file does not set the first one.
+func RemoveFromDotEnv(keys ...string) (bool, error) {
+	const path = ".env"
+	raw, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	found := false
+	var kept []string
+	for _, line := range strings.Split(string(raw), "\n") {
+		key, value, ok := strings.Cut(line, "=")
+		key = strings.TrimSpace(key)
+		if ok && slices.Contains(keys, key) {
+			found = found || key == keys[0] && strings.Trim(strings.TrimSpace(value), `"'`) != ""
+			continue
+		}
+		kept = append(kept, line)
+	}
+	if !found {
+		return false, nil
+	}
+	if err := os.WriteFile(path+".tmp", []byte(strings.Join(kept, "\n")), 0o600); err != nil {
+		return false, err
+	}
+	return true, os.Rename(path+".tmp", path)
+}
+
 func loadDotEnv(path string) {
 	f, err := os.Open(path)
 	if err != nil {

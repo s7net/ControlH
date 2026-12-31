@@ -27,7 +27,7 @@ function matches(item: FleetItem, filter: Filter): boolean {
 /** Table columns: flexible so 1100–1280px windows don't scroll sideways
  *  (the old fixed widths summed to ~1.2k px). */
 const DESKTOP_COLS =
-  'minmax(200px, 1.6fr) minmax(130px, 1fr) minmax(110px, .8fr) minmax(130px, 1fr) minmax(150px, 1.3fr) minmax(140px, 1fr) 80px 32px'
+  'minmax(180px, 1.6fr) minmax(125px, 1fr) minmax(90px, .8fr) minmax(112px, 1fr) minmax(130px, 1.2fr) minmax(115px, 1fr) 66px 18px'
 
 /** Servers ordered before Hetzner's 15 Jun 2026 price change keep their old
  *  price. The backend fills it from Hetzner's published old-price table;

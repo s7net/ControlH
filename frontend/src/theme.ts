@@ -11,6 +11,22 @@ export function getTheme(): Theme {
   }
 }
 
+const MENU_KEY = 'hector.menu'
+
+/** Where the project menu sits on wide screens. */
+export type MenuPlace = 'side' | 'top'
+
+export const getMenu = (): MenuPlace => (document.documentElement.dataset.menu === 'top' ? 'top' : 'side')
+
+export function setMenu(place: MenuPlace) {
+  document.documentElement.dataset.menu = place
+  try {
+    localStorage.setItem(MENU_KEY, place)
+  } catch {
+    /* private mode: it just won't persist */
+  }
+}
+
 export function applyTheme(theme: Theme) {
   const root = document.documentElement
   if (theme === 'light') root.dataset.theme = 'light'

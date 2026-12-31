@@ -22,6 +22,7 @@ func toAccountInfo(a accounts.Account) types.AccountInfo {
 		HasProxy:   a.Proxy != "",
 		Note:       a.Note,
 		InvoiceDay: a.InvoiceDay,
+		InvoicePaid: a.InvoicePaid,
 		S3KeyHint:  s3Hint(a),
 		CreatedAt:  a.CreatedAt,
 	}
@@ -57,7 +58,7 @@ func AccountUpdate(ctx context.Context, id string, req types.AccountUpdateReques
 		proxyVal = *req.Proxy
 		updateProxy = true
 	}
-	acc, err := accountStore.Update(ctx, id, req.Name, req.Token, proxyVal, updateProxy, req.Note, req.InvoiceDay)
+	acc, err := accountStore.Update(ctx, id, req.Name, req.Token, proxyVal, updateProxy, req.Note, req.InvoiceDay, req.InvoicePaid)
 	if err != nil {
 		return types.AccountInfo{}, err
 	}

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"hector/backend/accounts"
 	"hector/backend/hetzner"
 )
 
@@ -127,6 +128,7 @@ func chatName(u botUser) string {
 //	p                         projects
 //	s:PROJECT                 its servers
 //	v:PROJECT:ID              one server
+//	i:PROJECT:DATE            the invoice of that day is paid
 //	a:PROJECT:ID:ACTION       ask, or do what needs no question
 //	y:PROJECT:ID:ACTION:UNIX  yes, asked at UNIX
 func press(ctx context.Context, data string, now time.Time) screen {
@@ -136,6 +138,14 @@ func press(ctx context.Context, data string, now time.Time) screen {
 	}
 	if len(p) < 3 {
 		return projectsScreen()
+	}
+	if p[0] == "i" {
+		if acc, ok := accountStore.Get(p[1]); !ok || acc.InvoicePaid < p[2] { // an old button must not undo a newer tick
+			if _, err := accountStore.Update(ctx, p[1], "", "", "", false, nil, nil, &p[2]); err != nil {
+				return errorScreen(err, "p")
+			}
+		}
+		return screen{"✅ فاکتور پروژه‌ی «" + projectName(p[1]) + "» پرداخت‌شده ثبت شد.", [][]button{{{"📁 پروژه‌ها", "p"}}}}
 	}
 	id, err := strconv.ParseInt(p[2], 10, 64)
 	if err != nil {
@@ -179,7 +189,7 @@ func projectsScreen() screen {
 		}
 		label := a.Name
 		if a.InvoiceDay > 0 {
-			label += " · فاکتور " + inDays(daysToInvoice(a.InvoiceDay, time.Now()))
+			label += " · فاکتور " + invoiceState(accounts.Account{InvoiceDay: a.InvoiceDay, InvoicePaid: a.InvoicePaid}, time.Now())
 		}
 		s.keys = append(s.keys, []button{{label, "s:" + a.ID}})
 	}

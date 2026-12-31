@@ -123,12 +123,18 @@ func TestBotLinksAndManages(t *testing.T) {
 		t.Fatal("button data is too long:", n)
 	}
 
+	send(5, "private", "callback_query", "i:"+acc+":2026-12-19")
+	send(5, "private", "callback_query", "i:"+acc+":2026-11-19")
+	if a, _ := store.Get(acc); a.InvoicePaid != "2026-12-19" {
+		t.Fatal("paid up to", a.InvoicePaid)
+	}
+
 	// an alert with a key goes out once per period
 	mu.Lock()
 	said = nil
 	mu.Unlock()
 	for range 2 {
-		broadcast(ctx, alert{"k", "2099-01", "full"})
+		broadcast(ctx, alert{key: "k", period: "2099-01", text: "full"})
 	}
 	if len(said) != 1 {
 		t.Fatal(said)
@@ -156,6 +162,30 @@ func TestServerAlerts(t *testing.T) {
 	all := fmt.Sprint(got)
 	if len(got) != 4 || !strings.Contains(all, "«s1» خاموش") || !strings.Contains(all, "«s3» ساخته") || !strings.Contains(all, "traffic80:3") || !strings.Contains(all, "«s2» حذف") {
 		t.Fatal(all)
+	}
+}
+
+func TestInvoiceReminders(t *testing.T) {
+	acc := accounts.Account{ID: "a", Name: "P", InvoiceDay: 31, InvoicePaid: "2026-12-31"}
+	for _, c := range []struct {
+		m, d int
+		key  string
+	}{
+		{1, 27, ""}, {1, 28, "invoice:a 2027-01-31"}, {1, 31, "invoice-day:a 2027-01-31"}, {2, 2, ""},
+		{2, 3, "invoice-late:a 2027-02-03"}, {2, 5, "invoice-late:a 2027-02-03"}, {2, 6, "invoice-late:a 2027-02-06"},
+		{2, 26, "invoice:a 2027-02-28"}, {3, 3, "invoice-late:a 2027-03-03"},
+	} {
+		got := ""
+		for _, a := range invoiceAlerts(acc, time.Date(2027, time.Month(c.m), c.d, 12, 0, 0, 0, time.UTC)) {
+			got = a.key + " " + a.period
+		}
+		if got != c.key {
+			t.Errorf("%d/%d: %q, want %q", c.m, c.d, got, c.key)
+		}
+	}
+	acc.InvoicePaid = "2027-01-31"
+	if got := invoiceAlerts(acc, time.Date(2027, 2, 6, 12, 0, 0, 0, time.UTC)); len(got) != 0 {
+		t.Error("paid, and still reminded:", got)
 	}
 }
 

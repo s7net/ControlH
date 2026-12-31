@@ -60,24 +60,34 @@ func TestNoteAndInvoiceDay(t *testing.T) {
 	}
 	id := s.List()[0].ID
 	note, day := " paid by Ali ", 31
-	if _, err := s.Update(context.Background(), id, "", "", "", false, &note, &day); err != nil {
+	if _, err := s.Update(context.Background(), id, "", "", "", false, &note, &day, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Update(context.Background(), id, "Renamed", "", "", false, nil, nil); err != nil {
+	if _, err := s.Update(context.Background(), id, "Renamed", "", "", false, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	long, bad := strings.Repeat("x", 2001), 32
-	if _, err := s.Update(context.Background(), id, "", "", "", false, &long, nil); err != ErrInvalidNote {
+	if _, err := s.Update(context.Background(), id, "", "", "", false, &long, nil, nil); err != ErrInvalidNote {
 		t.Fatal("long note:", err)
 	}
-	if _, err := s.Update(context.Background(), id, "", "", "", false, nil, &bad); err != ErrInvalidNote {
+	if _, err := s.Update(context.Background(), id, "", "", "", false, nil, &bad, nil); err != ErrInvalidNote {
 		t.Fatal("day 32:", err)
+	}
+	if got := s.List()[0].InvoicePaid; got != settled() {
+		t.Fatal("a new invoice day must not start with a debt:", got)
+	}
+	paid, wrong := "2026-12-31", "yesterday"
+	if _, err := s.Update(context.Background(), id, "", "", "", false, nil, &day, &paid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Update(context.Background(), id, "", "", "", false, nil, nil, &wrong); err != ErrInvalidPaid {
+		t.Fatal("paid date:", err)
 	}
 	s, err = New(path, "", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a := s.List()[0]; a.Name != "Renamed" || a.Note != "paid by Ali" || a.InvoiceDay != 31 {
+	if a := s.List()[0]; a.Name != "Renamed" || a.Note != "paid by Ali" || a.InvoiceDay != 31 || a.InvoicePaid != paid {
 		t.Fatalf("%+v", a)
 	}
 }

@@ -300,6 +300,8 @@ type AccountInfo struct {
 	HasProxy   bool      `json:"hasProxy"`
 	Note       string    `json:"note"`
 	InvoiceDay int       `json:"invoiceDay"` // day of the month, 0 = not set
+	// InvoicePaid (2006-01-02): invoices up to this day are paid.
+	InvoicePaid string `json:"invoicePaid"`
 	S3KeyHint  string    `json:"s3KeyHint"`  // "" = Object Storage not connected
 	CreatedAt  time.Time `json:"createdAt"`
 }
@@ -318,6 +320,7 @@ type AccountUpdateRequest struct {
 	Proxy      *string `json:"proxy"`
 	Note       *string `json:"note"`
 	InvoiceDay *int    `json:"invoiceDay"`
+	InvoicePaid *string `json:"invoicePaid"`
 }
 
 type AccountTryRequest struct {

@@ -8,6 +8,7 @@ import { useAccounts } from '../accounts'
 import { useAsync, useIsDesktop, useOnChanged } from '../hooks'
 import { Writer } from '../accounts'
 import { Ic } from '../icons'
+import { InvoiceLine } from '../components/invoiceline'
 import { TopBar } from '../components/topbar'
 import { agoLabel, Blocks, Meter } from '../components/charts'
 import { EmptyFleet, ErrorPanel, SkeletonFleet } from '../components/states'
@@ -54,7 +55,7 @@ export default function Servers() {
   const desktop = useIsDesktop()
   // coming back from a sheet that had this list behind it: no second entrance
   const [still] = useState(() => !!document.querySelector('.slide, .pop'))
-  const { activeId } = useAccounts()
+  const { active, activeId } = useAccounts()
 
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
@@ -177,6 +178,11 @@ export default function Servers() {
   return (
     <div className={`page${desktop ? ' page--d' : ''}${still ? ' still' : ''}`}>
       <TopBar onRefresh={refresh} onSignOut={signOut} />
+      {active && active.invoiceDay > 0 && (
+        <section style={{ padding: desktop ? '14px 40px 0' : '8px 16px 0' }}>
+          <InvoiceLine acc={active} />
+        </section>
+      )}
       {content}
     </div>
   )

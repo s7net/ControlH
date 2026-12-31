@@ -13,7 +13,10 @@ import (
 const watchEvery = 2 * time.Minute
 
 // alert is one message; key and period keep it from being sent twice.
-type alert struct{ key, period, text string }
+type alert struct {
+	key, period, text string
+	keys              [][]button
+}
 
 type seenServer struct{ name, status string }
 
@@ -110,6 +113,32 @@ func daysToInvoice(day int, now time.Time) int {
 	return last(m) - today + min(day, last(m+1))
 }
 
+// lastInvoice is the newest invoice day up to today; format.ts has it too.
+func lastInvoice(day int, now time.Time) time.Time {
+	y, m, today := now.Date()
+	last := time.Date(y, m+1, 0, 0, 0, 0, 0, time.UTC).Day()
+	if min(day, last) > today {
+		m--
+		last = time.Date(y, m+1, 0, 0, 0, 0, 0, time.UTC).Day()
+	}
+	return time.Date(y, m, min(day, last), 0, 0, 0, 0, time.UTC)
+}
+
+// unpaidDays: how long ago the newest invoice came, if it is not marked as paid.
+func unpaidDays(acc accounts.Account, now time.Time) (due time.Time, days int, unpaid bool) {
+	due = lastInvoice(acc.InvoiceDay, now)
+	y, m, d := now.Date()
+	days = int(time.Date(y, m, d, 0, 0, 0, 0, time.UTC).Sub(due).Hours() / 24)
+	return due, days, acc.InvoiceDay > 0 && acc.InvoicePaid < due.Format(time.DateOnly)
+}
+
+func invoiceState(acc accounts.Account, now time.Time) string {
+	if _, days, unpaid := unpaidDays(acc, now); unpaid && days > 0 {
+		return fmt.Sprintf("%d روز پیش، پرداخت نشده", days)
+	}
+	return inDays(daysToInvoice(acc.InvoiceDay, now))
+}
+
 func inDays(n int) string {
 	switch n {
 	case 0:
@@ -120,20 +149,29 @@ func inDays(n int) string {
 	return fmt.Sprintf("%d روز دیگر", n)
 }
 
-// invoiceAlerts: once in the last three days and once on the day, not at night.
+// invoiceAlerts: once in the last three days, once on the day, then every third
+// day until it is marked as paid. Not at night.
 func invoiceAlerts(acc accounts.Account, now time.Time) []alert {
 	if acc.InvoiceDay == 0 || now.Hour() < 7 {
 		return nil
 	}
 	left := daysToInvoice(acc.InvoiceDay, now)
-	if left > 3 {
+	due, days, unpaid := unpaidDays(acc, now)
+	paid := [][]button{{{"✅ پرداخت شد", "i:" + acc.ID + ":" + due.Format(time.DateOnly)}}}
+	if unpaid && days >= 3 && left > 3 {
+		return []alert{{"invoice-late:" + acc.ID, due.AddDate(0, 0, days/3*3).Format(time.DateOnly),
+			fmt.Sprintf("🧾 یادآوری: فاکتور هتزنر پروژه‌ی «%s» %d روز پیش آمد و هنوز تیک پرداخت نخورده.", acc.Name, days), paid}}
+	}
+	if left > 3 || left == 0 && !unpaid {
 		return nil
 	}
 	key := "invoice:" + acc.ID
 	if left == 0 {
 		key = "invoice-day:" + acc.ID
+	} else {
+		paid = nil // not here yet
 	}
-	return []alert{{key, now.AddDate(0, 0, left).Format("2006-01-02"), fmt.Sprintf("🧾 فاکتور هتزنر پروژه‌ی «%s»: %s.", acc.Name, inDays(left))}}
+	return []alert{{key, now.AddDate(0, 0, left).Format(time.DateOnly), fmt.Sprintf("🧾 فاکتور هتزنر پروژه‌ی «%s»: %s.", acc.Name, inDays(left)), paid}}
 }
 
 // broadcast sends to everyone linked, and remembers it once someone got it.
@@ -148,7 +186,7 @@ func broadcast(ctx context.Context, a alert) {
 	arrived := false
 	for kind, rec := range bots {
 		for _, chat := range rec.Chats {
-			if err := sendBot(ctx, kind, rec.Token, chat.ID, screen{text: a.text}); err != nil {
+			if err := sendBot(ctx, kind, rec.Token, chat.ID, screen{a.text, a.keys}); err != nil {
 				log.Printf("[bot] %s: alert not sent: %v", kind, err)
 			} else {
 				arrived = true

@@ -24,6 +24,7 @@ import (
 var (
 	ErrNotFound     = errors.New("project not found")
 	ErrInvalidInput = errors.New("project name and API token are required")
+	ErrInvalidPaid  = errors.New("the paid date must look like 2026-12-31")
 	ErrInvalidNote  = errors.New("the note can have 2000 characters, and the invoice day is 1 to 31")
 )
 
@@ -35,11 +36,16 @@ type Account struct {
 	Proxy string `json:"proxy,omitempty"`
 	Note  string `json:"note,omitempty"`
 	// InvoiceDay is the day of the month Hetzner bills this project, 0 = not set.
-	InvoiceDay int       `json:"invoiceDay,omitempty"`
-	S3Access   string    `json:"s3Access,omitempty"`
-	S3Secret   string    `json:"s3Secret,omitempty"`
-	CreatedAt  time.Time `json:"createdAt"`
+	InvoiceDay int `json:"invoiceDay,omitempty"`
+	// InvoicePaid (2006-01-02): invoices up to this day are paid.
+	InvoicePaid string    `json:"invoicePaid,omitempty"`
+	S3Access    string    `json:"s3Access,omitempty"`
+	S3Secret    string    `json:"s3Secret,omitempty"`
+	CreatedAt   time.Time `json:"createdAt"`
 }
+
+// settled is the start for a new invoice day: we only ask about invoices from today on.
+func settled() string { return time.Now().AddDate(0, 0, -1).Format(time.DateOnly) }
 
 func (a Account) noteOK() bool {
 	return utf8.RuneCountInString(a.Note) <= 2000 && a.InvoiceDay >= 0 && a.InvoiceDay <= 31
@@ -81,6 +87,12 @@ func New(path, defaultProxy, baseURL, seedToken string) (*Store, error) {
 			return nil, fmt.Errorf("parse accounts file %s: %w", path, err)
 		}
 		s.accounts = payload.Accounts
+		for i, a := range s.accounts {
+			if a.InvoiceDay > 0 && a.InvoicePaid == "" { // saved before invoices could be paid
+				s.accounts[i].InvoicePaid = settled()
+				_ = s.saveLocked()
+			}
+		}
 	}
 
 	if len(s.accounts) == 0 && strings.TrimSpace(seedToken) != "" {
@@ -201,6 +213,9 @@ func (s *Store) Add(ctx context.Context, name, token, proxy, note string, invoic
 		InvoiceDay: invoiceDay,
 		CreatedAt:  time.Now().UTC(),
 	}
+	if invoiceDay > 0 {
+		acc.InvoicePaid = settled()
+	}
 	if !acc.noteOK() {
 		return Account{}, ErrInvalidNote
 	}
@@ -227,9 +242,9 @@ func (s *Store) Add(ctx context.Context, name, token, proxy, note string, invoic
 }
 
 // Update edits an existing account's name, token (when non-empty), and/or
-// proxy (when updateProxy is true); a nil note or invoiceDay stays. If token or proxy changed, the new client
+// proxy (when updateProxy is true); a nil note, invoiceDay or invoicePaid stays. If token or proxy changed, the new client
 // is verified against Hetzner before saving.
-func (s *Store) Update(ctx context.Context, id, name, token, proxy string, updateProxy bool, note *string, invoiceDay *int) (Account, error) {
+func (s *Store) Update(ctx context.Context, id, name, token, proxy string, updateProxy bool, note *string, invoiceDay *int, invoicePaid *string) (Account, error) {
 	name = strings.TrimSpace(name)
 	token = strings.TrimSpace(token)
 	proxy = strings.TrimSpace(proxy)
@@ -257,8 +272,14 @@ func (s *Store) Update(ctx context.Context, id, name, token, proxy string, updat
 	if note != nil {
 		next.Note = strings.TrimSpace(*note)
 	}
-	if invoiceDay != nil {
-		next.InvoiceDay = *invoiceDay
+	if invoiceDay != nil && *invoiceDay != cur.InvoiceDay {
+		next.InvoiceDay, next.InvoicePaid = *invoiceDay, settled()
+	}
+	if invoicePaid != nil {
+		if _, err := time.Parse(time.DateOnly, *invoicePaid); err != nil {
+			return Account{}, ErrInvalidPaid
+		}
+		next.InvoicePaid = *invoicePaid
 	}
 	if !next.noteOK() {
 		return Account{}, ErrInvalidNote

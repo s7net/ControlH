@@ -360,6 +360,10 @@ html[data-menu="mini"]{--side:64px}
 .cal-day:disabled{color:var(--t3);opacity:.45;background:none}
 .cal-on,.cal-on:hover{background:var(--brand);color:#fff;font-weight:600}
 .cal-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;margin-top:6px;font-size:12px}
+.invoice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;font-size:13px;color:var(--t2)}
+.invoice label{display:inline-flex;align-items:center;gap:8px;min-height:32px;cursor:pointer}
+.invoice input{width:16px;height:16px;margin:0}
+.card>.invoice{padding:6px 20px;border-top:1px solid var(--line)}
 fieldset.plain{border:0;margin:0;padding:0;min-width:0}
 .extras{display:grid;gap:16px}
 

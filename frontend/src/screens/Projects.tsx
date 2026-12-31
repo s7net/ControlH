@@ -7,9 +7,10 @@ import { Ic } from '../icons'
 import { TopBar } from '../components/topbar'
 import { Overlay } from '../components/sheets'
 import { Spinner } from '../components/ui'
-import { dueText, InvoiceDay } from '../components/invoiceday'
+import { InvoiceDay } from '../components/invoiceday'
+import { InvoiceLine } from '../components/invoiceline'
 import { useToast } from '../components/toast'
-import { age, daysToInvoice } from '../format'
+import { age } from '../format'
 import { NO_PROXY, proxyProblem, proxyUrl, readProxy, type ProxyFields } from '../proxy'
 import type { AccountInfo, AccountProbe, AccountUpdateRequest } from '../types'
 
@@ -185,7 +186,6 @@ export default function Projects() {
                       <span>{acc.tokenHint}</span>
                       {acc.hasProxy && <span style={{ overflowWrap: 'anywhere' }}>Proxy {acc.proxy}</span>}
                       <span>Added {age(acc.createdAt)} ago</span>
-                      {acc.invoiceDay > 0 && <InvoiceDue day={acc.invoiceDay} />}
                       {probe && probe !== 'loading' && (
                         <span style={{ color: probe.ok ? 'var(--run)' : 'var(--accent-soft)', overflowWrap: 'anywhere' }}>
                           {probe.ok
@@ -197,6 +197,7 @@ export default function Projects() {
                     {acc.note && <span className="t2 project-note" dir="auto" title={acc.note}>{acc.note}</span>}
                   </button>
 
+                  <InvoiceLine acc={acc} />
                   {me?.owner && <div style={{ display: 'flex', gap: 8, padding: '10px 12px', borderTop: '1px solid var(--line)' }}>
                     <button
                       type="button"
@@ -509,15 +510,6 @@ function AccountFormOverlay({
         </div>
       </form>
     </Overlay>
-  )
-}
-
-function InvoiceDue({ day }: { day: number }) {
-  const left = daysToInvoice(day)
-  return (
-    <span style={{ color: left <= 3 ? 'var(--warn)' : undefined }}>
-      Invoice {dueText(left)}
-    </span>
   )
 }
 

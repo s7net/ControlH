@@ -94,6 +94,16 @@ export function daysToInvoice(day: number, now = new Date()): number {
   return due >= today ? due - today : last(m) - today + Math.min(day, last(m + 1))
 }
 
+/** The newest invoice day up to today. */
+export function lastInvoice(day: number, now = new Date()): Date {
+  const on = (month: number) => new Date(now.getFullYear(), month, Math.min(day, new Date(now.getFullYear(), month + 1, 0).getDate()))
+  const due = on(now.getMonth())
+  return due > now ? on(now.getMonth() - 1) : due
+}
+
+/** YYYY-MM-DD in local time. */
+export const isoDay = (d: Date) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
+
 export function duration(s: number): string {
   s = Math.max(0, Math.round(s))
   if (s < 60) return `${s} s`

@@ -35,7 +35,8 @@ and runs it.
 - **Proxy:** send Hetzner requests through a proxy, for the whole panel or for one
   project. SOCKS5, HTTP and HTTPS work, with or without a login.
 - **Notes and invoices:** keep a note on each project, and see how many days are left
-  until its Hetzner invoice.
+  until its Hetzner invoice. Tick it when it is paid; until then the panel and the bot
+  remind you now and then.
 - **Telegram and Bale bots:** get an alert when a server turns off, is running out of
   traffic or has an invoice coming, and turn servers on and off, reboot them and take
   snapshots from the chat. Set them up under Profile → Bots. Telegram goes through

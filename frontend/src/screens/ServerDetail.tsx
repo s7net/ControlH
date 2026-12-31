@@ -107,12 +107,14 @@ export default function ServerDetail() {
       {tab === 'metrics' && <Metrics serverId={serverId} detail={detail} desktop={desktop} />}
       {tab === 'network' && <Network detail={detail} desktop={desktop} onChanged={reload} />}
       {tab === 'manage' && canWrite && (
-        <Manage
-          detail={detail}
-          onChanged={reload}
-          onRescale={() => navigate(`/servers/${serverId}/rescale`)}
-          onDelete={() => setOverlay('delete')}
-        />
+        <div style={{ padding: desktop ? '0 12px' : 0 }}> {/* in line with the other tabs */}
+          <Manage
+            detail={detail}
+            onChanged={reload}
+            onRescale={() => navigate(`/servers/${serverId}/rescale`)}
+            onDelete={() => setOverlay('delete')}
+          />
+        </div>
       )}
     </>
   )
@@ -156,6 +158,10 @@ export default function ServerDetail() {
                 </span>
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
+                <Writer><button type="button" className="btn btn-line" onClick={() => navigate(`/servers/${serverId}/console`)}>
+                  <Ic.Console />
+                  Console
+                </button></Writer>
                 <Writer><button type="button" className="btn btn-line" onClick={() => setOverlay('power')}>
                   <Ic.Power />
                   Power
@@ -218,6 +224,9 @@ export default function ServerDetail() {
         </button>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
           <h1 style={{ flex: 1, minWidth: 0, margin: 0, fontSize: 28, fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1.15, overflowWrap: 'anywhere' }}>{detail.name}</h1>
+          <Writer><button type="button" className="btn btn-ico" aria-label="Console" style={{ flex: 'none', height: 40 }} onClick={() => navigate(`/servers/${serverId}/console`)}>
+            <Ic.Console />
+          </button></Writer>
           <Writer><button type="button" className="btn" style={{ flex: 'none', height: 40 }} onClick={() => setOverlay('power')}>
             <Ic.Power />
             Power

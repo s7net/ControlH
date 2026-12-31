@@ -45,11 +45,23 @@ func firstBeyond(list []netip.Addr, trusted func(netip.Addr) bool) netip.Addr {
 // Edge is where a request enters this server's network: the CDN, or the
 // visitor when there is none. A reverse proxy next to the panel is skipped.
 func Edge(c *fiber.Ctx) netip.Addr {
-	peer := parseIP(c.IP())
-	if peer.IsValid() && peer.String() == parseIP(c.Context().LocalIP().String()).String() {
-		return netip.IPv6Loopback() // this machine calling its own address
+	return edge(c.IP(), c.Get(fiber.HeaderXForwardedFor), fromHere(c))
+}
+
+func edge(peer, forwarded string, here bool) netip.Addr {
+	if here {
+		if forwarded == "" {
+			return netip.IPv6Loopback()
+		}
+		peer = "127.0.0.1" // a reverse proxy on this machine
 	}
-	return firstBeyond(hops(c.IP(), c.Get(fiber.HeaderXForwardedFor)), local)
+	return firstBeyond(hops(peer, forwarded), local)
+}
+
+// fromHere: this machine calls one of its own addresses.
+func fromHere(c *fiber.Ctx) bool {
+	peer := parseIP(c.IP())
+	return peer.IsValid() && peer == parseIP(c.Context().LocalIP().String())
 }
 
 // visitor is the person's own address, behind the CDN as well.
@@ -70,7 +82,7 @@ func AllowedOnly(c *fiber.Ctx) error {
 // reverse proxy or a tool on this machine keeps using plain HTTP.
 func ToHTTPS(c *fiber.Ctx) error {
 	port := services.TLSPort()
-	if port == 0 || c.Context().IsTLS() || local(parseIP(c.IP())) || Edge(c).IsLoopback() {
+	if port == 0 || c.Context().IsTLS() || local(parseIP(c.IP())) || fromHere(c) {
 		return c.Next()
 	}
 	if c.Method() != fiber.MethodGet {

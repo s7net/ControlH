@@ -171,6 +171,25 @@ export const Ic = {
       <path d="m9 18 6-6-6-6" />
     </I>
   ),
+  Server: () => (
+    <I>
+      <rect x="3" y="4" width="18" height="7" />
+      <rect x="3" y="13" width="18" height="7" />
+      <path d="M7 7.5h.01M7 16.5h.01" />
+    </I>
+  ),
+  Tag: () => (
+    <I>
+      <path d="M3 3h9l9 9-9 9-9-9z" />
+      <path d="M7.5 7.5h.01" />
+    </I>
+  ),
+  Console: () => (
+    <I>
+      <rect x="3" y="4" width="18" height="16" />
+      <path d="m7 9 3 3-3 3M13 15h4" />
+    </I>
+  ),
   MenuLeft: () => (
     <I>
       <rect x="3" y="4" width="18" height="16" rx="2" />

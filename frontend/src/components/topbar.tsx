@@ -28,21 +28,23 @@ const entry = (to: string, label: string, icon: () => React.ReactNode, also?: st
 })
 
 // Sections inside one project, like the Hetzner console's project menu.
+// Grouped by what belongs together: compute, storage, network, the rest.
 const PROJECT_NAV = [
-  { to: '/', label: 'Servers', icon: Ic.Power, match: (p: string) => p === '/' || p.startsWith('/servers') || p === '/new' },
+  { to: '/', label: 'Servers', icon: Ic.Server, match: (p: string) => p === '/' || p.startsWith('/servers') || p === '/new' },
+  entry('/snapshots', 'Images', Ic.Camera, '/backups'),
+  entry('/placement-groups', 'Placement groups', Ic.Copy),
   entry('/volumes', 'Volumes', Ic.Disc),
-  entry('/load-balancers', 'Load Balancers', Ic.Rescale),
-  entry('/primary-ips', 'IPs', Ic.Globe, '/floating-ips'),
-  entry('/networks', 'Networks', Ic.Link),
-  entry('/firewalls', 'Firewalls', Ic.Shield),
-  entry('/dns', 'DNS', Ic.Search),
   entry('/object-storage', 'Object Storage', Ic.Layers),
   entry('/storage-boxes', 'Storage Boxes', Ic.Box),
-  entry('/snapshots', 'Images', Ic.Camera, '/backups'),
+  entry('/primary-ips', 'IPs', Ic.Globe, '/floating-ips'),
+  entry('/networks', 'Networks', Ic.Link),
+  entry('/load-balancers', 'Load Balancers', Ic.Rescale),
+  entry('/firewalls', 'Firewalls', Ic.Shield),
+  entry('/dns', 'DNS', Ic.Tag),
   entry('/ssh-keys', 'Security', Ic.Key, '/certificates'),
-  entry('/placement-groups', 'Placement groups', Ic.Copy),
   entry('/inference', 'Inference', Ic.Chip, '/inference-models'),
 ]
+const GROUP_STARTS = ['/volumes', '/primary-ips', '/ssh-keys']
 
 function AccountSwitcher({ compact }: { compact?: boolean }) {
   const { accounts, active, loaded, select } = useAccounts()
@@ -266,12 +268,12 @@ export function TopBar({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: desktop ? 8 : 2 }}>
-          <ThemeToggle />
           {showRefresh && (
             <button className="btn btn-ico btn-bare" aria-label="Refresh" onClick={onRefresh} type="button">
               <Ic.Refresh />
             </button>
           )}
+          <ThemeToggle />
           <Link to="/profile" className="btn btn-ico btn-bare" aria-label="Profile" title="Profile">
             <Ic.User />
           </Link>
@@ -301,7 +303,7 @@ export function TopBar({
                 if (!desktop || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
                 e.preventDefault()
                 morph('nav', () => navigate(item.to))
-              }} aria-current={active ? 'page' : undefined} className={active ? 'tab tab-on' : 'tab'}>
+              }} aria-current={active ? 'page' : undefined} className={`tab${active ? ' tab-on' : ''}${GROUP_STARTS.includes(item.to) ? ' tab-gap' : ''}`}>
                 <item.icon />
                 {item.label}
                 {active && desktop && <span className="nav-ind" />}

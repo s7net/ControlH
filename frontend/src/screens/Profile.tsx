@@ -39,7 +39,8 @@ export default function Profile() {
         <ProfileTabs />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <h1 className="d" style={{ margin: 0 }}>Profile</h1>
-          <button type="button" className="btn btn-sm" onClick={signOut}><Ic.SignOut />Sign out</button>
+          {/* wider screens have it in the top bar */}
+          {!desktop && <button type="button" className="btn btn-sm" onClick={signOut}><Ic.SignOut />Sign out</button>}
         </div>
         {me && <p className="t2" style={{ margin: '6px 0 0' }}>{me.owner ? 'You own this panel.' : me.readOnly ? 'You can look at your projects but change nothing.' : 'You can manage the projects you were given.'}</p>}
         {me && <LoginForm key={String(me.fromEnv)} me={me} />}

@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { API, CATALOG_CACHE, notifyChanged } from '../../api'
 import { copyText, useAsync, useIsDesktop } from '../../hooks'
 import { toServerName } from '../../format'
@@ -37,7 +36,6 @@ export default function Manage({
   onRescale: () => void
   onDelete: () => void
 }) {
-  const navigate = useNavigate()
   const toast = useToast()
   const catalog = useAsync<Catalog>(() => API.catalog(), [], { cache: CATALOG_CACHE })
   const [dialog, setDialog] = useState<null | 'rebuild' | 'iso' | 'snapshot' | 'password' | 'rescue'>(null)
@@ -68,7 +66,6 @@ export default function Manage({
     setDialog('password')
   }
 
-  const rdnsSet = detail.rdns.filter((r) => r.dnsPtr).length
   const protectedOn = detail.protectDelete && detail.protectRebuild
   const backupPct = catalog.data?.backupPercent ? Number(catalog.data.backupPercent) : 20
 
@@ -137,10 +134,10 @@ export default function Manage({
       <Group title="Compute">
         <Row icon={<Ic.Rescale />} title="Rescale" sub="Change the server type" right={detail.type.name.toUpperCase()} chevron onClick={onRescale} />
         <Row icon={<Ic.Layers />} title="Rebuild" sub="Reinstall · erases the disk" chevron onClick={() => setDialog('rebuild')} disabled={frozen} />
+        <Row icon={<Ic.Disc />} title="Mount ISO" sub="Boot an installer image" right={detail.iso ? 'Mounted' : 'None'} chevron onClick={() => setDialog('iso')} disabled={frozen} />
       </Group>
 
       <Group title="Access">
-        <Row icon={<Ic.Chip />} title="Console" sub="Screen and keyboard in your browser" chevron onClick={() => navigate(`/servers/${detail.id}/console`)} />
         <Row
           icon={<Ic.Rescue />}
           title="Rescue mode"
@@ -148,8 +145,6 @@ export default function Manage({
           trailing={<Sw on={detail.rescue} label="Rescue mode" disabled={frozen} onToggle={askRescue} />}
         />
         <Row icon={<Ic.Key />} title="Reset root password" sub="Needs qemu-guest-agent" chevron onClick={askPassword} disabled={frozen} />
-        <Row icon={<Ic.Disc />} title="Mount ISO" sub="Boot an installer image" right={detail.iso ? 'Mounted' : 'None'} chevron onClick={() => setDialog('iso')} disabled={frozen} />
-        <Row icon={<Ic.Globe />} title="Reverse DNS" sub="PTR records" right={`${rdnsSet} set`} chevron onClick={() => navigate(`/servers/${detail.id}/network`)} />
       </Group>
 
       <Group title="Data">

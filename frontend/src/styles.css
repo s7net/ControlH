@@ -327,8 +327,9 @@ button,.btn,.chip,.tab,.sw,.tile,.bkc,[style*="crosshair"]{user-select:none;-web
 .menu-move:hover{color:var(--fg)}
 @media (min-width:1100px){
   .menu-move{display:inline-flex}
-  [data-menu="top"] .menu-move{position:sticky;right:0;margin-left:auto;padding:0 4px 0 12px;background:var(--bg)}
-  [data-menu="side"] .menu-move{margin-top:12px}
+  [data-menu="top"] .menu-move{position:sticky;right:-40px;margin:0 -40px 0 auto;padding:0 36px 0 14px;background:var(--bg)}
+  [data-menu="side"] .menu-move{margin-top:14px}
+  [data-menu="side"] .tab-gap{margin-top:14px}
 }
 :root{--side:200px}
 @media (max-width:1279px){:root{--side:184px}[data-menu="side"] .project-nav{padding:16px 8px}}

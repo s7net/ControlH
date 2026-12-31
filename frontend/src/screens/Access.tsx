@@ -56,7 +56,7 @@ export default function AccessPage() {
         <ProfileTabs />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <h1 className="d" style={{ margin: 0 }}>Admins</h1>
-          {owner && <button type="button" className="btn btn-sm" onClick={() => editUser()}><Ic.Plus />Add admin</button>}
+          {owner && <button type="button" className="btn btn-pri" onClick={() => editUser()}><Ic.Plus />Add admin</button>}
         </div>
         <p className="t2" style={{ margin: '6px 0 0' }}>People who can sign in with limited access.</p>
         {me.error && <div style={{ marginTop: 20 }}><ErrorPanel error={me.error} onRetry={() => me.reload()} /></div>}

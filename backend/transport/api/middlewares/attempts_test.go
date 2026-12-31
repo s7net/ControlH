@@ -36,3 +36,22 @@ func TestAttemptsCountsFailuresOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestEdge(t *testing.T) {
+	for _, c := range []struct {
+		peer, forwarded string
+		here            bool
+		want            string
+	}{
+		{"203.0.113.5", "", false, "203.0.113.5"},
+		{"203.0.113.5", "173.245.48.9", false, "203.0.113.5"}, // a made-up header
+		{"198.51.100.1", "", true, "::1"},                     // this machine
+		{"127.0.0.1", "8.8.8.8", true, "8.8.8.8"},             // a reverse proxy on this machine
+		{"198.51.100.1", "8.8.8.8, 173.245.48.9", true, "173.245.48.9"},
+		{"172.17.0.2", "8.8.8.8", false, "8.8.8.8"}, // one in a container
+	} {
+		if got := edge(c.peer, c.forwarded, c.here).String(); got != c.want {
+			t.Errorf("%+v: got %s", c, got)
+		}
+	}
+}

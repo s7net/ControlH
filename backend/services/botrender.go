@@ -2,15 +2,15 @@ package services
 
 import (
 	"context"
-	"fmt"
 	"html"
 	"slices"
 	"strings"
 )
 
-// How a screen looks in each messenger. Telegram draws headings, tables and
-// folding parts ("rich messages"); Bale, and Telegram if it refuses one, gets
-// the same content as lines of text.
+// How a screen looks in each messenger. Telegram draws headings and folding
+// parts ("rich messages"); Bale, and Telegram if it refuses one, gets the same
+// content as lines of text. No tables: Telegram orders their columns from left
+// to right even in a Persian message.
 
 // Bold and copyable parts are marked with control characters until then.
 func bold(s string) string { return "\x01" + s + "\x02" }
@@ -33,41 +33,16 @@ func render(kind, text string) string {
 
 // block is one part of a screen, made with the functions below.
 type block struct {
-	tag  string // h3, p, footer, facts, table, details
-	text string
-	rows [][]string
+	tag         string // h3, p, footer, details
+	title, text string
 }
 
 func head(text string) block { return block{tag: "h3", text: text} }
 func para(text string) block { return block{tag: "p", text: text} }
 func hint(text string) block { return block{tag: "footer", text: text} }
 
-// facts is a table of names and values.
-func facts(rows ...[]string) block { return block{tag: "facts", rows: rows} }
-
-// more is facts that stay folded until someone opens them.
-func more(title string, rows ...[]string) block { return block{tag: "details", text: title, rows: rows} }
-
-// table has its column names in the first row.
-func table(rows ...[]string) block { return block{tag: "table", rows: rows} }
-
-func richTable(rows [][]string, header bool) string {
-	var b strings.Builder
-	b.WriteString("<table striped compact>")
-	for i, row := range rows {
-		b.WriteString("<tr>")
-		for _, cell := range row {
-			tag := "td"
-			if header && i == 0 {
-				tag = "th"
-			}
-			fmt.Fprintf(&b, "<%s align=\"right\">%s</%s>", tag, richText(cell), tag)
-		}
-		b.WriteString("</tr>")
-	}
-	b.WriteString("</table>")
-	return b.String()
-}
+// more stays folded until someone opens it.
+func more(title, text string) block { return block{tag: "details", title: title, text: text} }
 
 func richText(s string) string {
 	return strings.ReplaceAll(telegramMarks.Replace(html.EscapeString(s)), "\n", "<br>")
@@ -77,14 +52,11 @@ func richText(s string) string {
 func (s screen) rich() string {
 	var b strings.Builder
 	for _, part := range s.doc {
-		switch part.tag {
-		case "facts", "table":
-			b.WriteString(richTable(part.rows, part.tag == "table"))
-		case "details":
-			b.WriteString("<details><summary>" + richText(part.text) + "</summary>" + richTable(part.rows, false) + "</details>")
-		default:
-			b.WriteString("<" + part.tag + ">" + richText(part.text) + "</" + part.tag + ">")
+		if part.tag == "details" {
+			b.WriteString("<details><summary>" + richText(part.title) + "</summary><p>" + richText(part.text) + "</p></details>")
+			continue
 		}
+		b.WriteString("<" + part.tag + ">" + richText(part.text) + "</" + part.tag + ">")
 	}
 	return b.String()
 }
@@ -96,23 +68,10 @@ func (s screen) plain() string {
 	}
 	var parts []string
 	for _, part := range s.doc {
-		var lines []string
-		switch part.tag {
-		case "h3":
-			lines = []string{bold(part.text)}
-		case "facts", "details":
-			for _, row := range part.rows {
-				lines = append(lines, row[0]+": "+row[1])
-			}
-		case "table":
-			for _, row := range part.rows[1:] {
-				cells := slices.DeleteFunc(slices.Clone(row[1:]), func(c string) bool { return c == "" })
-				lines = append(lines, strings.Join(append([]string{bold(strings.Trim(row[0], "\x01\x02"))}, cells...), "  "))
-			}
-		default:
-			lines = []string{part.text}
+		if part.tag == "h3" {
+			part.text = bold(part.text)
 		}
-		parts = append(parts, strings.Join(lines, "\n"))
+		parts = append(parts, part.text)
 	}
 	return strings.Join(parts, "\n\n")
 }
@@ -143,8 +102,10 @@ type screen struct {
 	text   string  // a short message, or
 	doc    []block // a laid out one
 	keys   [][]button
-	menu   bool    // brings the buttons under the text field
-	follow *follow // a running action whose end belongs in this message
+	menu   bool     // brings the buttons under the text field
+	follow *follow  // a running action whose end belongs in this message
+	ask    *waiting // the next message is the answer to this
+	secret *screen  // a second message, with a password
 }
 
 // The buttons under the text field send their label as a message.

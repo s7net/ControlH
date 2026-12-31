@@ -1,6 +1,7 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log"
@@ -92,7 +93,7 @@ func mayPress(who Identity, data string) bool {
 		return false
 	case p[0] == "i":
 		return who.Owner
-	case p[0] == "a", p[0] == "y":
+	case p[0] == "a", p[0] == "y", p[0] == "m", p[0] == "w":
 		return !who.ReadOnly
 	}
 	return true
@@ -121,6 +122,7 @@ func handleUpdate(bot context.Context, kind, token string, u botUpdate) {
 		}
 		var who Identity
 		answer := func(s screen) {
+			swapWait(kind, m.Chat.ID, s.ask)
 			if err := sendBot(ctx, kind, token, m.Chat.ID, s.forUser(who)); err != nil {
 				log.Printf("[bot] %s: %v", kind, err)
 			}
@@ -144,6 +146,7 @@ func handleUpdate(bot context.Context, kind, token string, u botUpdate) {
 		}
 		turn(kind, m.Chat.ID, 1)
 		text := strings.TrimSpace(m.Text)
+		question, asked := swapWait(kind, m.Chat.ID, nil)
 		if text == "/start" { // for those who linked before there was a menu, or lost it
 			answer(screen{text: "سلام " + who.Username + " 👋", menu: true})
 		}
@@ -155,6 +158,15 @@ func handleUpdate(bot context.Context, kind, token string, u botUpdate) {
 			answer(invoicesScreen(who, ""))
 		case text == "", text == menuHome, strings.HasPrefix(text, "/"):
 			answer(homeScreen(ctx, who))
+		case asked:
+			s := typedScreen(ctx, who, question, text, time.Now())
+			answer(s)
+			if s.secret != nil {
+				answer(*s.secret)
+			}
+			if s.follow != nil { // no turn is -1: the end is always a new message
+				go followAction(bot, kind, token, m.Chat.ID, 0, s.follow, -1, who)
+			}
 		default:
 			answer(searchScreen(ctx, who, text))
 		}
@@ -172,8 +184,20 @@ func handleUpdate(bot context.Context, kind, token string, u botUpdate) {
 	now := turn(kind, q.From.ID, 1)
 	// stops the button's spinner; old Bale apps do not know it
 	_ = callBot(ctx, kind, token, "answerCallbackQuery", map[string]any{"callback_query_id": q.ID}, nil)
+	if q.Data == "x" {
+		if err := callBot(ctx, kind, token, "deleteMessage", map[string]any{"chat_id": q.From.ID, "message_id": q.Message.ID}, nil); err != nil {
+			log.Printf("[bot] %s: %v", kind, err)
+		}
+		return
+	}
 	s := press(ctx, who, q.Data, time.Now()).forUser(who)
+	swapWait(kind, q.From.ID, s.ask)
 	editBot(ctx, kind, token, q.From.ID, q.Message.ID, s)
+	if s.secret != nil {
+		if err := sendBot(ctx, kind, token, q.From.ID, *s.secret); err != nil {
+			log.Printf("[bot] %s: %v", kind, err)
+		}
+	}
 	if s.follow != nil {
 		go followAction(bot, kind, token, q.From.ID, q.Message.ID, s.follow, now, who)
 	}
@@ -193,11 +217,18 @@ func chatName(u botUser) string {
 //	s:PROJECT[:PAGE]          its servers, * = of all projects
 //	v:PROJECT:ID              one server
 //	i:PROJECT:DATE            the invoice of that day is paid
-//	a:PROJECT:ID:ACTION       ask, or do what needs no question
-//	y:PROJECT:ID:ACTION:UNIX  yes, asked at UNIX
+//	u:PROJECT:ID[:RANGE]      what it used
+//	l:PROJECT:ID              its last actions
+//	m:PROJECT:ID              manage it
+//	w:PROJECT:ID:WHAT[:ARG]   a choice, or a question answered by typing
+//	a:PROJECT:ID:ACTION[:ARG] ask, or do what needs no question
+//	y:PROJECT:ID:ACTION:UNIX[:ARG]  yes, asked at UNIX
+//	x                         delete this message
+var noAccess = screen{text: "🔒 حساب شما به این کار یا این پروژه دسترسی ندارد.", keys: [][]button{{btn("خانه", "h")}}}
+
 func press(ctx context.Context, who Identity, data string, now time.Time) screen {
 	if !mayPress(who, data) {
-		return screen{text: "🔒 حساب شما به این کار یا این پروژه دسترسی ندارد.", keys: [][]button{{btn("خانه", "h")}}}
+		return noAccess
 	}
 	p := strings.Split(data, ":")
 	switch {
@@ -223,29 +254,47 @@ func press(ctx context.Context, who Identity, data string, now time.Time) screen
 	if err != nil {
 		return homeScreen(ctx, who)
 	}
-	switch {
-	case p[0] == "v":
+	part := func(i int) string {
+		if i < len(p) {
+			return p[i]
+		}
+		return ""
+	}
+	switch p[0] {
+	case "v":
 		return serverScreen(ctx, p[1], id, "")
-	case p[0] == "a" && len(p) == 4, p[0] == "y" && len(p) == 5:
-		act, ok := botActions[p[3]]
-		if !ok {
+	case "u":
+		return usageScreen(ctx, p[1], id, part(3))
+	case "l":
+		return historyScreen(ctx, p[1], id)
+	case "m":
+		return manageScreen(ctx, p[1], id)
+	case "w":
+		return wantScreen(ctx, p[1], id, part(3), part(4), now)
+	case "a", "y":
+		act, ok := botActions[part(3)]
+		arg := part(4)
+		if p[0] == "y" {
+			arg = part(5)
+		}
+		if !ok || act.typed || (p[3] == "rescale") != (arg != "") {
 			break
 		}
 		if p[0] == "a" && act.warn != "" {
-			return askScreen(ctx, p[1], id, p[3], now)
+			return askScreen(ctx, p[1], id, p[3], arg, now)
 		}
 		if p[0] == "y" {
-			asked, err := strconv.ParseInt(p[4], 10, 64)
+			asked, err := strconv.ParseInt(part(4), 10, 64)
 			if age := now.Sub(time.Unix(asked, 0)); err != nil || age < -confirmTTL || age > confirmTTL {
 				return serverScreen(ctx, p[1], id, "⌛️ این تأیید قدیمی شده بود و کاری انجام نشد.")
 			}
 		}
-		return doAction(ctx, p[1], id, p[3], now)
+		return doAction(ctx, p[1], id, p[3], arg, now)
 	}
 	return homeScreen(ctx, who)
 }
 
-func doAction(ctx context.Context, project string, id int64, name string, now time.Time) screen {
+func doAction(ctx context.Context, project string, id int64, name, arg string, now time.Time) screen {
 	accID, c, err := clientFor(project)
 	if err != nil {
 		return errorScreen(err, "h")
@@ -255,14 +304,34 @@ func doAction(ctx context.Context, project string, id int64, name string, now ti
 		return errorScreen(err, "s:"+accID)
 	}
 	var payload map[string]any
-	if name == "create_image" {
+	switch name {
+	case "create_image":
 		payload = map[string]any{"type": "snapshot", "description": "ControlH bot " + now.UTC().Format("2006-01-02 15:04")}
+	case "lock_on", "lock_off":
+		payload = map[string]any{"delete": name == "lock_on", "rebuild": name == "lock_on"}
+	case "rescue_on":
+		payload = map[string]any{"type": "linux64"}
+	case "rebuild":
+		payload = map[string]any{"image": arg}
 	}
-	res, err := ServerAction(ctx, accID, id, name, payload)
+	res := &ActionResult{}
+	switch name {
+	case "delete":
+		res.Action, err = ServerDelete(ctx, accID, id)
+	case "rescale":
+		_, err = Rescale(ctx, accID, id, arg, false)
+	default:
+		res, err = ServerAction(ctx, accID, id, cmp.Or(botActions[name].api, name), payload)
+	}
 	if err != nil {
 		return serverScreen(ctx, accID, id, "⚠️ "+botActions[name].title+" انجام نشد: "+err.Error())
 	}
-	return progressScreen(&follow{accID, name, srv.Name, id, res.Action.ID}, res.Action.Progress)
+	s := progressScreen(&follow{accID, name, srv.Name, id, res.Action.ID}, res.Action.Progress)
+	if res.RootPassword != "" {
+		secret := passwordScreen(srv.Name, res.RootPassword)
+		s.secret = &secret
+	}
+	return s
 }
 
 // followAction keeps the message current until the action is over. Someone who
@@ -281,7 +350,7 @@ func followAction(ctx context.Context, kind, token string, chat, message int64, 
 			return
 		case <-time.After(pause):
 		}
-		a, err := Action(ctx, f.project, f.actionID)
+		a, err := followed(ctx, f)
 		switch {
 		case err != nil:
 			if failures++; failures > 5 {
@@ -292,7 +361,7 @@ func followAction(ctx context.Context, kind, token string, chat, message int64, 
 		case a.Status == "success":
 			result = "✅ " + act.done
 			if f.name == "shutdown" && !turnedOff(ctx, f) {
-				result = "⚠️ درخواست خاموش شدن رسید، ولی سرور هنوز روشن است. اگر خاموش نشد، قطع برق را بزنید."
+				result = "⚠️ درخواست خاموش شدن رسید، ولی سرور هنوز روشن است. اگر خاموش نشد، از بخش مدیریت قطع برق را بزنید."
 			}
 		case time.Since(began) > time.Hour:
 			result = "⏳ " + act.title + " هنوز تمام نشده است. بعداً دوباره نگاه کنید."
@@ -306,6 +375,9 @@ func followAction(ctx context.Context, kind, token string, chat, message int64, 
 		return
 	}
 	s := screen{text: bold(f.server) + "\n" + result, keys: [][]button{{btn("مشاهده‌ی سرور", fmt.Sprintf("v:%s:%d", f.project, f.serverID))}}}
+	if f.name == "delete" {
+		s.keys = [][]button{{btn("بازگشت به "+projectName(f.project), "s:"+f.project)}}
+	}
 	if err := sendBot(ctx, kind, token, chat, s); err != nil {
 		log.Printf("[bot] %s: %v", kind, err)
 	}

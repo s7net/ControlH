@@ -38,8 +38,9 @@ and runs it.
   until its Hetzner invoice. Tick it when it is paid; until then the panel and the bot
   remind you now and then.
 - **Telegram and Bale bots:** get an alert when a server turns off, is running out of
-  traffic or has an invoice coming, and turn servers on and off, reboot them and take
-  snapshots from the chat. The owner adds the bots under Settings → Bots; then every admin
+  traffic or has an invoice coming, and manage servers from the chat: power, snapshots,
+  backups, usage, rescue mode, root password, name, reverse DNS, size, reinstall and
+  delete. Reinstalling and deleting ask you to type the server's name. The owner adds the bots under Settings → Bots; then every admin
   links their own chat there, with a 5-minute link or their numeric ID, and gets the same
   access as in the panel. Telegram goes through
   `PROXY_URL` when it is set; Bale is always reached directly. The bots speak Persian.

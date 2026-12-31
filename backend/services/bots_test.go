@@ -64,11 +64,24 @@ func TestBotLinksAndManages(t *testing.T) {
 	defer bot.Close()
 	cloud := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == http.MethodPost:
+		case r.Method == http.MethodGet && r.URL.Path == "/servers/7/actions":
+			fmt.Fprint(w, `{"actions":[{"id":1,"command":"reboot_server","status":"success","started":"2026-12-01T00:00:00Z"}],"meta":{}}`)
+		case r.Method == http.MethodPost && r.URL.Path == "/servers/8/actions/reset_password":
+			fmt.Fprint(w, `{"action":{"id":1,"status":"running"},"root_password":"s3cret"}`)
+		case r.Method == http.MethodPut:
 			mu.Lock()
-			did = append(did, r.URL.Path)
+			did = append(did, "rename")
+			mu.Unlock()
+			fmt.Fprintf(w, `{"server":%s}`, web)
+		case r.Method != http.MethodGet:
+			mu.Lock()
+			did = append(did, strings.TrimPrefix(r.Method+" ", "POST ")+r.URL.Path)
 			mu.Unlock()
 			fmt.Fprint(w, `{"action":{"id":1,"status":"running"}}`)
+		case r.URL.Path == "/images":
+			fmt.Fprint(w, `{"images":[{"id":5,"type":"system","status":"available","description":"Ubuntu 24.04"},{"id":6,"type":"snapshot","status":"available","description":"before update"}],"meta":{}}`)
+		case r.URL.Path == "/server_types":
+			fmt.Fprint(w, `{"server_types":[{"id":1,"name":"cx32","cores":4,"memory":8,"disk":80,"locations":[{"name":"fsn1","available":true}],"prices":[{"location":"fsn1","price_monthly":{"net":"9.50","gross":"9.50"}}]}],"meta":{}}`)
 		case r.URL.Path == "/servers":
 			fmt.Fprintf(w, `{"servers":[%s,{"id":8,"name":"shop-db","status":"off","server_type":{"name":"cx32","cores":4,"memory":8}}],"meta":{"pagination":{"page":1,"next_page":null}}}`, web)
 		case r.URL.Path == "/servers/8":
@@ -82,7 +95,7 @@ func TestBotLinksAndManages(t *testing.T) {
 		case r.URL.Path == "/pricing":
 			fmt.Fprint(w, `{"pricing":{"currency":"EUR","server_types":[{"name":"cx22","prices":[{"location":"fsn1","price_monthly":{"net":"4.50","gross":"4.50"}}]}]}}`)
 		default:
-			fmt.Fprint(w, `{}`)
+			fmt.Fprint(w, `{"meta":{},"locations":[],"ssh_keys":[],"isos":[],"datacenters":[]}`)
 		}
 	}))
 	defer cloud.Close()
@@ -171,7 +184,7 @@ func TestBotLinksAndManages(t *testing.T) {
 	if !heard("✅ ریبوت شد") {
 		t.Fatal("the end of the action was not reported", said)
 	}
-	for _, c := range []struct{ text, want string }{{"/start", "€"}, {"203.0.113", "Falkenstein"}, {"shop", "نتیجه"}, {"nothing", "پیدا نشد"}, {"/invoices", "فاکتور"}, {"/servers", "همه"}} {
+	for _, c := range []struct{ text, want string }{{"/start", "یورو"}, {"203.0.113", "Falkenstein"}, {"shop", "نتیجه"}, {"nothing", "پیدا نشد"}, {"/invoices", "فاکتور"}, {"/servers", "همه"}} {
 		mu.Lock()
 		said = nil
 		mu.Unlock()
@@ -181,6 +194,54 @@ func TestBotLinksAndManages(t *testing.T) {
 	}
 	if n := len(fmt.Sprintf("y:%s:%d:create_image:%d", acc, int64(1e12), time.Now().Unix())); n > 64 {
 		t.Fatal("button data is too long:", n)
+	}
+
+	// deleting takes the server's exact name, typed right after the question
+	count := func() int { mu.Lock(); defer mu.Unlock(); return len(did) }
+	before := count()
+	send(5, "private", "callback_query", fmt.Sprintf("y:%s:7:delete:%d", acc, time.Now().Unix()))
+	send(5, "private", "message", "shop-web")
+	send(5, "private", "callback_query", "w:"+acc+":7:delete")
+	send(5, "private", "message", "shop-we")
+	send(5, "private", "message", "shop-web")
+	send(5, "private", "callback_query", "w:"+acc+":7:delete")
+	send(5, "private", "callback_query", "h")
+	send(5, "private", "message", "shop-web")
+	if count() != before {
+		t.Fatal("deleted without the name:", did)
+	}
+	send(5, "private", "callback_query", "w:"+acc+":7:delete")
+	send(5, "private", "message", "shop-web")
+	if count() != before+1 || did[before] != "DELETE /servers/7" || !heard("حذف شد") {
+		t.Fatal(did)
+	}
+	send(5, "private", "callback_query", "w:"+acc+":7:rebuild:6")
+	send(5, "private", "message", "shop-web")
+	send(5, "private", "callback_query", "w:"+acc+":7:rename")
+	send(5, "private", "message", "web-2")
+	if got := fmt.Sprint(did[before+1:]); got != "[/servers/7/actions/rebuild rename]" {
+		t.Fatal(got)
+	}
+	send(5, "private", "callback_query", fmt.Sprintf("y:%s:8:password:%d", acc, time.Now().Unix()))
+	if !heard("s3cret") {
+		t.Fatal("the new password was not shown", said)
+	}
+	for _, s := range []screen{
+		manageScreen(ctx, acc, 7), usageScreen(ctx, acc, 7, "24H"), historyScreen(ctx, acc, 7),
+		wantScreen(ctx, acc, 7, "rescale", "", time.Now()), wantScreen(ctx, acc, 7, "rebuild", "", time.Now()),
+		wantScreen(ctx, acc, 7, "delete", "", time.Now()), wantScreen(ctx, acc, 7, "rdns", "", time.Now()), askScreen(ctx, acc, 7, "rescale", "cx32", time.Now()),
+	} {
+		checkRich(t, s)
+		if strings.Contains(s.plain(), "انجام نشد") {
+			t.Error(s.plain())
+		}
+		for _, row := range s.keys {
+			for _, b := range row {
+				if len(b.Data) > 64 {
+					t.Error("button data is too long:", b.Data)
+				}
+			}
+		}
 	}
 
 	send(5, "private", "callback_query", "i:"+acc+":2026-12-19")
@@ -216,7 +277,7 @@ func TestBotLinksAndManages(t *testing.T) {
 		send(9, "private", "callback_query", data)
 		return strings.Join(said, "\n")
 	}
-	for _, data := range []string{"s:" + acc, "v:" + acc + ":7", "i:" + acc + ":2027-12-19", yes(time.Now())} {
+	for _, data := range []string{"s:" + acc, "v:" + acc + ":7", "i:" + acc + ":2027-12-19", "m:" + acc + ":7", yes(time.Now())} {
 		if got := last(data); !strings.Contains(got, "دسترسی ندارد") {
 			t.Errorf("%s: %q", data, got)
 		}
@@ -231,13 +292,17 @@ func TestBotLinksAndManages(t *testing.T) {
 	if got := last("v:" + acc + ":7"); !strings.Contains(got, "Falkenstein") {
 		t.Error(got)
 	}
-	if got := last(yes(time.Now())); !strings.Contains(got, "دسترسی ندارد") || len(did) != 1 {
+	total := count()
+	if got := last("w:" + acc + ":7:delete"); !strings.Contains(got, "دسترسی ندارد") {
+		t.Error("a read-only admin may delete", got)
+	}
+	if got := last(yes(time.Now())); !strings.Contains(got, "دسترسی ندارد") || count() != total {
 		t.Error("a read-only admin rebooted", got, did)
 	}
 	sara, _ = identityOf(sara.ID)
 	for _, row := range serverScreen(ctx, acc, 7, "").forUser(sara).keys {
 		for _, b := range row {
-			if strings.HasPrefix(b.Data, "a:") {
+			if strings.HasPrefix(b.Data, "a:") || strings.HasPrefix(b.Data, "m:") {
 				t.Error("shows", b.Text)
 			}
 		}
@@ -252,7 +317,7 @@ func TestBotLinksAndManages(t *testing.T) {
 	}
 	for _, s := range []screen{
 		homeScreen(ctx, owner), serversScreen(ctx, owner, "*", 0), serverScreen(ctx, acc, 7, "✅ ریبوت شد"), serverScreen(ctx, acc, 8, ""),
-		askScreen(ctx, acc, 7, "poweroff", time.Now()), progressScreen(&follow{acc, "reboot", "shop-web", 7, 1}, 40), invoicesScreen(owner, ""),
+		askScreen(ctx, acc, 7, "poweroff", "", time.Now()), progressScreen(&follow{acc, "reboot", "shop-web", 7, 1}, 40), invoicesScreen(owner, ""),
 	} {
 		checkRich(t, s)
 	}
@@ -286,7 +351,7 @@ func TestBotLinksAndManages(t *testing.T) {
 func checkRich(t *testing.T, s screen) {
 	t.Helper()
 	t.Logf("RICH %s", mustJSON(map[string]any{"html": s.rich(), "keys": s.keys, "plain": render("bale", s.plain())}))
-	d := xml.NewDecoder(strings.NewReader("<x>" + strings.NewReplacer("<br>", "", " striped compact", "").Replace(s.rich()) + "</x>"))
+	d := xml.NewDecoder(strings.NewReader("<x>" + strings.NewReplacer("<br>", "").Replace(s.rich()) + "</x>"))
 	for {
 		token, err := d.Token()
 		if err == io.EOF {
@@ -295,7 +360,7 @@ func checkRich(t *testing.T, s screen) {
 		if err != nil {
 			t.Fatal(err, s.rich())
 		}
-		if tag, ok := token.(xml.StartElement); ok && !slices.Contains([]string{"x", "h3", "p", "b", "code", "table", "tr", "th", "td", "details", "summary", "footer"}, tag.Name.Local) {
+		if tag, ok := token.(xml.StartElement); ok && !slices.Contains([]string{"x", "h3", "p", "b", "code", "details", "summary", "footer"}, tag.Name.Local) {
 			t.Fatal("tag", tag.Name.Local)
 		}
 	}

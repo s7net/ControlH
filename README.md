@@ -144,6 +144,7 @@ shows the command that does the same thing:
 | `ctld allow` | Choose who can reach the panel and edit the IP ranges |
 | `ctld allow edit` | Change the IP ranges in use |
 | `ctld allow-all` | Let every IP address reach the panel again |
+| `ctld cache redis` or `memory` | Choose where the panel keeps Hetzner's answers |
 | `ctld dir` | Print the panel's folder |
 | `ctld script-update` | Update only the `ctld` command, not the panel |
 | `ctld uninstall` | Delete the panel, its data and the `ctld` command |
@@ -153,6 +154,14 @@ Run them as root or with `sudo`. The branch is `master` unless you name one. In
 scripts, add `-y` to skip questions.
 
 `ctld update` goes back to the previous build if the new one does not start.
+Panels installed before live in `/opt/erfjab/hector`; the update moves them to `/opt/controlh`.
+
+## Cache
+
+The panel keeps Hetzner's answers for a short time, so pages open quickly. `ctld` runs a
+small Redis for this. It has no network port, only a socket that root can open, uses at most
+64 MB and writes nothing to disk. Without Redis the panel uses its own memory.
+**Settings → Cache** shows what is stored and clears it.
 
 ## Move from Hector
 

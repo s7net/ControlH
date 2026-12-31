@@ -150,7 +150,7 @@ type pricingIndex struct {
 	floatingIPFallback float64
 }
 
-var pricingCache = newTTLCache[*pricingIndex]()
+var pricingCache = newTTLCache[*pricingIndex]("")
 
 const pricingTTL = 10 * time.Minute
 

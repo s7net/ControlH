@@ -8,7 +8,7 @@ import (
 	"hector/backend/types"
 )
 
-var catalogCache = newTTLCache[*types.Catalog]()
+var catalogCache = newTTLCache[*types.Catalog]("catalog")
 
 const catalogTTL = 10 * time.Minute
 

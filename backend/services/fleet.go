@@ -20,7 +20,13 @@ var priceChange2026 = time.Date(2026, 6, 15, 6, 0, 0, 0, time.UTC)
 // that bypasses it.
 const fleetTTL = 25 * time.Second
 
-var fleetCache = newTTLCache[*types.Fleet]()
+var fleetCache = newTTLCache[*types.Fleet]("fleet")
+
+// LastFleet is the newest known list without asking Hetzner, nil if there is none.
+func LastFleet(accountID string) *types.Fleet {
+	fleet, _ := fleetCache.last(accountID)
+	return fleet
+}
 
 // Fleet assembles the servers list with the data every card needs: specs,
 // location, image, price, traffic, current CPU series and the in-flight

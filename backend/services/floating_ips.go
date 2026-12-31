@@ -12,7 +12,7 @@ import (
 
 const floatingIPTTL = 20 * time.Second
 
-var floatingIPCache = newTTLCache[*types.FloatingIPsView]()
+var floatingIPCache = newTTLCache[*types.FloatingIPsView]("floating-ips")
 
 var allowedFloatingIPActions = map[string]bool{
 	"assign":            true,

@@ -29,6 +29,10 @@ type Config struct {
 	// Optional API base override (development against a local mock).
 	CloudAPIURL string
 
+	// Unix socket of the Redis that keeps Hetzner's answers. Empty or "off"
+	// keeps them in memory.
+	RedisSocket string
+
 	// Optional admin login from .env; overrides the account created through
 	// the one-time setup link (data/admin.json).
 	AdminUsername string
@@ -50,6 +54,7 @@ func Load() {
 		AccountsFile:  getEnv("ACCOUNTS_FILE", "data/accounts.json"),
 		Proxy:         firstEnv("PROXY_URL", "SOCKS_PROXY"),
 		CloudAPIURL:   os.Getenv("HCLOUD_API_URL"),
+		RedisSocket:   os.Getenv("REDIS_SOCKET"),
 		AdminUsername: getEnv("ADMIN_USERNAME", "admin"),
 		AdminPassword: os.Getenv("ADMIN_PASSWORD"),
 		JwtSecret:     os.Getenv("JWT_SECRET"),

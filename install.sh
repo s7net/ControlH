@@ -9,7 +9,10 @@ COMMAND="ctld"
 SCRIPT_NAME="hector"
 # Branch used when a command names none. Override for testing: CTLD_BRANCH=dev
 DEFAULT_BRANCH="${CTLD_BRANCH:-master}"
-INSTALL_BASE_DIR="/opt/erfjab/${SCRIPT_NAME}"
+INSTALL_BASE_DIR="/opt/controlh"
+# Where panels were before; `ctld update` moves them.
+OLD_BASE_DIR="/opt/erfjab/${SCRIPT_NAME}"
+[[ ! -e "$INSTALL_BASE_DIR" && -d "$OLD_BASE_DIR" ]] && INSTALL_BASE_DIR="$OLD_BASE_DIR"
 SERVICE_DIR="/etc/systemd/system"
 SCRIPT_PATH="/usr/local/bin/${COMMAND}"
 OLD_SCRIPT_PATH="${SCRIPT_PATH%/*}/hector" # the command's name before ctld
@@ -116,7 +119,7 @@ setup_pending() { [[ -s "$(instance_dir "$1")/data/setup-token" ]]; }
 
 instances() {
     local dir
-    for dir in "$INSTALL_BASE_DIR"/*/; do
+    for dir in "${1:-$INSTALL_BASE_DIR}"/*/; do
         [[ -d "$dir" ]] && basename "$dir"
     done
 }
@@ -270,6 +273,115 @@ start_healthy() {
     return 1
 }
 
+# Moves every panel from the old folder to the new one.
+move_folder() {
+    local to="/opt/controlh" name running=() moved=1
+    [[ "$INSTALL_BASE_DIR" == "$OLD_BASE_DIR" && ! -L "$OLD_BASE_DIR" ]] || return 0
+    while IFS= read -r name; do
+        is_running "$name" && running+=("$name")
+    done < <(instances)
+    trap '' INT HUP # the panels are stopped meanwhile and must come back
+    for name in "${running[@]}"; do systemctl stop "$(service "$name")"; done
+    if step "Moving the panel to $to" mv -T "$OLD_BASE_DIR" "$to"; then
+        while IFS= read -r name; do
+            sed -i "s|$OLD_BASE_DIR/|$to/|g" "$SERVICE_DIR/$(service "$name").service" "$to/$name/.env"
+        done < <(instances "$to")
+        INSTALL_BASE_DIR="$to"
+        systemctl daemon-reload
+        rmdir "${OLD_BASE_DIR%/*}" 2>/dev/null
+    else
+        moved=""
+    fi
+    for name in "${running[@]}"; do
+        step "Starting the panel" start_healthy "$name" || warn "The panel did not start. Read more: $COMMAND logs"
+    done
+    trap - INT HUP
+    [[ -n "$moved" ]] || warn "The panel stays in $OLD_BASE_DIR"
+}
+
+### Cache
+# A Redis of its own per panel, reachable only through a socket that root can
+# open. It keeps nothing on disk.
+cache_service() { echo "$(service "$1")_redis"; }
+cache_socket() { echo "/run/$(cache_service "$1")/redis.sock"; }
+cache_on() { [[ "$(env_value "$1" REDIS_SOCKET)" == /* ]]; }
+
+set_env() {
+    local env_file
+    env_file="$(instance_dir "$1")/.env"
+    sed -i "/^[[:space:]]*$2[[:space:]]*=/d; \$a\\" "$env_file" && echo "$2=$3" >> "$env_file"
+}
+
+install_redis() {
+    command -v redis-server > /dev/null && return
+    apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y redis-server || return 1
+    systemctl disable --now redis-server # the package's own, on a TCP port
+    command -v redis-server > /dev/null
+}
+
+start_cache() {
+    local unit _
+    unit=$(cache_service "$1")
+    cat > "$SERVICE_DIR/$unit.service" <<EOF
+[Unit]
+Description=Redis cache of ControlH ($1)
+Before=$(service "$1").service
+
+[Service]
+ExecStart=$(command -v redis-server) --port 0 --unixsocket $(cache_socket "$1") --unixsocketperm 700 --save "" --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru
+DynamicUser=yes
+RuntimeDirectory=$unit
+RuntimeDirectoryMode=0700
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+    systemctl daemon-reload && systemctl enable "$unit" && systemctl restart "$unit" || return 1
+    for _ in {1..50}; do
+        [[ -S "$(cache_socket "$1")" ]] && return
+        sleep 0.1
+    done
+    journalctl -u "$unit" -n 8 --no-pager
+    return 1
+}
+
+# The panel works without Redis, so a failure is only a warning.
+enable_cache() {
+    if step "Installing Redis" install_redis && step "Starting the cache" start_cache "$1"; then
+        set_env "$1" REDIS_SOCKET "$(cache_socket "$1")"
+        return
+    fi
+    warn "The panel keeps its cache in memory. Try again: $COMMAND cache redis"
+    return 1
+}
+
+remove_cache() {
+    local unit
+    unit="$(cache_service "${1:?}").service"
+    systemctl disable --now "$unit" > /dev/null 2>&1
+    rm -f "${SERVICE_DIR:?}/${unit:?}"
+}
+
+cmd_cache() {
+    local where="$1" now=memory
+    resolve_instance
+    cache_on "$NAME" && now=redis
+    if [[ -z "$where" ]]; then
+        pick "Where does the cache live? Now: $now" "redis|Redis|fast, survives a restart of the panel" "memory|The panel's memory|nothing else to run"
+        [[ -n "$PICKED" ]] || return 0
+        where="$PICKED"
+    fi
+    case "$where" in
+        redis) enable_cache "$NAME" || exit 1 ;;
+        memory) set_env "$NAME" REDIS_SOCKET off; remove_cache "$NAME" ;;
+        *) error "There is no choice '$where'" "Use redis or memory" ;;
+    esac
+    is_running "$NAME" && cmd_start
+    success "The cache is in: $where"
+}
+
 ### Commands
 cmd_install() {
     local name="$NEW_INSTANCE" branch="${1:-$DEFAULT_BRANCH}" dir
@@ -284,6 +396,7 @@ cmd_install() {
         error "Nothing was installed"
     fi
     step "Creating the service" create_service "$name" || error "The service could not be created"
+    enable_cache "$name"
     step "Starting the panel" start_healthy "$name" || error "The panel is installed but did not start" "Read more: $COMMAND logs"
     cmd_setup
 }
@@ -309,13 +422,20 @@ cmd_setup() {
 }
 
 cmd_update() {
-    local branch="${1:-$DEFAULT_BRANCH}" dir
+    local branch="${1:-$DEFAULT_BRANCH}" dir cached=""
     resolve_instance
+    # The new command does the rest, so one update brings everything. The
+    # subshell: the panel can be updated even if this fails.
+    if [[ -z "$CTLD_UPDATED" ]] && ( cmd_script_install "$branch" ); then
+        CTLD_UPDATED=1 exec "$SCRIPT_PATH" update "$NAME" "$branch"
+    fi
+    move_folder
     dir=$(instance_dir "$NAME")
-    ( cmd_script_install "$branch" ) # subshell: the panel can be updated even if this fails
     step "Downloading the latest $branch build" download_binary "$NAME" "$branch" || error "The panel was not changed"
+    [[ -n "$(env_value "$NAME" REDIS_SOCKET)" ]] || { enable_cache "$NAME" && cached=1; }
     if cmp -s "$dir/$SCRIPT_NAME.new" "$dir/$SCRIPT_NAME"; then
         rm -f "$dir/$SCRIPT_NAME.new"
+        [[ -n "$cached" ]] && is_running "$NAME" && cmd_start
         success "The panel already has the latest build"
         return
     fi
@@ -587,10 +707,12 @@ cmd_uninstall() {
     for name in "${all[@]}"; do
         systemctl disable --now "$(service "$name")" > /dev/null 2>&1
         is_running "$name" && error "The panel could not be stopped, it was not deleted" "$(instance_dir "$name")"
+        remove_cache "$name"
         rm -f "$SERVICE_DIR/$(service "$name").service"
         rm -rf "$(instance_dir "$name")" || error "Could not delete $(instance_dir "$name")"
     done
     systemctl daemon-reload
+    rmdir "$INSTALL_BASE_DIR" 2>/dev/null
     [[ -n "$NAME" ]] || rm -f "$SCRIPT_PATH" "$OLD_SCRIPT_PATH" || error "Could not delete $SCRIPT_PATH"
     success "Uninstalled"
 }
@@ -639,6 +761,7 @@ cmd_help() {
     allow-all                 let every IP address in again
 
   ${BOLD}Other${NC}
+    cache redis|memory        choose where Hetzner's answers are kept
     dir                       print the panel's folder
     script-update             update only this command
     uninstall                 delete the panel, its data and this command
@@ -708,6 +831,11 @@ menu() {
             entries+=("cmd_allow|Who can reach it: ${only:-everyone}|$COMMAND allow")
             [[ -n "$only" ]] && entries+=("cmd_allow edit|Edit the IP ranges|$COMMAND allow edit"
                 "cmd_allow_all|Let everyone in again|$COMMAND allow-all")
+            if cache_on "$NAME"; then
+                entries+=("cmd_cache|Cache: Redis|$COMMAND cache")
+            else
+                entries+=("cmd_cache|Cache: memory|$COMMAND cache")
+            fi
             entries+=("cmd_dir|Show the panel's folder|$COMMAND dir")
             [[ "$(instances | wc -l)" -gt 1 ]] && entries+=("switch|Choose another panel|")
             entries+=("cmd_uninstall|Uninstall|$COMMAND uninstall")
@@ -750,7 +878,7 @@ if valid_name "$1" && [[ -d "$(instance_dir "$1")" ]]; then
     shift
 fi
 case "$command" in
-    install|update|logs) max_args=1 ;;
+    install|update|logs|cache) max_args=1 ;;
     allow) max_args=2 ;;
     https|ssl) max_args=4 ;;
     *) max_args=0 ;;
@@ -778,6 +906,7 @@ case "$command" in
     allow)         cmd_allow "$@" ;;
     allow-all)     cmd_allow_all ;;
     https-off)     cmd_https_off ;;
+    cache)         cmd_cache "$1" ;;
     dir)           cmd_dir ;;
     uninstall|remove) cmd_uninstall ;;
     script-install|script-update) cmd_script_install ;;

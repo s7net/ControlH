@@ -37,7 +37,9 @@ jobs:
           npm run build
 
       - name: Test
-        run: go test ./...
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq redis-server # for the cache test
+          go test ./...
 
       - name: Cross-compile Go binaries
         run: |
@@ -68,6 +70,7 @@ jobs:
 
       - name: Smoke test ctld with HTTPS and CDN-only access
         run: |
+          sudo apt-get purge -y -qq redis-server redis-tools # ctld must install it
           dir=/opt/erfjab/hector/panel; plain=http://127.0.0.1:8799/api/health
           ctld() { sudo bash "$GITHUB_WORKSPACE/install.sh" "$@" < /dev/null; }
           through() { curl -s -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: $1" "$plain"; }
@@ -77,6 +80,19 @@ jobs:
           printf '[Service]\nWorkingDirectory=%s\nExecStart=%s/hector\nStandardOutput=append:%s/panel.log\nStandardError=append:%s/panel.log\n' $dir $dir $dir $dir | sudo tee /etc/systemd/system/hector_panel.service
           sudo systemctl daemon-reload
           ctld start
+          # what `ctld update` does with a panel in the old folder
+          sed '/^### Entry/,$d' install.sh > functions.sh
+          sudo bash -c '. ./functions.sh; NAME=panel; move_folder'
+          dir=/opt/controlh/panel
+          test "$(ctld dir)" = "$dir"; test -d "$dir/data"; test ! -e /opt/erfjab
+          curl -fsS "$plain"
+          ctld cache redis
+          grep -q '^REDIS_SOCKET=/run/' <(sudo cat "$dir/.env"); grep -q '^API_PORT=8799' <(sudo cat "$dir/.env")
+          test "$(sudo redis-cli -s /run/hector_panel_redis/redis.sock ping)" = PONG
+          refused bash -c 'ss -ltn | grep -q :6379'
+          ctld cache memory
+          sudo test ! -e /run/hector_panel_redis/redis.sock
+          ctld cache redis
           cd "$(mktemp -d)"
           openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=ci -addext subjectAltName=DNS:localhost -keyout key.pem -out cert.pem 2> /dev/null
           openssl genrsa -out other.pem 2048

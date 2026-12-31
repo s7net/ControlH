@@ -25,14 +25,11 @@ func TestCache(t *testing.T) {
 		if _, ok := c.get("old"); ok {
 			t.Fatal(store, "answered with an expired entry")
 		}
-		if v, ok := c.last("old"); !ok || v.Name != "db" {
-			t.Fatal(store, "forgot the last answer")
-		}
 		if s := Cache(); s.Store != store || s.Entries < 2 {
 			t.Fatalf("%+v", s)
 		}
 		c.del("a")
-		if _, ok := c.last("a"); ok {
+		if _, ok := c.get("a"); ok {
 			t.Fatal(store, "kept a deleted entry")
 		}
 	}
@@ -76,7 +73,7 @@ func TestCache(t *testing.T) {
 	if err := CacheClear(); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := c.last("old"); ok || Cache().Entries != 0 {
+	if Cache().Entries != 0 {
 		t.Fatal("clearing left entries")
 	}
 	if v, _ := redis.do("GET", "someone-else"); v != "x" {

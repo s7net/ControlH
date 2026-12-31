@@ -6,11 +6,8 @@ import (
 	"hector/backend/services"
 )
 
-// Fleet — GET /api/fleet?fresh=1, or ?last=1 for what is known without waiting
+// Fleet — GET /api/fleet?fresh=1
 func Fleet(c *fiber.Ctx) error {
-	if c.Query("last") == "1" {
-		return c.JSON(services.LastFleet(accountID(c)))
-	}
 	fresh := c.Query("fresh") == "1"
 	fleet, err := services.Fleet(c.Context(), accountID(c), fresh)
 	if err != nil {

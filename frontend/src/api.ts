@@ -334,9 +334,6 @@ export const API = {
   login: (username: string, password: string) =>
     api<{ token: string }>('POST', '/api/auth/login', { username, password }),
 
-  fleetOf: (account: string) => api<Fleet>('GET', '/api/fleet', undefined, account),
-  /** what the panel already knows, at once; null when that is nothing */
-  fleetLast: (account: string) => api<Fleet | null>('GET', '/api/fleet?last=1', undefined, account),
   fleet: (fresh = false) => api<Fleet>('GET', `/api/fleet${fresh ? '?fresh=1' : ''}`),
 
   catalog: () =>

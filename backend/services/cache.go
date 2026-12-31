@@ -15,9 +15,6 @@ import (
 // Redis may hold other keys, clearing touches only these.
 const cachePrefix = "controlh:"
 
-// lastKnown is how long an answer stays readable through last.
-const lastKnown = 24 * time.Hour
-
 type ttlCache[T any] struct {
 	name  string // "" = never in Redis
 	mu    sync.Mutex
@@ -70,17 +67,11 @@ func (c *ttlCache[T]) get(key string) (T, bool) {
 	return e.Val, true
 }
 
-// last returns the newest answer, also when it is too old for get.
-func (c *ttlCache[T]) last(key string) (T, bool) {
-	e, ok := c.entry(key)
-	return e.Val, ok
-}
-
 func (c *ttlCache[T]) set(key string, val T, ttl time.Duration) {
 	e := ttlEntry[T]{Val: val, Exp: time.Now().Add(ttl)}
 	if c.name != "" {
 		if raw, err := json.Marshal(e); err == nil {
-			keep := strconv.FormatInt(max(ttl, lastKnown).Milliseconds(), 10)
+			keep := strconv.FormatInt(ttl.Milliseconds(), 10)
 			if _, err := redis.do("SET", c.key(key), string(raw), "PX", keep); err == nil {
 				return
 			}

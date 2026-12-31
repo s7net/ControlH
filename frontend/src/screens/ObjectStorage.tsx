@@ -280,8 +280,8 @@ function Files({ bucket: b }: { bucket: Bucket }) {
           }
         />
         <nav aria-label="Folder" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-          <button type="button" className="ln" onClick={() => go('')}>{b.name}</button>
-          {crumbs.map((c, i) => <span key={i}>/ <button type="button" className="ln" onClick={() => go(`${crumbs.slice(0, i + 1).join('/')}/`)}>{c}</button></span>)}
+          <button type="button" className="ln crumb" onClick={() => go('')}>{b.name}</button>
+          {crumbs.map((c, i) => <span key={i}>/ <button type="button" className="ln crumb" onClick={() => go(`${crumbs.slice(0, i + 1).join('/')}/`)}>{c}</button></span>)}
         </nav>
         <div className="card box">
           {st.error && !st.data ? (
@@ -296,7 +296,7 @@ function Files({ bucket: b }: { bucket: Bucket }) {
               <tbody>
                 {pages.flatMap((p) => p.folders).map((f) => (
                   <tr key={f}>
-                    <td data-h=""><button type="button" className="ln" onClick={() => go(f)}>{f.slice(prefix.length)}</button></td>
+                    <td data-h=""><button type="button" className="ln crumb" onClick={() => go(f)}>{f.slice(prefix.length)}</button></td>
                     <td data-h="Size"><span>Folder</span></td>
                     <td data-h="Changed"><span>—</span></td>
                     <td data-h=""><span className="acts"><button type="button" className="btn btn-sm btn-bare btn-dng" onClick={() => remove(f)}>Delete</button></span></td>

@@ -208,7 +208,7 @@ function MobileFleet({
     <>
       <section style={{ padding: '14px 16px 0' }}>
         <h1 className="sr">Servers</h1>
-        <div className="grid1" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+        <div className="grid1 stats">
           <div style={{ padding: 14 }}>
             <div className="eb">vCPU</div>
             <div className="num" style={{ fontSize: 28, marginTop: 8 }}>
@@ -266,7 +266,7 @@ function MobileFleet({
         </div>
       </section>
 
-      <section style={{ padding: '14px 16px 40px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <section className="cards" style={{ padding: '14px 16px 40px' }}>
         {servers.map((s) => (
           <FleetCard key={s.id} item={s} />
         ))}

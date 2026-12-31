@@ -139,7 +139,7 @@ export default function Created() {
         </section>
       )}
 
-      <div className="dock" style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 520, bottom: 0, padding: '14px 16px 24px', background: 'var(--bg)', borderTop: '1px solid var(--line)', zIndex: 20 }}>
+      <div className="dock" style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 760, bottom: 0, padding: '14px 16px 24px', background: 'var(--bg)', borderTop: '1px solid var(--line)', zIndex: 20 }}>
         <button
           type="button"
           className={!rootPassword || saved ? 'btn btn-pri' : 'btn btn-pri btn-dis'}

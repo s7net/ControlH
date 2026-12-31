@@ -17,8 +17,16 @@ and runs it.
   and off, use rescue mode, mount ISOs, take snapshots and reset the root
   password.
 - **Metrics:** see CPU, disk and network charts, traffic used and monthly cost.
-- **Floating IPs:** create them, assign them to a server, move or unassign them,
-  and set reverse DNS and delete protection.
+- **IPs:** create Primary and Floating IPs, assign and move them, and set reverse
+  DNS and delete protection.
+- **Everything else in the project:** volumes, load balancers, networks,
+  firewalls, DNS zones and records, storage boxes, snapshots and backups, SSH
+  keys, certificates, placement groups and inference.
+- **Object Storage:** create buckets, upload, download and share files, and set
+  visibility, versioning, CORS, lifecycle and policy.
+- **Admins with limited access:** choose which projects each admin sees, and
+  whether they can change anything or only look.
+- **Passkeys:** sign in with a fingerprint, face or device PIN.
 - **Proxy:** send Hetzner requests through a proxy, for the whole panel or for one
   project.
 - **Look:** dark and light themes, on desktop and mobile.
@@ -46,6 +54,17 @@ There is no file to edit. If you lose the link before using it, run
 The panel uses plain HTTP. Before you use it over the internet, put it behind a
 reverse proxy with HTTPS, such as Caddy or nginx. The setup link then works with
 your own domain in place of the IP address and port.
+
+## Admins, passkeys and Object Storage
+
+- Open the key icon at the top to add admins and passkeys. Only the first
+  account, the owner, can add projects, admins and S3 keys.
+- Passkeys need HTTPS and a domain name. Browsers do not offer them on a plain
+  HTTP address.
+- Object Storage needs its own keys. In the Hetzner console, open the project,
+  then **Security → S3 Credentials**, and paste the pair into the panel's
+  **Object Storage** page. Uploads are limited to 5 GB per file.
+- `/up` answers `Online` while the panel is running, for uptime monitors.
 
 ## The ctld command
 

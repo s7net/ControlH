@@ -188,6 +188,16 @@ input,textarea{font:inherit;color:inherit;border-radius:6px}
 a.card:hover,.card:has(>button:hover){border-color:var(--line4)}
 .grid1{display:grid;gap:1px;background:var(--grid);border:1px solid var(--grid);border-radius:12px;overflow:hidden}
 .grid1>*{background:var(--card)}
+.facts{grid-template-columns:repeat(auto-fit,minmax(min(140px,45%),1fr));background:var(--card)}
+.facts>*{box-shadow:0 0 0 1px var(--grid)}
+@media (min-width:700px){.facts{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
+/* cards side by side as soon as two fit */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:10px}
+.cards>p{grid-column:1/-1}
+.stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:700px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:599px){.creates{width:100%}.creates>.btn{flex:1 1 auto}}
+.crumb{min-height:36px}
 .grid1>button{border-radius:0;font-family:'Geist',system-ui,sans-serif}
 .cell{background:var(--card)}
 .field{height:40px!important;border:1px solid var(--line2);border-radius:6px;background:var(--field);display:flex;align-items:center;gap:10px;padding:0 12px}
@@ -220,7 +230,8 @@ a.card:hover,.card:has(>button:hover){border-color:var(--line4)}
 html,body,#root{min-height:100%}
 body{overscroll-behavior-y:none}
 .page{width:100%;max-width:520px;margin:0 auto;min-height:100vh;min-height:100dvh;position:relative;background:var(--bg)}
-.page--d{max-width:1440px}
+.page:has(.dock),.page:has(>nav[aria-label="Server sections"]){max-width:760px} /* focused screens */
+.page:has(.topbar),.page.page--d{max-width:1440px}
 .sheet-scroll{overflow-y:auto;overscroll-behavior:contain}
 button:disabled{cursor:not-allowed}
 input[type="checkbox"]{accent-color:var(--sel)}
@@ -276,16 +287,16 @@ button,.btn,.chip,.tab,.sw,.tile,.bkc,[style*="crosshair"]{user-select:none;-web
   .rt td[data-h=""]::before{content:none}
   .rt .acts{flex:1}
   /* a list of its own shows as cards; inside a .box the box is the card */
+  .box .rt>tbody>tr{padding:12px 0}
   :not(.box)>.rt>tbody{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
   :not(.box)>.rt>tbody>tr{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
   .rt td{min-height:30px;align-items:center}
   .rt a.nm{font-size:15px}
   .rt .acts .btn{height:40px}
-  .creates>.btn{flex:1 1 auto;min-height:40px}
-  .creates{width:100%}
+  .creates>.btn{min-height:40px}
   .nav-pick{display:flex;align-items:center;gap:10px;width:100%;height:48px;padding:0 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:15px;font-weight:600;text-align:left}
   .nav-pick>svg{color:var(--accent)}
-  .nav-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:8px;border-bottom:1px solid var(--line);background:var(--card)}
+  .nav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:4px;padding:8px;border-bottom:1px solid var(--line);background:var(--card)}
   .nav-grid .tab{justify-content:flex-start;height:44px;gap:10px;padding:0 10px;border:0;border-radius:8px}
   .nav-grid .tab-on{background:var(--hover);font-weight:600}
 }

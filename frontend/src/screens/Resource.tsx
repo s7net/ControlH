@@ -304,7 +304,7 @@ function List({ def }: { def: Def }) {
       ) : (
         <>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
-            <label className="field" style={{ flex: desktop ? '0 1 340px' : '1 1 100%' }}>
+            <label className="field" style={{ flex: desktop ? '0 1 340px' : '1 1 280px' }}>
               <span className="t3"><Ic.Search /></span>
               <input type="search" placeholder={`Search ${def.title}`} aria-label={`Search ${def.title}`} value={query} onChange={(e) => setQuery(e.target.value)} />
             </label>
@@ -393,7 +393,7 @@ function Detail({ def, id }: { def: Def; id: string }) {
           </button>
         )}
       </div>
-      <div className="grid1" style={{ gridTemplateColumns: desktop ? 'repeat(auto-fit, minmax(200px, 1fr))' : '1fr 1fr', marginTop: 24 }}>
+      <div className="grid1 facts" style={{ marginTop: 24 }}>
         {[...def.cols, ...(def.facts ?? []), { h: 'ID', v: () => <span className="num">{id}</span> }].map((c) => (
           <div key={c.h} style={{ padding: '14px 16px', minWidth: 0 }}>
             <div className="eb">{c.h}</div>

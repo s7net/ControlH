@@ -176,8 +176,8 @@ export default function FloatingIPs() {
             <>
               <section style={{ padding: desktop ? '26px 40px 0' : '20px 16px 0' }}>
                 <div
-                  className="grid1"
-                  style={{ gridTemplateColumns: desktop ? 'repeat(5, minmax(0, 1fr))' : 'repeat(2, minmax(0, 1fr))' }}
+                  className={desktop ? 'grid1' : 'grid1 stats'}
+                  style={desktop ? { gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' } : undefined}
                 >
                   {desktop && (
                     <div style={{ padding: '16px 18px' }}>
@@ -395,7 +395,7 @@ export default function FloatingIPs() {
                   )}
                 </section>
               ) : (
-                <section style={{ padding: '14px 16px 48px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <section className="cards" style={{ padding: '14px 16px 48px' }}>
                   {visible.map((f) => (
                     <div
                       key={f.id}

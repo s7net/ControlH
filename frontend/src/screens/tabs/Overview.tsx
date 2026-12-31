@@ -268,7 +268,7 @@ function HW({
   suffix?: string
 }) {
   return (
-    <div style={{ padding: 12, aspectRatio: '1 / 1', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+    <div style={{ padding: 12, minHeight: 108, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
       <span className="eb">{label}</span>
       <span>
         {text ? (

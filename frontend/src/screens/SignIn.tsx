@@ -97,7 +97,7 @@ export default function SignIn() {
 
         {needsSetup && (
           <p className="t2" style={{ fontSize: 13, lineHeight: 1.5, margin: '12px 0 0' }}>
-            This panel has no login yet. Run <span className="m">hector setup</span> on your server and open the link it shows.
+            This panel has no login yet. Run <span className="m">ctld setup</span> on your server and open the link it shows.
           </p>
         )}
 

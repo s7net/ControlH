@@ -1,16 +1,18 @@
 #!/bin/bash
-# hector: installs and runs ControlH. Run it without arguments for the menu.
+# ctld: installs and runs ControlH. Run it without arguments for the menu.
 
 USERNAME="s7net"
 REPO_NAME="ControlH"
-# Command, service and folder names match the original Hector on purpose, so
-# this script takes over instances that are already installed.
+COMMAND="ctld"
+# Folder, service and binary names match the original Hector on purpose, so
+# this script takes over panels that are already installed.
 SCRIPT_NAME="hector"
-# Branch used when a command names none. Override for testing: HECTOR_BRANCH=dev
-DEFAULT_BRANCH="${HECTOR_BRANCH:-master}"
+# Branch used when a command names none. Override for testing: CTLD_BRANCH=dev
+DEFAULT_BRANCH="${CTLD_BRANCH:-master}"
 INSTALL_BASE_DIR="/opt/erfjab/${SCRIPT_NAME}"
 SERVICE_DIR="/etc/systemd/system"
-SCRIPT_PATH="/usr/local/bin/${SCRIPT_NAME}"
+SCRIPT_PATH="/usr/local/bin/${COMMAND}"
+OLD_SCRIPT_PATH="${SCRIPT_PATH%/*}/hector" # the command's name before ctld
 RAW_URL="https://raw.githubusercontent.com/${USERNAME}/${REPO_NAME}"
 RELEASE_URL="https://github.com/${USERNAME}/${REPO_NAME}/releases/download"
 # Folder of a new install. Older ones could have any name, and several of them.
@@ -70,7 +72,7 @@ pick() {
     shift
     local entries=("$@")
     PICKED=""
-    interactive || error "This needs a terminal" "Name the command instead, see: $SCRIPT_NAME help"
+    interactive || error "This needs a terminal" "Name the command instead, see: $COMMAND help"
     cols=$(tput cols 2>/dev/null || echo 80)
     echo "  ${BOLD}$question${NC}"
     echo
@@ -140,7 +142,7 @@ resolve_instance() {
     [[ -n "$NAME" ]] && return
     while IFS= read -r name; do all+=("$name"); done < <(instances)
     case ${#all[@]} in
-        0) error "ControlH is not installed yet" "Install it: $SCRIPT_NAME install" ;;
+        0) error "ControlH is not installed yet" "Install it: $COMMAND install" ;;
         1) NAME="${all[0]}" ;;
         *)
             interactive || error "This server has several older panels, name one: ${all[*]}"
@@ -235,7 +237,8 @@ start_healthy() {
     host=$(env_value "$1" API_HOST)
     [[ -z "$host" || "$host" == "0.0.0.0" ]] && host=127.0.0.1
     systemctl restart "$(service "$1")" || return 1
-    for _ in {1..20}; do
+    # at boot the panel first checks Hetzner and the proxy, up to 22 s when they are slow
+    for _ in {1..60}; do
         curl -fs -m 2 -o /dev/null "http://$host:$(panel_port "$1")/api/health" && is_running "$1" && return
         sleep 0.5
     done
@@ -247,7 +250,7 @@ start_healthy() {
 ### Commands
 cmd_install() {
     local name="$NEW_INSTANCE" branch="${1:-$DEFAULT_BRANCH}" dir
-    [[ -z "$(instances)" ]] || error "ControlH is already installed" "Update it: $SCRIPT_NAME update"
+    [[ -z "$(instances)" ]] || error "ControlH is already installed" "Update it: $COMMAND update"
     dir=$(instance_dir "$name")
     ensure_dependencies
     mkdir -p "$dir" || error "Could not create $dir"
@@ -258,14 +261,14 @@ cmd_install() {
         error "Nothing was installed"
     fi
     step "Creating the service" create_service "$name" || error "The service could not be created"
-    step "Starting the panel" start_healthy "$name" || error "The panel is installed but did not start" "Read more: $SCRIPT_NAME logs"
+    step "Starting the panel" start_healthy "$name" || error "The panel is installed but did not start" "Read more: $COMMAND logs"
     cmd_setup
 }
 
 cmd_setup() {
     local token
     resolve_instance
-    is_running "$NAME" || error "The panel is stopped" "Start it: $SCRIPT_NAME start"
+    is_running "$NAME" || error "The panel is stopped" "Start it: $COMMAND start"
     # shortcut: assumes the default ACCOUNTS_FILE folder (data/), read it from .env if people move it
     token=$(cat "$(instance_dir "$NAME")/data/setup-token" 2>/dev/null)
     if [[ -z "$token" ]]; then
@@ -278,7 +281,7 @@ cmd_setup() {
     echo "  ${GREEN}$(panel_url "$NAME")/setup#$token${NC}"
     echo
     echo "  ${DIM}It works once. Anyone with the link can claim the panel, so don't share it.${NC}"
-    echo "  ${DIM}Show it again: $SCRIPT_NAME setup${NC}"
+    echo "  ${DIM}Show it again: $COMMAND setup${NC}"
     echo
 }
 
@@ -321,12 +324,12 @@ cmd_status() {
         setup_pending "$name" && state="${YELLOW}●${NC} waiting for setup"
         echo "  $state   $(panel_url "$name")   ${DIM}$(instance_dir "$name")${NC}"
     done < <(instances)
-    [[ -n "$found" ]] || warn "ControlH is not installed yet. Install it: $SCRIPT_NAME install"
+    [[ -n "$found" ]] || warn "ControlH is not installed yet. Install it: $COMMAND install"
 }
 
 cmd_start() {
     resolve_instance
-    step "Starting the panel" start_healthy "$NAME" || error "The panel did not start" "Read more: $SCRIPT_NAME logs"
+    step "Starting the panel" start_healthy "$NAME" || error "The panel did not start" "Read more: $COMMAND logs"
 }
 
 cmd_stop() {
@@ -371,28 +374,30 @@ cmd_uninstall() {
         rm -rf "$(instance_dir "$name")" || error "Could not delete $(instance_dir "$name")"
     done
     systemctl daemon-reload
-    [[ -n "$NAME" ]] || rm -f "$SCRIPT_PATH" || error "Could not delete $SCRIPT_PATH"
+    [[ -n "$NAME" ]] || rm -f "$SCRIPT_PATH" "$OLD_SCRIPT_PATH" || error "Could not delete $SCRIPT_PATH"
     success "Uninstalled"
 }
 
 cmd_script_install() {
     ensure_dependencies
     local tmp="$SCRIPT_PATH.new"
-    if ! step "Getting the $SCRIPT_NAME command" curl -fsSL -o "$tmp" "$RAW_URL/${1:-$DEFAULT_BRANCH}/install.sh"; then
+    if ! step "Getting the $COMMAND command" curl -fsSL -o "$tmp" "$RAW_URL/${1:-$DEFAULT_BRANCH}/install.sh"; then
         rm -f "$tmp"
-        error "The $SCRIPT_NAME command was not changed"
+        error "The $COMMAND command was not changed"
     fi
     if ! head -n1 "$tmp" | grep -q '^#!' || ! bash -n "$tmp"; then
         rm -f "$tmp"
         error "The downloaded script is broken, nothing was changed"
     fi
     chmod +x "$tmp" && mv -f "$tmp" "$SCRIPT_PATH" || error "Could not write $SCRIPT_PATH"
+    # An old copy would bring back the old program; as a link it keeps working.
+    [[ ! -e "$OLD_SCRIPT_PATH" ]] || ln -sf "$SCRIPT_PATH" "$OLD_SCRIPT_PATH"
 }
 
 cmd_help() {
     cat <<EOF
 
-  ${BOLD}$SCRIPT_NAME${NC}                      open the menu
+  ${BOLD}$COMMAND${NC}                      open the menu
 
   ${BOLD}Everyday${NC}
     status                    show the panel's address and state
@@ -442,24 +447,24 @@ menu() {
         menu_header
         if [[ -z "$(instances)" ]]; then
             NAME=""
-            entries+=("cmd_install|Install the panel|$SCRIPT_NAME install")
+            entries+=("cmd_install|Install the panel|$COMMAND install")
         else
             resolve_instance
-            setup_pending "$NAME" && entries+=("cmd_setup|Finish setup|$SCRIPT_NAME setup")
+            setup_pending "$NAME" && entries+=("cmd_setup|Finish setup|$COMMAND setup")
             if is_running "$NAME"; then
-                entries+=("cmd_update|Update to the latest version|$SCRIPT_NAME update"
-                    "cmd_logs|Watch the log|$SCRIPT_NAME logs"
-                    "cmd_start|Restart|$SCRIPT_NAME restart"
-                    "cmd_stop|Stop|$SCRIPT_NAME stop")
+                entries+=("cmd_update|Update to the latest version|$COMMAND update"
+                    "cmd_logs|Watch the log|$COMMAND logs"
+                    "cmd_start|Restart|$COMMAND restart"
+                    "cmd_stop|Stop|$COMMAND stop")
             else
-                entries+=("cmd_start|Start|$SCRIPT_NAME start"
-                    "cmd_logs|Watch the log|$SCRIPT_NAME logs"
-                    "cmd_update|Update to the latest version|$SCRIPT_NAME update")
+                entries+=("cmd_start|Start|$COMMAND start"
+                    "cmd_logs|Watch the log|$COMMAND logs"
+                    "cmd_update|Update to the latest version|$COMMAND update")
             fi
-            entries+=("cmd_env|Edit settings|$SCRIPT_NAME env"
-                "cmd_uninstall|Uninstall|$SCRIPT_NAME uninstall")
+            entries+=("cmd_env|Edit settings|$COMMAND env"
+                "cmd_uninstall|Uninstall|$COMMAND uninstall")
         fi
-        entries+=("cmd_help|Show every command|$SCRIPT_NAME help" "quit|Quit|")
+        entries+=("cmd_help|Show every command|$COMMAND help" "quit|Quit|")
         pick "What do you want to do?" "${entries[@]}"
         case "$PICKED" in
             ''|quit) return ;;
@@ -483,11 +488,11 @@ set -- "${args[@]}"
 case "$1" in
     help|-h|--help) cmd_help; exit 0 ;;
 esac
-[[ "$(id -u)" == 0 ]] || error "Run this as root" "sudo $SCRIPT_NAME $*"
+[[ "$(id -u)" == 0 ]] || error "Run this as root" "sudo $COMMAND $*"
 
 command="$1"
 shift
-# The older `hector update mypanel master` form: a panel's name may come first.
+# The older `update mypanel master` form: a panel's name may come first.
 NAME=""
 if valid_name "$1" && [[ -d "$(instance_dir "$1")" ]]; then
     NAME="$1"
@@ -497,12 +502,12 @@ case "$command" in
     install|update|logs) max_args=1 ;;
     *) max_args=0 ;;
 esac
-(( $# <= max_args )) || error "'$command' does not take '${*: -1}'" "See every command: $SCRIPT_NAME help"
+(( $# <= max_args )) || error "'$command' does not take '${*: -1}'" "See every command: $COMMAND help"
 
 case "$command" in
     '')
         # Piped from curl rather than run as the installed command: install it first.
-        if [[ "$(basename "$0")" != "$SCRIPT_NAME" ]]; then
+        if [[ ! "$0" -ef "$SCRIPT_PATH" ]]; then
             cmd_script_install
             exec "$SCRIPT_PATH"
         fi
@@ -519,5 +524,5 @@ case "$command" in
     dir)           resolve_instance; instance_dir "$NAME" ;;
     uninstall|remove) cmd_uninstall ;;
     script-install|script-update) cmd_script_install ;;
-    *) error "There is no command '$command'" "See every command: $SCRIPT_NAME help" ;;
+    *) error "There is no command '$command'" "See every command: $COMMAND help" ;;
 esac

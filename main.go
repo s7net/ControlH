@@ -33,7 +33,7 @@ func main() {
 	}
 	if !services.LoginConfigured() {
 		// The token itself stays out of the log: the log file is world-readable.
-		log.Printf("[setup] no admin account yet — run `hector setup` on the server to get the setup link")
+		log.Printf("[setup] no admin account yet — run `ctld setup` on the server to get the setup link")
 	}
 	log.Printf("[hetzner] account store ready (accounts: %d, file: %s, default proxy: %v)", store.Count(), config.Cfg.AccountsFile, config.Cfg.Proxy != "")
 	if list := store.List(); len(list) > 0 {

@@ -92,7 +92,7 @@ jobs:
             Install via:
             ```bash
             sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/install.sh)" @ script-install
-            sudo hector install ${{ github.ref_name }}
+            sudo ctld install ${{ github.ref_name }}
             ```
           files: |
             dist/hector-linux-amd64

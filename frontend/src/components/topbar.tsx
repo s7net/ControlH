@@ -5,7 +5,7 @@ import { ThemeToggle } from './theme-toggle'
 import { useIsDesktop } from '../hooks'
 import { useAccounts } from '../accounts'
 import { leaving, morph } from '../motion'
-import { getMenu, setMenu } from '../theme'
+import { getMenu, setMenu, type MenuPlace } from '../theme'
 
 export function Logo({ size = 22 }: { size?: number }) {
   // inline, not logo.svg: the squares follow the panel's theme, not the system's
@@ -235,7 +235,9 @@ export function TopBar({
   const inProject = !['/projects', '/access', '/profile'].includes(pathname)
   const [menu, setMenuOpen] = useState(false)
   const [place, setPlace] = useState(getMenu)
-  const other = place === 'side' ? 'top' : 'side'
+  const menuButton = (to: MenuPlace, label: string, icon: React.ReactNode) => (
+    <button type="button" className="btn btn-ico btn-bare" title={label} aria-label={label} onClick={() => { setMenu(to); setPlace(to) }}>{icon}</button>
+  )
   const here = PROJECT_NAV.find((item) => item.match(pathname))
   const padding = desktop ? '0 28px 0 40px' : '0 8px 0 16px'
 
@@ -295,36 +297,28 @@ export function TopBar({
       )}
       {inProject && (desktop || menu || !here) && (
         <nav id="project-menu" aria-label="Project" className={desktop ? 'project-nav hscroll' : 'nav-grid'}>
+          {desktop && (
+            <div className="menu-tools">
+              {place === 'side' && menuButton('mini', 'Collapse the menu', <Ic.MenuLeft />)}
+              {place === 'mini' && menuButton('side', 'Expand the menu', <Ic.MenuLeft />)}
+              {place === 'top' ? menuButton('side', 'Move the menu to the left', <Ic.MenuLeft />) : menuButton('top', 'Move the menu to the top', <Ic.MenuTop />)}
+            </div>
+          )}
           {PROJECT_NAV.map((item) => {
             const active = item.match(pathname)
             return (
-              <Link key={item.to} to={item.to} ref={active && desktop ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined} onClick={(e) => {
+              <Link key={item.to} to={item.to} title={place === 'mini' ? item.label : undefined} ref={active && desktop ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined} onClick={(e) => {
                 setMenuOpen(false)
                 if (!desktop || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
                 e.preventDefault()
                 morph('nav', () => navigate(item.to))
               }} aria-current={active ? 'page' : undefined} className={`tab${active ? ' tab-on' : ''}${GROUP_STARTS.includes(item.to) ? ' tab-gap' : ''}`}>
                 <item.icon />
-                {item.label}
+                <span className="nav-label">{item.label}</span>
                 {active && desktop && <span className="nav-ind" />}
               </Link>
             )
           })}
-          {desktop && (
-            <button
-              type="button"
-              className="tab menu-move"
-              title={other === 'top' ? 'Move the menu to the top' : 'Move the menu to the left'}
-              aria-label={other === 'top' ? 'Move the menu to the top' : 'Move the menu to the left'}
-              onClick={() => {
-                setMenu(other)
-                setPlace(other)
-              }}
-            >
-              {other === 'top' ? <Ic.MenuTop /> : <Ic.MenuLeft />}
-              {other === 'top' && 'Menu on top'}
-            </button>
-          )}
         </nav>
       )}
     </div>

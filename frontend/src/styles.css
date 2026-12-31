@@ -314,26 +314,32 @@ button,.btn,.chip,.tab,.sw,.tile,.bkc,[style*="crosshair"]{user-select:none;-web
 .project-nav .tab{height:44px;gap:10px}
 @media (min-width:1100px){.project-nav{padding:0 40px}} /* desktop layout: in line with the logo */
 @media (min-width:1100px){
-  [data-menu="side"] .page:has(>.in-project){padding-left:var(--side)}
-  [data-menu="side"] .in-project>.topbar{margin-left:calc(-1*var(--side));border-bottom:1px solid var(--line)}
-  [data-menu="side"] .project-nav{position:absolute;left:0;top:64px;bottom:0;width:var(--side);flex-direction:column;gap:2px;padding:16px 12px 16px 28px;border:0;border-right:1px solid var(--line)}
-  [data-menu="side"] .project-nav .tab{height:36px;padding:0 12px;border:0;border-radius:6px}
-  [data-menu="side"] .project-nav .tab:hover{background:var(--hover)}
-  [data-menu="side"] .project-nav .tab-on{background:var(--hover);font-weight:500}
-  [data-menu="side"] .nav-ind{right:auto;top:9px;bottom:9px;width:3px;height:auto}
+  html:not([data-menu="top"]) .page:has(>.in-project){padding-left:var(--side)}
+  html:not([data-menu="top"]) .in-project>.topbar{margin-left:calc(-1*var(--side));border-bottom:1px solid var(--line)}
+  html:not([data-menu="top"]) .project-nav{position:absolute;left:0;top:64px;bottom:0;width:var(--side);flex-direction:column;gap:2px;padding:16px 12px 16px 28px;border:0;border-right:1px solid var(--line)}
+  html:not([data-menu="top"]) .project-nav .tab{height:36px;padding:0 12px;border:0;border-radius:6px}
+  html:not([data-menu="top"]) .project-nav .tab:hover{background:var(--hover)}
+  html:not([data-menu="top"]) .project-nav .tab-on{background:var(--hover);font-weight:500}
+  html:not([data-menu="top"]) .nav-ind{right:auto;top:9px;bottom:9px;width:3px;height:auto}
 }
-/* the button that moves the menu; narrower windows always have it on top */
-.menu-move{display:none;color:var(--t3)}
-.menu-move:hover{color:var(--fg)}
+/* the buttons that move or collapse the menu; narrower windows always have it on top */
+.menu-tools{display:none;gap:4px;flex:none}
+.menu-tools .btn{color:var(--t3)}
+.menu-tools .btn:hover{color:var(--fg)}
 @media (min-width:1100px){
-  .menu-move{display:inline-flex}
-  [data-menu="top"] .menu-move{position:sticky;right:-40px;margin:0 -40px 0 auto;padding:0 36px 0 14px;background:var(--bg)}
-  [data-menu="top"] .project-nav{scroll-padding-right:70px} /* the open section must not end up under the button */
-  [data-menu="side"] .menu-move{margin-top:14px}
-  [data-menu="side"] .tab-gap{margin-top:14px}
+  .menu-tools{display:flex;align-items:center}
+  [data-menu="top"] .menu-tools{position:sticky;left:-40px;z-index:1;margin:0 -12px 0 -40px;padding:0 4px 0 30px;background:var(--bg)}
+  [data-menu="top"] .project-nav{scroll-padding-left:80px} /* the open section must not end up under the button */
+  html:not([data-menu="top"]) .project-nav .menu-tools{margin:0 0 8px}
+  html:not([data-menu="top"]) .project-nav .tab-gap{margin-top:14px}
+  html[data-menu="mini"] .project-nav{padding:16px 12px}
+  html[data-menu="mini"] .project-nav .tab{justify-content:center;padding:0}
+  html[data-menu="mini"] .menu-tools{flex-direction:column}
+  html[data-menu="mini"] .nav-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 :root{--side:200px}
-@media (max-width:1279px){:root{--side:184px}[data-menu="side"] .project-nav{padding:16px 8px}}
+@media (max-width:1279px){:root{--side:184px}html[data-menu="side"] .project-nav{padding:16px 8px}}
+html[data-menu="mini"]{--side:64px}
 
 fieldset.plain{border:0;margin:0;padding:0;min-width:0}
 .extras{display:grid;gap:16px}
@@ -385,6 +391,7 @@ fieldset.plain{border:0;margin:0;padding:0;min-width:0}
 
   .btn{transition:background .18s,border-color .18s,color .18s,opacity .18s,scale .18s var(--ease)}
   .btn:active:not(:disabled){scale:.97}
+  .page:has(>.in-project),.in-project>.topbar,.project-nav{transition:padding-left .25s var(--ease),margin-left .25s var(--ease),width .25s var(--ease)}
   .chip,.tab,.row,.rowlink,.rt tbody tr,.field,.area,.nav-grid .tab{transition:background .18s,border-color .18s,color .18s}
   .card,.tile{transition:border-color .2s,background .2s}
   .tab:not(.project-nav .tab,.nav-grid .tab){position:relative}

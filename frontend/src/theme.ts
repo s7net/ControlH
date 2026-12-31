@@ -13,10 +13,10 @@ export function getTheme(): Theme {
 
 const MENU_KEY = 'hector.menu'
 
-/** Where the project menu sits on wide screens. */
-export type MenuPlace = 'side' | 'top'
+/** The project menu on wide screens: on the left, there with icons only, or on top. */
+export type MenuPlace = 'side' | 'mini' | 'top'
 
-export const getMenu = (): MenuPlace => (document.documentElement.dataset.menu === 'top' ? 'top' : 'side')
+export const getMenu = () => (document.documentElement.dataset.menu ?? 'side') as MenuPlace
 
 export function setMenu(place: MenuPlace) {
   document.documentElement.dataset.menu = place

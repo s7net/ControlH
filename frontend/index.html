@@ -10,7 +10,7 @@
     <script>
       // Apply the stored theme before first paint (no dark flash in light mode).
       try {
-        document.documentElement.dataset.menu = localStorage.getItem('hector.menu') === 'top' ? 'top' : 'side'
+        document.documentElement.dataset.menu = ['top', 'mini'].find((m) => m === localStorage.getItem('hector.menu')) || 'side'
         if (localStorage.getItem('hector.theme') === 'light') {
           document.documentElement.setAttribute('data-theme', 'light')
           document.querySelector('meta[name="theme-color"]').setAttribute('content', '#FAFAFA')

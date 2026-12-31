@@ -124,9 +124,13 @@ export default function App() {
         }
       />
       <Route path="/servers/:id/console" element={<RequireAuth><Console /></RequireAuth>} />
-      <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
-      <Route path="/bots" element={<RequireAuth><BotsPage /></RequireAuth>} />
-      <Route path="/access" element={<RequireAuth><AccessPage /></RequireAuth>} />
+      <Route path="/settings/account" element={<RequireAuth><Profile /></RequireAuth>} />
+      <Route path="/settings/bots" element={<RequireAuth><BotsPage /></RequireAuth>} />
+      <Route path="/settings/admins" element={<RequireAuth><AccessPage /></RequireAuth>} />
+      {/* where they were before; bookmarks still work */}
+      {[['/profile', 'account'], ['/bots', 'bots'], ['/access', 'admins'], ['/settings', 'account']].map(([from, to]) => (
+        <Route key={from} path={from} element={<Navigate to={`/settings/${to}`} replace />} />
+      ))}
       {['/object-storage', '/object-storage/:location/:bucket'].map((path) => (
         <Route key={path} path={path} element={<RequireAuth><ObjectStorage /></RequireAuth>} />
       ))}

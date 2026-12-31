@@ -57,15 +57,11 @@ var botCommands = []map[string]string{
 	{"command": "invoices", "description": "فاکتورها"},
 }
 
-func sendBot(ctx context.Context, kind, token string, chat int64, s screen) error {
-	return callBot(ctx, kind, token, "sendMessage", s.body(kind, chat), nil)
-}
-
 // editBot changes a message in place, or sends a new one when it is too old.
 func editBot(ctx context.Context, kind, token string, chat, message int64, s screen) {
 	body := s.body(kind, chat)
 	body["message_id"] = message
-	err := callBot(ctx, kind, token, "editMessageText", body, nil)
+	err := deliver(ctx, kind, token, "editMessageText", "editMessageText", s, body)
 	if err != nil && !strings.Contains(err.Error(), "not modified") {
 		err = sendBot(ctx, kind, token, chat, s)
 		if err != nil {
@@ -134,7 +130,7 @@ func handleUpdate(bot context.Context, kind, token string, u botUpdate) {
 		var known bool
 		who, known = chatUser(kind, m.Chat.ID)
 		if linked && known {
-			answer(screen{text: "✅ " + bold(who.Username) + " وصل شد\n\nاز این به بعد خاموش شدن سرورها، ترافیک رو به پایان و فاکتورها را همین‌جا خبر می‌دهم."})
+			answer(screen{text: "✅ " + bold(who.Username) + " وصل شد\n\nاز این به بعد خاموش شدن سرورها، ترافیک رو به پایان و فاکتورها را همین‌جا خبر می‌دهم.\n\nدکمه‌های پایین صفحه همیشه در دسترس‌اند.", menu: true})
 		} else if !known {
 			title := "🔒 " + bold("این ربات خصوصی است")
 			if hasCode {
@@ -147,12 +143,17 @@ func handleUpdate(bot context.Context, kind, token string, u botUpdate) {
 			return
 		}
 		turn(kind, m.Chat.ID, 1)
-		switch text := strings.TrimSpace(m.Text); {
-		case text == "/servers":
+		text := strings.TrimSpace(m.Text)
+		if text == "/start" { // for those who linked before there was a menu, or lost it
+			answer(screen{text: "سلام " + who.Username + " 👋", menu: true})
+		}
+		_ = callBot(ctx, kind, token, "sendChatAction", map[string]any{"chat_id": m.Chat.ID, "action": "typing"}, nil)
+		switch {
+		case text == "/servers", text == menuServers:
 			answer(serversScreen(ctx, who, "*", 0))
-		case text == "/invoices":
+		case text == "/invoices", text == menuInvoices:
 			answer(invoicesScreen(who, ""))
-		case text == "" || strings.HasPrefix(text, "/"):
+		case text == "", text == menuHome, strings.HasPrefix(text, "/"):
 			answer(homeScreen(ctx, who))
 		default:
 			answer(searchScreen(ctx, who, text))

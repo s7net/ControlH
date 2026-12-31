@@ -121,12 +121,11 @@ export class ApiError extends Error {
   }
 }
 
-async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function api<T>(method: string, path: string, body?: unknown, account = activeAccount.get()): Promise<T> {
   const headers: Record<string, string> = {}
   const token = session.get()
   if (token) headers.Authorization = `Bearer ${token}`
-  const accId = activeAccount.get()
-  if (accId) headers['X-Account-Id'] = accId
+  if (account) headers['X-Account-Id'] = account
   if (body !== undefined) headers['Content-Type'] = 'application/json'
 
   let res: Response
@@ -335,6 +334,7 @@ export const API = {
   login: (username: string, password: string) =>
     api<{ token: string }>('POST', '/api/auth/login', { username, password }),
 
+  fleetOf: (account: string) => api<Fleet>('GET', '/api/fleet', undefined, account),
   fleet: (fresh = false) => api<Fleet>('GET', `/api/fleet${fresh ? '?fresh=1' : ''}`),
 
   catalog: () =>
@@ -398,7 +398,8 @@ export interface Bot {
   /** '' = not connected */
   tokenHint: string
   username: string
-  chats: { id: number; name: string }[]
+  /** user: the admin whose access the chat has. Limited admins get only their own chats. */
+  chats: { id: number; name: string; user: string }[]
   error: string
 }
 
@@ -407,6 +408,7 @@ export const BotAPI = {
   save: (kind: string, token: string) => api('PUT', `/api/bots/${kind}`, { token }),
   remove: (kind: string) => api('DELETE', `/api/bots/${kind}`),
   code: (kind: string) => api<{ code: string }>('POST', `/api/bots/${kind}/code`).then((r) => r.code),
+  claim: (kind: string, id: number) => api<{ name: string }>('PUT', `/api/bots/${kind}/chat`, { id }).then((r) => r.name),
   test: (kind: string) => api('POST', `/api/bots/${kind}/test`),
   unlink: (kind: string, chat: number) => api('DELETE', `/api/bots/${kind}/chats/${chat}`),
 }

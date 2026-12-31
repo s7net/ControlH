@@ -104,6 +104,26 @@ export const Ic = {
       <path d="M10 12h4" />
     </I>
   ),
+  Users: () => (
+    <I>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M3 20c0-3.5 2.5-6 6-6s6 2.5 6 6" />
+      <path d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14.6c1.9.9 3 2.8 3 5.4" />
+    </I>
+  ),
+  Chat: () => (
+    <I>
+      <path d="M4 5h16v11H10l-5 4v-4H4z" />
+      <path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" />
+    </I>
+  ),
+  Gear: () => (
+    <I>
+      <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+      <circle cx="16" cy="7" r="2.5" />
+      <circle cx="8" cy="17" r="2.5" />
+    </I>
+  ),
   User: () => (
     <I>
       <circle cx="12" cy="8" r="4" />

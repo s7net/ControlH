@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
-import { Access, session, type PanelUser } from '../api'
+import { Navigate } from 'react-router-dom'
+import { Access, BotAPI, type PanelUser } from '../api'
 import { useAccounts } from '../accounts'
-import { useAsync, useIsDesktop } from '../hooks'
+import { useAsync } from '../hooks'
 import { Ic } from '../icons'
 import { FormDialog, type Field, type Values } from '../components/form'
 import { ErrorPanel } from '../components/states'
 import { useToast } from '../components/toast'
-import { ProfileTabs, TopBar } from '../components/topbar'
+import { Face, SettingsPage } from '../components/settings'
+import { BotMark, BOTS } from '../components/bot'
 
 interface Form {
   title: string
@@ -20,8 +21,6 @@ interface Form {
 
 /** Owner only: admins with limited access. */
 export default function AccessPage() {
-  const navigate = useNavigate()
-  const desktop = useIsDesktop()
   const toast = useToast()
   const { accounts } = useAccounts()
   const [form, setForm] = useState<Form | null>(null)
@@ -43,56 +42,47 @@ export default function AccessPage() {
       run: (v) => Access.saveUser(u?.id ?? '', { username: v.username, password: v.password ?? '', readOnly: v.readOnly, projects: v.projects }),
     })
 
-  if (me.data && !owner) return <Navigate to="/profile" replace />
+  const bots = useAsync(() => BotAPI.list(), [owner], { skip: !owner })
+
+  if (me.data && !owner) return <Navigate to="/settings/account" replace />
 
   const reload = () => {
-    if (owner) users.reload(true)
+    if (!owner) return
+    users.reload(true)
+    bots.reload(true)
   }
+  const inBots = (name: string) => bots.data?.filter((b) => b.chats.some((c) => c.user === name)).map((b) => (
+    <span key={b.kind} className="tag"><BotMark kind={b.kind} />{BOTS[b.kind].name}</span>
+  ))
 
   return (
-    <div className={desktop ? 'page page--d' : 'page'}>
-      <TopBar onRefresh={reload} onSignOut={() => { session.clear(); navigate('/signin', { replace: true }) }} />
-      <div style={{ padding: desktop ? '12px 40px 64px' : '8px 16px 64px', maxWidth: 900 }}>
-        <ProfileTabs />
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <h1 className="d" style={{ margin: 0 }}>Admins</h1>
-          {owner && <button type="button" className="btn btn-pri" onClick={() => editUser()}><Ic.Plus />Add admin</button>}
-        </div>
-        <p className="t2" style={{ margin: '6px 0 0' }}>People who can sign in with limited access.</p>
-        {me.error && <div style={{ marginTop: 20 }}><ErrorPanel error={me.error} onRetry={() => me.reload()} /></div>}
-
-        {owner && (
-          <section style={{ marginTop: 28 }}>
-            <div className="card box">
-              {users.error ? (
-                <p className="red">{users.error.message}</p>
-              ) : !users.data?.length ? (
-                <p className="t3" style={{ margin: '12px 0 16px' }}>Only you can sign in.</p>
-              ) : (
-                <table className="rt">
-                  <thead><tr><th>Username</th><th>Projects</th><th>Access</th><th aria-label="Actions" /></tr></thead>
-                  <tbody>
-                    {users.data.map((u) => (
-                      <tr key={u.id}>
-                        <td data-h=""><b>{u.username}</b></td>
-                        <td data-h="Projects"><span>{accounts.filter((a) => u.projects.includes(a.id)).map((a) => a.name).join(', ') || 'None'}</span></td>
-                        <td data-h="Access"><span>{u.readOnly ? 'Read only' : 'Read and change'}</span></td>
-                        <td data-h="">
-                          <span className="acts">
-                            <button type="button" className="btn btn-sm btn-bare" onClick={() => editUser(u)}>Edit</button>
-                            <button type="button" className="btn btn-sm btn-bare btn-dng" onClick={() => setForm({ title: `Delete ${u.username}`, note: 'They are signed out at once.', submit: 'Delete admin', danger: true, run: () => Access.removeUser(u.id) })}>Delete</button>
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
+    <SettingsPage
+      title="Admins"
+      note="People who can sign in. You choose which projects they see and whether they can change anything."
+      action={owner && <button type="button" className="btn btn-pri" onClick={() => editUser()}><Ic.Plus />Add admin</button>}
+      onRefresh={reload}
+    >
+      {(me.error ?? users.error) && <ErrorPanel error={(me.error ?? users.error)!} onRetry={() => { me.reload(); users.reload() }} />}
+      {me.data && (
+        <div className="card list">
+          <div className="item">
+            <Face name={me.data.username} />
+            <span className="item-text"><b>{me.data.username}</b><span>All projects</span></span>
+            <span className="tags">{inBots(me.data.username)}<span className="tag">Owner</span></span>
+          </div>
+          {users.data?.map((u) => (
+            <div key={u.id} className="item">
+              <Face name={u.username} />
+              <span className="item-text"><b>{u.username}</b><span>{accounts.filter((a) => u.projects.includes(a.id)).map((a) => a.name).join(', ') || 'No projects yet'}</span></span>
+              <span className="tags">{inBots(u.username)}<span className="tag">{u.readOnly ? 'Read only' : 'Can change'}</span></span>
+              <span className="acts">
+                <button type="button" className="btn btn-sm btn-bare" onClick={() => editUser(u)}>Edit</button>
+                <button type="button" className="btn btn-sm btn-bare btn-dng" onClick={() => setForm({ title: `Delete ${u.username}`, note: 'They are signed out at once and lose the bots too.', submit: 'Delete admin', danger: true, run: () => Access.removeUser(u.id) })}>Delete</button>
+              </span>
             </div>
-          </section>
-        )}
-
-      </div>
+          ))}
+        </div>
+      )}
       {form && (
         <FormDialog
           title={form.title}
@@ -109,6 +99,6 @@ export default function AccessPage() {
           }}
         />
       )}
-    </div>
+    </SettingsPage>
   )
 }

@@ -3,10 +3,13 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -68,6 +71,8 @@ func TestBotLinksAndManages(t *testing.T) {
 			fmt.Fprint(w, `{"action":{"id":1,"status":"running"}}`)
 		case r.URL.Path == "/servers":
 			fmt.Fprintf(w, `{"servers":[%s,{"id":8,"name":"shop-db","status":"off","server_type":{"name":"cx32","cores":4,"memory":8}}],"meta":{"pagination":{"page":1,"next_page":null}}}`, web)
+		case r.URL.Path == "/servers/8":
+			fmt.Fprint(w, `{"server":{"id":8,"name":"shop-db","status":"off","server_type":{"name":"cx32","cores":4,"memory":8}}}`)
 		case r.URL.Path == "/servers/7":
 			fmt.Fprintf(w, `{"server":%s}`, web)
 		case r.URL.Path == "/servers/7/metrics":
@@ -166,7 +171,7 @@ func TestBotLinksAndManages(t *testing.T) {
 	if !heard("✅ ریبوت شد") {
 		t.Fatal("the end of the action was not reported", said)
 	}
-	for _, c := range []struct{ text, want string }{{"/start", "در ماه"}, {"203.0.113", "Falkenstein"}, {"shop", "نتیجه"}, {"nothing", "پیدا نشد"}, {"/invoices", "فاکتور"}, {"/servers", "همه"}} {
+	for _, c := range []struct{ text, want string }{{"/start", "€"}, {"203.0.113", "Falkenstein"}, {"shop", "نتیجه"}, {"nothing", "پیدا نشد"}, {"/invoices", "فاکتور"}, {"/servers", "همه"}} {
 		mu.Lock()
 		said = nil
 		mu.Unlock()
@@ -241,6 +246,17 @@ func TestBotLinksAndManages(t *testing.T) {
 		t.Fatal("a deleted admin is still linked", err)
 	}
 
+	day := 19
+	if _, err := store.Update(ctx, acc, "A<b> & co", "", "", false, nil, &day, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []screen{
+		homeScreen(ctx, owner), serversScreen(ctx, owner, "*", 0), serverScreen(ctx, acc, 7, "✅ ریبوت شد"), serverScreen(ctx, acc, 8, ""),
+		askScreen(ctx, acc, 7, "poweroff", time.Now()), progressScreen(&follow{acc, "reboot", "shop-web", 7, 1}, 40), invoicesScreen(owner, ""),
+	} {
+		checkRich(t, s)
+	}
+
 	// an expired link does nothing, a new one ends the one before
 	old, _ := BotCode(owner, "bale")
 	fresh, _ := BotCode(owner, "bale")
@@ -263,6 +279,25 @@ func TestBotLinksAndManages(t *testing.T) {
 	}
 	if err := BotUnlink(owner, "bale", 5); err != nil || linked("bale", 5) {
 		t.Fatal("still linked", err)
+	}
+}
+
+// Telegram refuses a message with an unclosed or unknown tag.
+func checkRich(t *testing.T, s screen) {
+	t.Helper()
+	t.Logf("RICH %s", mustJSON(map[string]any{"html": s.rich(), "keys": s.keys, "plain": render("bale", s.plain())}))
+	d := xml.NewDecoder(strings.NewReader("<x>" + strings.NewReplacer("<br>", "", " striped compact", "").Replace(s.rich()) + "</x>"))
+	for {
+		token, err := d.Token()
+		if err == io.EOF {
+			return
+		}
+		if err != nil {
+			t.Fatal(err, s.rich())
+		}
+		if tag, ok := token.(xml.StartElement); ok && !slices.Contains([]string{"x", "h3", "p", "b", "code", "table", "tr", "th", "td", "details", "summary", "footer"}, tag.Name.Local) {
+			t.Fatal("tag", tag.Name.Local)
+		}
 	}
 }
 

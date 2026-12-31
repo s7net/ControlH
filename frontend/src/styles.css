@@ -399,14 +399,42 @@ html[data-menu="mini"]{--side:64px}
 .try>span{min-width:0;overflow-wrap:anywhere}
 .try-ok{border-color:var(--run-line);color:var(--run)}
 .try-bad{border-color:var(--accent-line);color:var(--accent-soft)}
+/* settings */
+.settings{padding:20px 40px 64px;max-width:1080px}
+.settings>header{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:28px}
+.settings>header>div{flex:1 1 320px}
+.settings h1{margin:0}
+.settings>header p{margin:4px 0 0;max-width:60ch;line-height:1.6}
+.block{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:16px 40px;padding:28px 0;border-top:1px solid var(--line)}
+.block h2{margin:0;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.block>div:first-child p{margin:6px 0 0;font-size:13px;line-height:1.6;color:var(--t2)}
+.list>p{margin:0;padding:18px 20px}
+.list>footer{padding:12px 20px;border-top:1px solid var(--line)}
+.item{display:flex;align-items:center;gap:12px 14px;padding:14px 20px}
+.item+.item{border-top:1px solid var(--line)}
+.item-ico{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--hover);color:var(--t2);flex:none}
+.item-text{flex:1;min-width:0;display:grid;line-height:20px;overflow-wrap:anywhere}
+.item-text b{font-weight:500}
+.item-text bdi{text-align:left}
+.item-text>span{font-size:13px;color:var(--t3)}
+.tags{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+@media (max-width:1099px){.settings{padding:16px 16px 64px}}
+@media (max-width:759px){
+  .block{grid-template-columns:minmax(0,1fr)}
+  .item:has(.acts){flex-wrap:wrap}
+  .item .acts{width:100%;padding-left:46px;margin-left:-10px}
+  .item .item-text{flex-basis:50%}
+}
 /* bots */
 .bots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;align-items:start;margin-top:28px}
 .bot>header{display:flex;align-items:center;gap:12px;padding:20px 20px 0}
 .bot>header>div{flex:1;min-width:0;overflow-wrap:anywhere;line-height:20px}
 .bot h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
 .bot-mark{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;flex:none}
-.bot-mark svg{width:24px;height:24px}
-.bot-body{padding:20px}
+.bot-mark svg{width:55%;height:55%}
+.tag .bot-mark{width:14px;height:14px;border-radius:4px;margin-left:-3px}
+.bot-body{margin:0;padding:20px;line-height:1.6}
+.bot h3{margin:0 0 12px;font-size:13px;font-weight:500;color:var(--t2)}
 .bot-error{display:flex;gap:10px;margin:16px 20px 0;padding:10px 12px;border-radius:8px;background:var(--accent-dim);color:var(--accent-soft);font-size:13px;line-height:18px}
 .bot-error span{min-width:0;overflow-wrap:anywhere}
 .bot>footer{display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px;border-top:1px solid var(--line)}
@@ -416,15 +444,23 @@ html[data-menu="mini"]{--side:64px}
 .steps li::before{content:counter(s);position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:var(--hover);color:var(--t2);font-size:12px;font-weight:500;text-align:center}
 .steps li:not(:last-child)::after{content:'';position:absolute;left:11.5px;top:28px;bottom:4px;width:1px;background:var(--line2)}
 .steps .field{margin-top:8px}
-.people{list-style:none;margin:-4px 0 16px;padding:0}
+.people{list-style:none;margin:-4px 0 16px;padding:0;line-height:18px}
 .people li{display:flex;align-items:center;gap:12px;min-height:48px}
-.people bdi{flex:1;text-align:left;min-width:0;overflow-wrap:anywhere}
 .face{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--hover);color:var(--t2);font-size:13px;font-weight:600;flex:none}
 .link-code{display:grid;gap:12px}
 a.btn{border-radius:6px}
 .link-code p{margin:0;font-size:13px;line-height:20px;color:var(--t2)}
 .link-code .m{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
-.link-code .wait{display:flex;align-items:baseline;gap:8px;color:var(--t3)}
+.link-code p .m{white-space:normal;color:var(--fg);user-select:all}
+/* the time left, as a row of lights that go out */
+.clock{display:flex;align-items:center;gap:12px;font-size:13px}
+.clock>span:first-child{flex:1;display:grid;grid-template-columns:repeat(20,1fr);gap:2px}
+.clock i{height:8px;border-radius:1px;background:var(--line);transition:background .3s}
+.clock i.on{background:var(--run)}
+.clock .m{flex:none}
+.claim{margin-top:20px;font-size:13px;line-height:20px}
+.claim label{display:block;margin-bottom:8px;color:var(--t2)}
+.claim p{margin:8px 0 0;color:var(--t3)}
 .bot-does{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin:0;padding:0;list-style:none}
 .bot-does li{display:grid;gap:4px;align-content:start;padding:18px;font-size:13px;line-height:19px}
 .bot-does .ico{margin-bottom:8px;color:var(--t3)}

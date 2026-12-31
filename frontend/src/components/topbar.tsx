@@ -46,6 +46,9 @@ const PROJECT_NAV = [
 ]
 const GROUP_STARTS = ['/volumes', '/primary-ips', '/ssh-keys']
 
+// The panel itself, in the same menu.
+const SETTINGS_NAV = [entry('/settings/account', 'Account', Ic.User), entry('/settings/admins', 'Admins', Ic.Users), entry('/settings/bots', 'Bots', Ic.Chat)]
+
 function AccountSwitcher({ compact }: { compact?: boolean }) {
   const { accounts, active, loaded, select } = useAccounts()
   const navigate = useNavigate()
@@ -232,7 +235,10 @@ export function TopBar({
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const height = desktop ? 64 : 52
-  const inProject = !['/projects', '/access', '/bots', '/profile'].includes(pathname)
+  const { me } = useAccounts()
+  const settings = pathname.startsWith('/settings')
+  const hasMenu = pathname !== '/projects'
+  const nav = !settings ? PROJECT_NAV : me?.owner ? SETTINGS_NAV : SETTINGS_NAV.filter((item) => item.label !== 'Admins')
   const [menu, setMenuOpen] = useState(false)
   const [place, setPlace] = useState(getMenu)
   const menuButton = (to: MenuPlace, label: string, icon: React.ReactNode) => (
@@ -241,16 +247,16 @@ export function TopBar({
       <span className="nav-label">{label}</span>
     </button>
   )
-  const here = PROJECT_NAV.find((item) => item.match(pathname))
+  const here = nav.find((item) => item.match(pathname))
   const padding = desktop ? '0 28px 0 40px' : '0 8px 0 16px'
 
   return (
-    <div className={inProject ? 'in-project' : undefined}>
+    <div className={hasMenu ? 'in-project' : undefined}>
       <div className="topbar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height, padding, gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: desktop ? 14 : 10, minWidth: 0 }}>
           <Link to="/projects" aria-label="All projects" style={{ display: 'flex', alignItems: 'center', gap: desktop ? 12 : 10, flex: 'none' }}>
             <Logo size={desktop ? 24 : 22} />
-            {(desktop || !inProject) && (
+            {(desktop || !hasMenu) && (
               <span
                 style={{ fontSize: 14, fontWeight: 500 }}
               >
@@ -258,16 +264,16 @@ export function TopBar({
               </span>
             )}
           </Link>
-          {desktop && inProject && (
+          {desktop && hasMenu && (
             <>
               <span className="t3" aria-hidden="true">/</span>
               <Link to="/projects" style={{ fontSize: 14, fontWeight: 500 }}>Projects</Link>
             </>
           )}
-          {inProject && (
+          {hasMenu && (
             <>
               <span className="t3" aria-hidden="true">/</span>
-              <AccountSwitcher compact={!desktop} />
+              {settings ? <span style={{ fontSize: 14, fontWeight: 500 }}>Settings</span> : <AccountSwitcher compact={!desktop} />}
             </>
           )}
         </div>
@@ -279,10 +285,10 @@ export function TopBar({
             </button>
           )}
           <ThemeToggle />
-          <Link to="/profile" className="btn btn-ico btn-bare" aria-label="Profile" title="Profile">
-            <Ic.User />
+          <Link to="/settings/account" className="btn btn-ico btn-bare" aria-label="Settings" title="Settings" aria-current={settings ? 'page' : undefined}>
+            <Ic.Gear />
           </Link>
-          {/* phones have no room for it; the profile page has it too */}
+          {/* phones have no room for it; Settings → Account has it too */}
           {desktop && (
             <button className="btn btn-ico btn-bare" aria-label="Sign out" title="Sign out" onClick={onSignOut} type="button">
               <Ic.SignOut />
@@ -291,16 +297,16 @@ export function TopBar({
         </div>
       </div>
 
-      {inProject && !desktop && here && (
+      {hasMenu && !desktop && here && (
         <button type="button" className="nav-pick" aria-expanded={menu} aria-controls="project-menu" onClick={() => setMenuOpen((v) => !v)}>
           <here.icon />
           <span style={{ flex: 1 }}>{here.label}</span>
           <span className="t3" style={{ display: 'inline-flex', transform: menu ? 'rotate(180deg)' : undefined, transition: 'transform .25s' }}><Ic.ChevronDown /></span>
         </button>
       )}
-      {inProject && (desktop || menu || !here) && (
-        <nav id="project-menu" aria-label="Project" className={desktop ? 'project-nav hscroll' : 'nav-grid'}>
-          {PROJECT_NAV.map((item) => {
+      {hasMenu && (desktop || menu || !here) && (
+        <nav id="project-menu" aria-label={settings ? 'Settings' : 'Project'} className={desktop ? 'project-nav hscroll' : 'nav-grid'}>
+          {nav.map((item) => {
             const active = item.match(pathname)
             return (
               <Link key={item.to} to={item.to} title={place === 'mini' ? item.label : undefined} ref={active && desktop ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined} onClick={(e) => {
@@ -325,19 +331,5 @@ export function TopBar({
         </nav>
       )}
     </div>
-  )
-}
-
-/** Tabs of the pages about you and the panel, not about one project. */
-export function ProfileTabs() {
-  const { me } = useAccounts()
-  const { pathname } = useLocation()
-  if (!me?.owner) return null
-  return (
-    <nav aria-label="Profile" style={{ display: 'flex', gap: 20, marginBottom: 24, borderBottom: '1px solid var(--line)' }}>
-      {[['/profile', 'Profile'], ['/access', 'Admins'], ['/bots', 'Bots']].map(([to, label]) => (
-        <Link key={to} to={to} className={pathname === to ? 'tab tab-on' : 'tab'} aria-current={pathname === to ? 'page' : undefined}>{label}</Link>
-      ))}
-    </nav>
   )
 }

@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"html"
 	"slices"
 	"strings"
 	"sync"
@@ -14,78 +13,23 @@ import (
 	"hector/backend/hetzner"
 )
 
-// What the bots show. Texts mark bold, copyable and boxed parts with control
-// characters; render turns them into what each messenger understands.
-
-func bold(s string) string { return "\x01" + s + "\x02" }
-func code(s string) string { return "\x03" + s + "\x04" }
-func box(s string) string  { return "\x05" + s + "\x06" }
-
-var (
-	telegramMarks = strings.NewReplacer("\x01", "<b>", "\x02", "</b>", "\x03", "<code>", "\x04", "</code>", "\x05", "<blockquote>", "\x06", "</blockquote>")
-	// Bale reads every text as Markdown and has no escapes
-	baleMarks = strings.NewReplacer("*", "∗", "\x01", "*", "\x02", "*", "\x03", "", "\x04", "", "\x05", "", "\x06", "")
-)
-
-func render(kind, text string) string {
-	// each line reads right to left, also one that starts with a server name
-	text = "\u200f" + strings.ReplaceAll(text, "\n", "\n\u200f")
-	if kind == "telegram" {
-		return telegramMarks.Replace(html.EscapeString(text))
-	}
-	return baleMarks.Replace(text)
-}
-
-type button struct {
-	Text  string    `json:"text"`
-	Data  string    `json:"callback_data,omitempty"` // at most 64 bytes
-	Style string    `json:"style,omitempty"`         // primary, success, danger
-	Copy  *copyText `json:"copy_text,omitempty"`
-}
-
-type copyText struct {
-	Text string `json:"text"`
-}
-
-func btn(text, data string) button { return button{Text: text, Data: data} }
-
-type screen struct {
-	text   string
-	keys   [][]button
-	follow *follow // a running action whose end belongs in this message
-}
-
-func (s screen) body(kind string, chat int64) map[string]any {
-	b := map[string]any{"chat_id": chat, "text": render(kind, s.text)}
-	if kind == "telegram" {
-		b["parse_mode"] = "HTML"
-	}
-	if len(s.keys) > 0 {
-		b["reply_markup"] = map[string]any{"inline_keyboard": s.keys}
-	}
-	return b
-}
-
-// grid puts buttons side by side.
-func grid(list []button, columns int) [][]button {
-	var out [][]button
-	for row := range slices.Chunk(list, columns) {
-		out = append(out, row)
-	}
-	return out
-}
+// What the bots show; botrender.go turns it into messages.
 
 var faDigits = strings.NewReplacer("0", "۰", "1", "۱", "2", "۲", "3", "۳", "4", "۴", "5", "۵", "6", "۶", "7", "۷", "8", "۸", "9", "۹", ".", "٫")
 
 // num writes numbers the Persian way; names and addresses stay out of it.
 func num(format string, args ...any) string { return faDigits.Replace(fmt.Sprintf(format, args...)) }
 
+var months = []string{"ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"}
+
+func day(t time.Time) string { return num("%d ", t.Day()) + months[t.Month()-1] }
+
 func bar(percent float64) string {
-	n := min(10, max(0, int(percent/10+0.5)))
+	n := min(8, max(0, int(percent/12.5+0.5)))
 	if n == 0 && percent > 0 {
 		n = 1
 	}
-	return strings.Repeat("▰", n) + strings.Repeat("▱", 10-n)
+	return strings.Repeat("▰", n) + strings.Repeat("▱", 8-n)
 }
 
 func money(v float64, currency string) string {
@@ -200,6 +144,27 @@ func collect(ctx context.Context, who Identity, project string) (list []botServe
 	return list, failed, err
 }
 
+// lights shows servers as the panel does: one light each, as long as they fit.
+func lights(list []botServer) string {
+	on := 0
+	marks := ""
+	for _, s := range list {
+		if s.Status == "running" {
+			on++
+		}
+		marks += statusMark(s.Status)
+	}
+	switch {
+	case len(list) == 0:
+		return "—"
+	case len(list) <= 5:
+		return marks
+	case on == len(list):
+		return num("🟢 %d", on)
+	}
+	return num("🟢 %d  🔴 %d", on, len(list)-on)
+}
+
 func countLine(list []botServer) string {
 	on := 0
 	for _, s := range list {
@@ -207,21 +172,22 @@ func countLine(list []botServer) string {
 			on++
 		}
 	}
-	if len(list) == 0 {
+	switch {
+	case len(list) == 0:
 		return "هنوز سروری نیست."
+	case on == len(list) && on == 1:
+		return "تنها سرور اینجا روشن است."
+	case on == len(list):
+		return num("هر %d سرور روشن‌اند.", on)
 	}
-	line := num("🟢 %d روشن", on)
-	if on < len(list) {
-		line += num(" · 🔴 %d خاموش", len(list)-on)
-	}
-	return line
+	return bold(num("%d سرور خاموش", len(list)-on)) + num(" و %d سرور روشن", on)
 }
 
 func failedLine(failed []string) string {
 	if len(failed) == 0 {
 		return ""
 	}
-	return "\n⚠️ جواب نداد: " + strings.Join(failed, "، ")
+	return "\n⚠️ هتزنر برای این‌ها جواب نداد: " + strings.Join(failed, "، ")
 }
 
 func homeScreen(ctx context.Context, who Identity) screen {
@@ -229,37 +195,47 @@ func homeScreen(ctx context.Context, who Identity) screen {
 	if len(projects) == 0 {
 		return screen{text: bold("ControlH") + "\n\nهنوز پروژه‌ای برای شما نیست. پروژه‌ها در پنل ساخته و به ادمین‌ها داده می‌شوند."}
 	}
+	now := time.Now()
 	list, failed, _ := collect(ctx, who, "*")
-	perProject := map[string]int{}
-	total, currency := 0.0, "EUR"
+	perProject := map[string][]botServer{}
 	for _, s := range list {
-		perProject[s.project.ID]++
-		total += s.price
-		currency = s.currency
+		perProject[s.project.ID] = append(perProject[s.project.ID], s)
 	}
-	text := bold("ControlH") + "\n\n" + countLine(list)
-	if total > 0 {
-		text += "\n💶 " + money(total, currency) + " در ماه"
-	}
-	if acc, ok := nextInvoice(projects, time.Now()); ok {
-		text += "\n🧾 " + acc.Name + ": " + invoiceState(acc, time.Now())
-	}
-	text += failedLine(failed) + "\n\nیک پروژه را انتخاب کنید، یا اسم و IP سرور را بنویسید."
 
+	rows := [][]string{{"پروژه", "سرورها", "ماهانه"}}
+	total, currency := 0.0, "EUR"
 	var buttons []button
 	for i, acc := range projects {
 		if i == maxButtons {
 			break
 		}
-		label := acc.Name
-		if n := perProject[acc.ID]; n > 0 {
-			label += num(" (%d)", n)
+		cost, price := 0.0, ""
+		for _, s := range perProject[acc.ID] {
+			cost += s.price
+			currency = s.currency
 		}
-		buttons = append(buttons, btn(label, "s:"+acc.ID))
+		if cost > 0 {
+			price = money(cost, currency)
+		}
+		total += cost
+		mark := lights(perProject[acc.ID])
+		if slices.Contains(failed, acc.Name) {
+			mark = "⚠️"
+		}
+		rows = append(rows, []string{acc.Name, mark, price})
+		buttons = append(buttons, btn(acc.Name, "s:"+acc.ID))
 	}
-	keys := grid(buttons, 2)
-	last := []button{btn("همه‌ی سرورها", "s:*"), btn("فاکتورها", "n")}
-	return screen{text: text, keys: append(keys, last, []button{btn("↻ به‌روزرسانی", "h")})}
+	if len(projects) > 1 && total > 0 {
+		rows = append(rows, []string{bold("جمع"), "", bold(money(total, currency))})
+	}
+	doc := []block{head("ControlH"), para(countLine(list) + failedLine(failed)), table(rows...)}
+	if acc, ok := nextInvoice(projects, now); ok {
+		doc = append(doc, para("🧾 فاکتور "+bold(acc.Name)+": "+invoiceState(acc, now)))
+	}
+	return screen{
+		doc:  append(doc, hint("برای پیدا کردن سرور، اسم یا IP آن را بنویسید.")),
+		keys: append(grid(buttons, 2), []button{btn("همه‌ی سرورها", "s:*"), btn("↻ به‌روزرسانی", "h")}),
+	}
 }
 
 func serversScreen(ctx context.Context, who Identity, project string, page int) screen {
@@ -271,12 +247,11 @@ func serversScreen(ctx context.Context, who Identity, project string, page int) 
 	if project != "*" {
 		title = projectName(project)
 	}
-	text := bold(title) + "\n\n" + countLine(list)
+	doc := []block{head(title), para(countLine(list) + failedLine(failed))}
 	if acc, ok := accountStore.Get(project); ok && acc.InvoiceDay > 0 {
-		text += "\n🧾 فاکتور: " + invoiceState(acc, time.Now())
+		doc = append(doc, para("🧾 فاکتور: "+invoiceState(acc, time.Now())))
 	}
-	text += failedLine(failed)
-	return listScreen(text, list, project == "*", page, "s:"+project)
+	return listScreen(doc, list, project == "*", page, "s:"+project)
 }
 
 const (
@@ -286,15 +261,22 @@ const (
 )
 
 // listScreen is one page of servers; more pages open with here + ":PAGE".
-func listScreen(text string, list []botServer, withProject bool, page int, here string) screen {
+func listScreen(doc []block, list []botServer, withProject bool, page int, here string) screen {
 	pages := max(1, (len(list)+perPage-1)/perPage)
 	page = min(max(page, 0), pages-1)
+	rows := [][]string{{"سرور", "IP", "ماهانه"}}
 	var buttons []button
 	for _, s := range list[page*perPage : min(len(list), (page+1)*perPage)] {
 		label := statusMark(s.Status) + " " + s.Name
 		if withProject {
 			label += " · " + s.project.Name
 		}
+		ip4, ip6 := addresses(s.Server)
+		price := ""
+		if s.price > 0 {
+			price = money(s.price, s.currency)
+		}
+		rows = append(rows, []string{statusMark(s.Status) + " " + s.Name, code(cmp.Or(ip4, ip6, "—")), price})
 		buttons = append(buttons, btn(label, fmt.Sprintf("v:%s:%d", s.project.ID, s.ID)))
 	}
 	columns := 2
@@ -302,8 +284,11 @@ func listScreen(text string, list []botServer, withProject bool, page int, here 
 		columns = 1
 	}
 	keys := grid(buttons, columns)
+	if len(buttons) > 0 {
+		doc = append(doc, table(rows...))
+	}
 	if pages > 1 {
-		text += num("\nصفحه‌ی %d از %d", page+1, pages)
+		doc = append(doc, hint(num("صفحه‌ی %d از %d", page+1, pages)))
 		var turn []button
 		if page > 0 {
 			turn = append(turn, btn("‹ قبلی", fmt.Sprintf("%s:%d", here, page-1)))
@@ -313,7 +298,7 @@ func listScreen(text string, list []botServer, withProject bool, page int, here 
 		}
 		keys = append(keys, turn)
 	}
-	return screen{text: text, keys: append(keys, []button{btn("خانه", "h"), btn("↻ به‌روزرسانی", fmt.Sprintf("%s:%d", here, page))})}
+	return screen{doc: doc, keys: append(keys, []button{btn("خانه", "h"), btn("↻ به‌روزرسانی", fmt.Sprintf("%s:%d", here, page))})}
 }
 
 // searchScreen answers a typed name or address.
@@ -333,12 +318,15 @@ func searchScreen(ctx context.Context, who Identity, query string) screen {
 	case len(list) == 0:
 		return screen{text: "سروری با «" + query + "» پیدا نشد." + failedLine(failed), keys: [][]button{{btn("همه‌ی سرورها", "s:*"), btn("خانه", "h")}}}
 	}
-	text := bold("نتیجه‌ی «"+query+"»") + "\n\n" + countLine(list) + failedLine(failed)
+	doc := []block{head(num("%d نتیجه", len(list)) + " برای «" + query + "»")}
+	if len(failed) > 0 {
+		doc = append(doc, para(strings.TrimSpace(failedLine(failed))))
+	}
 	if len(list) > perPage { // a query does not fit in a button, so there are no pages
-		text += num("\n%d مورد اول از %d. دقیق‌تر بنویسید.", perPage, len(list))
+		doc = append(doc, para(num("%d مورد اول را می‌بینید. برای بقیه دقیق‌تر بنویسید.", perPage)))
 		list = list[:perPage]
 	}
-	s := listScreen(text, list, true, 0, "")
+	s := listScreen(doc, list, true, 0, "")
 	s.keys[len(s.keys)-1] = []button{btn("خانه", "h")}
 	return s
 }
@@ -381,32 +369,43 @@ func serverScreen(ctx context.Context, project string, id int64, note string) sc
 	idx, _ := prices(ctx, accID, c)
 	item := toFleetItem(*srv, idx, hetzner.Action{}, cpuForServers(ctx, c, []hetzner.Server{*srv})[id])
 
-	text := ""
+	doc := []block{head(statusMark(srv.Status) + " " + srv.Name)}
 	if note != "" {
-		text = note + "\n\n"
+		doc = append(doc, para(note))
 	}
-	text += statusMark(srv.Status) + " " + bold(srv.Name) + " · " + statusName(srv.Status) + "\nپروژه: " + projectName(accID) + "\n\n"
-
-	facts := []string{fmt.Sprintf("%s · %d vCPU · %g GB RAM · %d GB", strings.ToUpper(item.Type.Name), item.Type.Cores, item.Type.MemoryGB, srv.PrimaryDiskSize)}
-	if item.Location.City != "" {
-		facts = append(facts, item.Location.City+flag(item.Location.Country))
-	}
-	if item.IPv4 != "" {
-		facts = append(facts, code(item.IPv4))
-	} else if item.IPv6 != "" {
-		facts = append(facts, code(item.IPv6))
-	}
-	text += box(strings.Join(facts, "\n")) + "\n"
-
+	rows := [][]string{{"وضعیت", bold(statusName(srv.Status))}}
 	if item.CPU != nil {
-		text += "\nپردازنده\n" + bar(item.CPU.Now) + num("  %.0f٪", item.CPU.Now)
+		rows = append(rows, []string{"پردازنده", bar(item.CPU.Now) + num(" %.0f٪", item.CPU.Now)})
 	}
 	if t := item.Traffic; t.IncludedBytes > 0 {
-		text += "\nترافیک ماه\n" + bar(float64(t.OutBytes)/float64(t.IncludedBytes)*100) + num("  %.1f از %.0f ترابایت", tb(t.OutBytes), tb(t.IncludedBytes))
+		rows = append(rows, []string{"ترافیک ماه", bar(float64(t.OutBytes)/float64(t.IncludedBytes)*100) + num(" %.1f از %.0f ترابایت", tb(t.OutBytes), tb(t.IncludedBytes))})
+	}
+	if item.IPv4 != "" {
+		rows = append(rows, []string{"IPv4", code(item.IPv4)})
+	}
+	if item.Location.City != "" {
+		rows = append(rows, []string{"مکان", item.Location.City + flag(item.Location.Country)})
 	}
 	if !item.PriceUnknown && item.Price > 0 {
-		text += "\n\n💶 " + money(item.Price, currencyOr(idx, "EUR")) + " در ماه"
+		rows = append(rows, []string{"هزینه‌ی ماه", money(item.Price, currencyOr(idx, "EUR"))})
 	}
+	specs := [][]string{
+		{"پروژه", projectName(accID)},
+		{"نوع", strings.ToUpper(item.Type.Name)},
+		{"پردازنده", num("%d هسته", item.Type.Cores)},
+		{"رم", num("%g گیگابایت", item.Type.MemoryGB)},
+		{"دیسک", num("%d گیگابایت", srv.PrimaryDiskSize)},
+	}
+	if item.Image != "" {
+		specs = append(specs, []string{"سیستم‌عامل", item.Image})
+	}
+	if item.IPv6 != "" {
+		specs = append(specs, []string{"IPv6", code(item.IPv6)})
+	}
+	if !item.Created.IsZero() {
+		specs = append(specs, []string{"ساخته شده", day(item.Created) + num(" %d", item.Created.Year())})
+	}
+	doc = append(doc, facts(rows...), more("مشخصات", specs...))
 
 	act := func(name string) button {
 		a := botActions[name]
@@ -426,7 +425,7 @@ func serverScreen(ctx context.Context, project string, id int64, note string) sc
 			keys = append(keys, []button{{Text: "📋 کپی IP", Copy: &copyText{ip}}})
 		}
 	}
-	return screen{text: text, keys: append(keys, []button{btn("↩ "+projectName(accID), "s:"+accID), btn("↻ به‌روزرسانی", fmt.Sprintf("v:%s:%d", accID, id))})}
+	return screen{doc: doc, keys: append(keys, []button{btn("↩ "+projectName(accID), "s:"+accID), btn("↻ به‌روزرسانی", fmt.Sprintf("v:%s:%d", accID, id))})}
 }
 
 func askScreen(ctx context.Context, project string, id int64, name string, now time.Time) screen {
@@ -439,16 +438,16 @@ func askScreen(ctx context.Context, project string, id int64, name string, now t
 		return errorScreen(err, "s:"+accID)
 	}
 	a := botActions[name]
-	facts := "پروژه: " + projectName(accID)
+	rows := [][]string{{"پروژه", projectName(accID)}}
 	if ip4, ip6 := addresses(*srv); ip4+ip6 != "" {
-		facts += "\n" + code(cmp.Or(ip4, ip6))
+		rows = append(rows, []string{"IP", code(cmp.Or(ip4, ip6))})
 	}
 	style := "danger"
 	if name == "create_image" {
 		style = "success"
 	}
 	return screen{
-		text: bold(a.title+" «"+srv.Name+"»؟") + "\n\n" + box(facts) + "\n\n" + a.warn,
+		doc: []block{head(a.title + " «" + srv.Name + "»؟"), para(a.warn), facts(rows...)},
 		keys: [][]button{{
 			{Text: "بله، انجام بده", Data: fmt.Sprintf("y:%s:%d:%s:%d", accID, id, name, now.Unix()), Style: style},
 			btn("انصراف", fmt.Sprintf("v:%s:%d", accID, id)),
@@ -458,7 +457,7 @@ func askScreen(ctx context.Context, project string, id int64, name string, now t
 
 func progressScreen(f *follow, percent int) screen {
 	return screen{
-		text:   "⏳ " + bold(f.server) + "\n" + botActions[f.name].doing + "…\n\n" + bar(float64(percent)) + num("  %d٪", percent),
+		doc:    []block{head("⏳ " + f.server), para(botActions[f.name].doing + "…\n" + bar(float64(percent)) + num(" %d٪", percent))},
 		keys:   [][]button{{btn("↩ "+projectName(f.project), "s:"+f.project)}},
 		follow: f,
 	}
@@ -487,26 +486,33 @@ func invoicesScreen(who Identity, note string) screen {
 	now := time.Now()
 	list := slices.DeleteFunc(visible(who), func(a accounts.Account) bool { return a.InvoiceDay == 0 })
 	slices.SortStableFunc(list, func(a, b accounts.Account) int { return cmp.Compare(invoiceOrder(a, now), invoiceOrder(b, now)) })
-	text := ""
+	doc := []block{head("فاکتورهای هتزنر")}
 	if note != "" {
-		text = note + "\n\n"
+		doc = append(doc, para(note))
 	}
-	text += bold("فاکتورهای هتزنر") + "\n"
+	rows := [][]string{{"پروژه", "تاریخ", "وضعیت"}}
 	var keys [][]button
 	for i, a := range list {
 		if i == maxButtons {
 			break
 		}
-		due, _, unpaid := unpaidDays(a, now)
-		mark := "▫️"
+		due, days, unpaid := unpaidDays(a, now)
 		if unpaid {
-			mark = "🔸"
 			keys = append(keys, []button{{Text: "✅ " + a.Name + " پرداخت شد", Data: "i:" + a.ID + ":" + due.Format(time.DateOnly), Style: "success"}})
+			state := num("🔸 %d روز گذشته، پرداخت نشده", days)
+			if days == 0 {
+				state = "🔸 امروز"
+			}
+			rows = append(rows, []string{a.Name, day(due), state})
+			continue
 		}
-		text += "\n" + mark + " " + bold(a.Name) + ": " + invoiceState(a, now)
+		left := daysToInvoice(a.InvoiceDay, now)
+		rows = append(rows, []string{a.Name, day(now.AddDate(0, 0, left)), inDays(left)})
 	}
 	if len(list) == 0 {
-		text += "\nبرای هیچ پروژه‌ای تاریخ فاکتور تنظیم نشده. در پنل، Edit پروژه را بزنید و تاریخ را انتخاب کنید."
+		doc = append(doc, para("برای هیچ پروژه‌ای تاریخ فاکتور تنظیم نشده. در پنل، Edit پروژه را بزنید و تاریخ را انتخاب کنید."))
+	} else {
+		doc = append(doc, table(rows...))
 	}
-	return screen{text: text, keys: append(keys, []button{btn("خانه", "h")})}
+	return screen{doc: doc, keys: append(keys, []button{btn("خانه", "h")})}
 }

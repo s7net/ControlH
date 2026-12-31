@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -32,6 +33,7 @@ func TestBotLinksAndManages(t *testing.T) {
 	var said, did []string
 	bot := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
+			ChatID int64           `json:"chat_id"`
 			Text   string          `json:"text"`
 			Markup json.RawMessage `json:"reply_markup"`
 		}
@@ -44,6 +46,14 @@ func TestBotLinksAndManages(t *testing.T) {
 		}
 		if strings.HasSuffix(r.URL.Path, "/getUpdates") {
 			fmt.Fprint(w, `{"ok":true,"result":[]}`)
+			return
+		}
+		if strings.HasSuffix(r.URL.Path, "/getChat") {
+			if body.ChatID == 404 {
+				fmt.Fprint(w, `{"ok":false,"description":"Bad Request: chat not found"}`)
+				return
+			}
+			fmt.Fprint(w, `{"ok":true,"result":{"id":9,"type":"private","first_name":"Sara"}}`)
 			return
 		}
 		fmt.Fprint(w, `{"ok":true,"result":{"username":"my_bot"}}`)
@@ -84,6 +94,8 @@ func TestBotLinksAndManages(t *testing.T) {
 		accountStore, botAPI, followEvery, botsData = oldStore, oldAPI, oldEvery, botsFile{}
 	})
 	ctx, acc := context.Background(), store.List()[0].ID
+	owner, _ := identityOf(OwnerID)
+	linked := func(kind string, chat int64) bool { _, ok := chatUser(kind, chat); return ok }
 
 	for _, bad := range []string{"", "hello", "1:x/../y", testToken + "/x"} {
 		if BotSave(ctx, "bale", bad) == nil {
@@ -93,7 +105,7 @@ func TestBotLinksAndManages(t *testing.T) {
 	if err := BotSave(ctx, "bale", testToken); err != nil {
 		t.Fatal(err)
 	}
-	if info := Bots()[1]; info.Username != "my_bot" || strings.Contains(info.TokenHint, "efgh") {
+	if info := Bots(owner)[1]; info.Username != "my_bot" || strings.Contains(info.TokenHint, "efgh") {
 		t.Fatalf("%+v", info)
 	}
 
@@ -112,7 +124,7 @@ func TestBotLinksAndManages(t *testing.T) {
 	yes := func(at time.Time) string { return fmt.Sprintf("y:%s:7:reboot:%d", acc, at.Unix()) }
 
 	// nobody is linked yet, and a wrong code changes nothing
-	code, err := BotCode("bale")
+	code, err := BotCode(owner, "bale")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,6 +184,73 @@ func TestBotLinksAndManages(t *testing.T) {
 		t.Fatal("paid up to", a.InvoicePaid)
 	}
 
+	// a limited admin gets in with a numeric ID and has only their own access
+	if err := UserSave("", "sara", "long-enough", true, []string{"other"}); err != nil {
+		t.Fatal(err)
+	}
+	sara, _ := identityOf(Users()[0].ID)
+	if _, err := BotClaim(ctx, sara, "bale", 404); !errors.Is(err, ErrBotChat) {
+		t.Fatal(err)
+	}
+	if _, err := BotClaim(ctx, sara, "bale", 5); !errors.Is(err, ErrBotTaken) {
+		t.Fatal("took the owner's chat", err)
+	}
+	if name, err := BotClaim(ctx, sara, "bale", 9); err != nil || name != "Sara" {
+		t.Fatal(name, err)
+	}
+	if err := BotUnlink(sara, "bale", 5); err != nil || !linked("bale", 5) {
+		t.Fatal("removed the owner's chat", err)
+	}
+	if got := Bots(sara)[1]; len(got.Chats) != 1 || got.TokenHint != "••••" {
+		t.Fatalf("%+v", got)
+	}
+	last := func(data string) string {
+		mu.Lock()
+		said = nil
+		mu.Unlock()
+		send(9, "private", "callback_query", data)
+		return strings.Join(said, "\n")
+	}
+	for _, data := range []string{"s:" + acc, "v:" + acc + ":7", "i:" + acc + ":2027-12-19", yes(time.Now())} {
+		if got := last(data); !strings.Contains(got, "دسترسی ندارد") {
+			t.Errorf("%s: %q", data, got)
+		}
+	}
+	if got := last("s:*"); strings.Contains(got, "shop") || strings.Contains(got, "Default") {
+		t.Error("sees another project:", got)
+	}
+	// now they may look at the project, but still change nothing
+	if err := UserSave(sara.ID, "sara", "", true, []string{acc}); err != nil {
+		t.Fatal(err)
+	}
+	if got := last("v:" + acc + ":7"); !strings.Contains(got, "Falkenstein") {
+		t.Error(got)
+	}
+	if got := last(yes(time.Now())); !strings.Contains(got, "دسترسی ندارد") || len(did) != 1 {
+		t.Error("a read-only admin rebooted", got, did)
+	}
+	sara, _ = identityOf(sara.ID)
+	for _, row := range serverScreen(ctx, acc, 7, "").forUser(sara).keys {
+		for _, b := range row {
+			if strings.HasPrefix(b.Data, "a:") {
+				t.Error("shows", b.Text)
+			}
+		}
+	}
+	if err := UserDelete(sara.ID); err != nil || linked("bale", 9) {
+		t.Fatal("a deleted admin is still linked", err)
+	}
+
+	// an expired link does nothing, a new one ends the one before
+	old, _ := BotCode(owner, "bale")
+	fresh, _ := BotCode(owner, "bale")
+	send(8, "private", "message", "/start "+old)
+	botsLive["bale"].codes[OwnerID] = botCode{fresh, time.Now().Add(-time.Second)}
+	send(8, "private", "message", "/start "+fresh)
+	if linked("bale", 8) {
+		t.Fatal("an old link worked")
+	}
+
 	// an alert with a key goes out once per period
 	mu.Lock()
 	said = nil
@@ -182,7 +261,7 @@ func TestBotLinksAndManages(t *testing.T) {
 	if len(said) != 1 {
 		t.Fatal(said)
 	}
-	if err := BotUnlink("bale", 5); err != nil || linked("bale", 5) {
+	if err := BotUnlink(owner, "bale", 5); err != nil || linked("bale", 5) {
 		t.Fatal("still linked", err)
 	}
 }

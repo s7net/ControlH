@@ -39,7 +39,9 @@ and runs it.
   remind you now and then.
 - **Telegram and Bale bots:** get an alert when a server turns off, is running out of
   traffic or has an invoice coming, and turn servers on and off, reboot them and take
-  snapshots from the chat. Set them up under Profile → Bots. Telegram goes through
+  snapshots from the chat. The owner adds the bots under Profile → Bots; then every admin
+  links their own chat there, with a 5-minute link or their numeric ID, and gets the same
+  access as in the panel. Telegram goes through
   `PROXY_URL` when it is set; Bale is always reached directly. The bots speak Persian.
 - **Look:** dark and light themes, on desktop and mobile.
 

@@ -16,6 +16,7 @@ const watchEvery = 2 * time.Minute
 type alert struct {
 	key, period, text string
 	keys              [][]button
+	project           string // only admins who can see it get the alert
 }
 
 type seenServer struct{ name, status string }
@@ -39,6 +40,7 @@ func watchServers() {
 				}
 			}
 			for _, a := range alerts {
+				a.project = acc.ID
 				broadcast(ctx, a)
 			}
 			cancel()
@@ -167,8 +169,8 @@ func invoiceAlerts(acc accounts.Account, now time.Time) []alert {
 	due, days, unpaid := unpaidDays(acc, now)
 	paid := [][]button{{{Text: "✅ پرداخت شد", Data: "i:" + acc.ID + ":" + due.Format(time.DateOnly), Style: "success"}}}
 	if unpaid && days >= 3 && left > 3 {
-		return []alert{{"invoice-late:" + acc.ID, due.AddDate(0, 0, days/3*3).Format(time.DateOnly),
-			"🧾 " + bold(acc.Name) + num("\nفاکتور هتزنر %d روز پیش آمد و هنوز تیک پرداخت نخورده. اگر پرداخت کرده‌اید، دکمه‌ی زیر را بزنید.", days), paid}}
+		return []alert{{key: "invoice-late:" + acc.ID, period: due.AddDate(0, 0, days/3*3).Format(time.DateOnly),
+			text: "🧾 " + bold(acc.Name) + num("\nفاکتور هتزنر %d روز پیش آمد و هنوز تیک پرداخت نخورده. اگر پرداخت کرده‌اید، دکمه‌ی زیر را بزنید.", days), keys: paid}}
 	}
 	if left > 3 || left == 0 && !unpaid {
 		return nil
@@ -179,10 +181,10 @@ func invoiceAlerts(acc accounts.Account, now time.Time) []alert {
 	} else {
 		paid = nil // not here yet
 	}
-	return []alert{{key, now.AddDate(0, 0, left).Format(time.DateOnly), "🧾 " + bold(acc.Name) + "\nفاکتور هتزنر: " + inDays(left), paid}}
+	return []alert{{key: key, period: now.AddDate(0, 0, left).Format(time.DateOnly), text: "🧾 " + bold(acc.Name) + "\nفاکتور هتزنر: " + inDays(left), keys: paid}}
 }
 
-// broadcast sends to everyone linked, and remembers it once someone got it.
+// broadcast sends to every linked admin who can see the project, and remembers it once someone got it.
 func broadcast(ctx context.Context, a alert) {
 	botsMu.Lock()
 	skip := a.key != "" && botsData.Sent[a.key] == a.period
@@ -194,7 +196,11 @@ func broadcast(ctx context.Context, a alert) {
 	arrived := false
 	for kind, rec := range bots {
 		for _, chat := range rec.Chats {
-			if err := sendBot(ctx, kind, rec.Token, chat.ID, screen{text: a.text, keys: a.keys}); err != nil {
+			who, ok := chat.identity()
+			if !ok || !who.CanSee(a.project) {
+				continue
+			}
+			if err := sendBot(ctx, kind, rec.Token, chat.ID, screen{text: a.text, keys: a.keys}.forUser(who)); err != nil {
 				log.Printf("[bot] %s: alert not sent: %v", kind, err)
 			} else {
 				arrived = true

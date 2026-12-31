@@ -141,10 +141,14 @@ type botServer struct {
 	currency string
 }
 
+func visible(who Identity) []accounts.Account {
+	return slices.DeleteFunc(accountStore.List(), func(a accounts.Account) bool { return !who.CanSee(a.ID) })
+}
+
 // collect reads the servers of a project, or of every one for "*". Projects
 // that did not answer are named in failed.
-func collect(ctx context.Context, project string) (list []botServer, failed []string, err error) {
-	projects := accountStore.List()
+func collect(ctx context.Context, who Identity, project string) (list []botServer, failed []string, err error) {
+	projects := visible(who)
 	if project != "*" {
 		acc, ok := accountStore.Get(project)
 		if !ok {
@@ -220,12 +224,12 @@ func failedLine(failed []string) string {
 	return "\n⚠️ جواب نداد: " + strings.Join(failed, "، ")
 }
 
-func homeScreen(ctx context.Context) screen {
-	projects := accountStore.List()
+func homeScreen(ctx context.Context, who Identity) screen {
+	projects := visible(who)
 	if len(projects) == 0 {
-		return screen{text: bold("ControlH") + "\n\nهنوز پروژه‌ای در پنل نیست. اول از پنل یک پروژه بسازید."}
+		return screen{text: bold("ControlH") + "\n\nهنوز پروژه‌ای برای شما نیست. پروژه‌ها در پنل ساخته و به ادمین‌ها داده می‌شوند."}
 	}
-	list, failed, _ := collect(ctx, "*")
+	list, failed, _ := collect(ctx, who, "*")
 	perProject := map[string]int{}
 	total, currency := 0.0, "EUR"
 	for _, s := range list {
@@ -258,8 +262,8 @@ func homeScreen(ctx context.Context) screen {
 	return screen{text: text, keys: append(keys, last, []button{btn("↻ به‌روزرسانی", "h")})}
 }
 
-func serversScreen(ctx context.Context, project string, page int) screen {
-	list, failed, err := collect(ctx, project)
+func serversScreen(ctx context.Context, who Identity, project string, page int) screen {
+	list, failed, err := collect(ctx, who, project)
 	if err != nil {
 		return errorScreen(err, "h")
 	}
@@ -313,9 +317,9 @@ func listScreen(text string, list []botServer, withProject bool, page int, here 
 }
 
 // searchScreen answers a typed name or address.
-func searchScreen(ctx context.Context, query string) screen {
+func searchScreen(ctx context.Context, who Identity, query string) screen {
 	query = strings.ToLower(strings.TrimSpace(query))
-	list, failed, err := collect(ctx, "*")
+	list, failed, err := collect(ctx, who, "*")
 	if err != nil {
 		return errorScreen(err, "h")
 	}
@@ -479,9 +483,9 @@ func invoiceOrder(a accounts.Account, now time.Time) int {
 	return daysToInvoice(a.InvoiceDay, now)
 }
 
-func invoicesScreen(note string) screen {
+func invoicesScreen(who Identity, note string) screen {
 	now := time.Now()
-	list := slices.DeleteFunc(accountStore.List(), func(a accounts.Account) bool { return a.InvoiceDay == 0 })
+	list := slices.DeleteFunc(visible(who), func(a accounts.Account) bool { return a.InvoiceDay == 0 })
 	slices.SortStableFunc(list, func(a, b accounts.Account) int { return cmp.Compare(invoiceOrder(a, now), invoiceOrder(b, now)) })
 	text := ""
 	if note != "" {

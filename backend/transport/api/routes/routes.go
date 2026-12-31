@@ -38,12 +38,14 @@ func RegisterRoutes(app *fiber.App) {
 	auth.Put("/users/:id", middlewares.Owner, handlers.UserSave)
 	auth.Delete("/users/:id", middlewares.Owner, handlers.UserDelete)
 
-	auth.Get("/bots", middlewares.Owner, handlers.BotsList)
+	// the owner sets the bots up, everyone links their own chat
+	auth.Get("/bots", handlers.BotsList)
 	auth.Put("/bots/:kind", middlewares.Owner, handlers.BotSave)
 	auth.Delete("/bots/:kind", middlewares.Owner, handlers.BotDelete)
-	auth.Post("/bots/:kind/code", middlewares.Owner, handlers.BotCode)
-	auth.Post("/bots/:kind/test", middlewares.Owner, handlers.BotTest)
-	auth.Delete("/bots/:kind/chats/:id", middlewares.Owner, handlers.BotUnlink)
+	auth.Post("/bots/:kind/code", handlers.BotCode)
+	auth.Put("/bots/:kind/chat", middlewares.Attempts(30, false), handlers.BotClaim)
+	auth.Post("/bots/:kind/test", handlers.BotTest)
+	auth.Delete("/bots/:kind/chats/:id", handlers.BotUnlink)
 
 	auth.Get("/accounts", handlers.AccountsList)
 	auth.Post("/accounts", middlewares.Owner, handlers.AccountAdd)

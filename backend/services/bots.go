@@ -2,9 +2,9 @@ package services
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,8 +25,9 @@ import (
 	"hector/backend/hetzner"
 )
 
-// A Telegram and a Bale bot (the two share one API). People linked with a
-// one-time code get alerts and manage servers from the chat (botchat.go, botscreens.go).
+// A Telegram and a Bale bot (the two share one API). Each admin links their own
+// chat, with a one-time link or their numeric ID, and can do there what they can
+// do in the panel (botchat.go, botscreens.go).
 
 var (
 	botKinds  = []string{"telegram", "bale"}
@@ -35,16 +36,28 @@ var (
 
 	ErrBotInput = errors.New("this is not a bot token; it looks like 123456:ABC…")
 	ErrBot      = errors.New("the bot did not answer")
+	ErrBotChat  = errors.New("the bot cannot find this ID. Open the bot, press Start, then try again")
+	ErrBotTaken = errors.New("this ID is linked to another admin. Use the link instead")
 )
 
 const (
-	botCodeTTL = 15 * time.Minute
+	botCodeTTL = 5 * time.Minute
 	botPoll    = 25 // seconds one getUpdates call waits for news
 )
 
 type BotChat struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
+	// User is the admin whose access the chat has; "" = the owner.
+	User string `json:"user,omitempty"`
+}
+
+func (c BotChat) identity() (Identity, bool) { return identityOf(cmp.Or(c.User, OwnerID)) }
+
+// setChat links a chat, in place of what it was linked to before.
+func setChat(rec botRecord, chat BotChat) botRecord {
+	rec.Chats = append(slices.DeleteFunc(slices.Clone(rec.Chats), func(c BotChat) bool { return c.ID == chat.ID }), chat)
+	return rec
 }
 
 type botRecord struct {
@@ -60,10 +73,14 @@ type botsFile struct {
 }
 
 type botState struct {
-	stop      context.CancelFunc
-	err       string
-	code      string
-	codeUntil time.Time
+	stop  context.CancelFunc
+	err   string
+	codes map[string]botCode // by user ID, so a new link ends that person's old one
+}
+
+type botCode struct {
+	code  string
+	until time.Time
 }
 
 var (
@@ -114,7 +131,7 @@ func changeBots(edit func(*botsFile)) error {
 	return nil
 }
 
-// BotInfo is what the owner sees; the token never goes back to the browser.
+// BotInfo is what the panel shows; the token never goes back to the browser.
 type BotInfo struct {
 	Kind      string    `json:"kind"`
 	TokenHint string    `json:"tokenHint"` // "" = not set up
@@ -123,7 +140,9 @@ type BotInfo struct {
 	Error     string    `json:"error"`
 }
 
-func Bots() []BotInfo {
+// Bots lists the bots. Limited admins see only their own chats, and whether a
+// bot is there and works.
+func Bots(who Identity) []BotInfo {
 	botsMu.Lock()
 	defer botsMu.Unlock()
 	out := []BotInfo{}
@@ -131,10 +150,23 @@ func Bots() []BotInfo {
 		info := BotInfo{Kind: kind, Chats: []BotChat{}}
 		if rec, ok := botsData.Bots[kind]; ok {
 			info.TokenHint, info.Username = accounts.TokenHint(rec.Token), rec.Username
-			info.Chats = append(info.Chats, rec.Chats...)
+			for _, c := range rec.Chats {
+				if user, ok := c.identity(); ok && (who.Owner || user.ID == who.ID) {
+					c.User = user.Username
+					info.Chats = append(info.Chats, c)
+				}
+			}
 		}
 		if live := botsLive[kind]; live != nil {
 			info.Error = live.err
+		}
+		if !who.Owner {
+			if info.TokenHint != "" {
+				info.TokenHint = "••••"
+			}
+			if info.Error != "" { // it may name the proxy
+				info.Error = ErrBot.Error()
+			}
 		}
 		out = append(out, info)
 	}
@@ -180,19 +212,60 @@ func BotDelete(kind string) error {
 	return nil
 }
 
-// BotCode makes the one-time code that links the next person who sends it.
-func BotCode(kind string) (string, error) {
+// BotCode makes the one-time code that links the chat it is sent from to who.
+func BotCode(who Identity, kind string) (string, error) {
 	botsMu.Lock()
 	defer botsMu.Unlock()
 	live := botsLive[kind]
 	if live == nil {
 		return "", ErrBadRequest
 	}
-	live.code, live.codeUntil = rand.Text()[:16], time.Now().Add(botCodeTTL)
-	return live.code, nil
+	code := rand.Text()[:16]
+	live.codes[strings.Clone(who.ID)] = botCode{code, time.Now().Add(botCodeTTL)}
+	return code, nil
 }
 
-func BotUnlink(kind string, chat int64) error {
+// BotClaim links a chat by its numeric ID. The messenger only knows people who
+// opened the bot, which also catches most typing mistakes.
+func BotClaim(ctx context.Context, who Identity, kind string, id int64) (string, error) {
+	botsMu.Lock()
+	rec, ok := botsData.Bots[kind]
+	botsMu.Unlock()
+	if !ok || id <= 0 { // groups have negative IDs
+		return "", ErrBadRequest
+	}
+	var found struct {
+		Type string `json:"type"`
+		botUser
+	}
+	if err := callBot(ctx, kind, rec.Token, "getChat", map[string]any{"chat_id": id}, &found); err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "not found") {
+			return "", ErrBotChat
+		}
+		return "", err
+	}
+	if found.Type != "private" {
+		return "", ErrBotChat
+	}
+	chat := BotChat{ID: id, Name: chatName(found.botUser), User: strings.Clone(who.ID)}
+
+	botsMu.Lock()
+	defer botsMu.Unlock()
+	now, ok := botsData.Bots[kind]
+	if !ok || now.Token != rec.Token {
+		return "", ErrBadRequest
+	}
+	// a typed ID proves nothing, so it cannot take a chat from someone else
+	for _, c := range now.Chats {
+		if user, ok := c.identity(); ok && c.ID == id && user.ID != who.ID {
+			return "", ErrBotTaken
+		}
+	}
+	return chat.Name, changeBots(func(f *botsFile) { f.Bots[strings.Clone(kind)] = setChat(now, chat) })
+}
+
+// BotUnlink removes a chat; limited admins can remove only their own.
+func BotUnlink(who Identity, kind string, chat int64) error {
 	botsMu.Lock()
 	defer botsMu.Unlock()
 	rec, ok := botsData.Bots[kind]
@@ -200,31 +273,44 @@ func BotUnlink(kind string, chat int64) error {
 		return ErrBadRequest
 	}
 	return changeBots(func(f *botsFile) {
-		rec.Chats = slices.DeleteFunc(slices.Clone(rec.Chats), func(c BotChat) bool { return c.ID == chat })
+		rec.Chats = slices.DeleteFunc(slices.Clone(rec.Chats), func(c BotChat) bool {
+			return c.ID == chat && (who.Owner || c.User == who.ID)
+		})
 		f.Bots[strings.Clone(kind)] = rec
 	})
 }
 
-// BotTest sends a message to everyone linked to the bot.
-func BotTest(ctx context.Context, kind string) error {
+// BotTest sends a message to the chats of who.
+func BotTest(ctx context.Context, who Identity, kind string) error {
 	botsMu.Lock()
 	rec := botsData.Bots[kind]
 	botsMu.Unlock()
-	if len(rec.Chats) == 0 {
-		return ErrBadRequest
-	}
+	sent := false
 	for _, chat := range rec.Chats {
+		if user, ok := chat.identity(); !ok || user.ID != who.ID {
+			continue
+		}
 		if err := sendBot(ctx, kind, rec.Token, chat.ID, screen{text: "✅ " + bold("اتصال برقرار است") + "\nهشدارهای ControlH همین‌جا می‌آیند."}); err != nil {
 			return err
 		}
+		sent = true
+	}
+	if !sent {
+		return ErrBadRequest
 	}
 	return nil
 }
 
-func linked(kind string, chat int64) bool {
+// chatUser is the admin a chat belongs to, with the access they have now.
+func chatUser(kind string, chat int64) (Identity, bool) {
 	botsMu.Lock()
 	defer botsMu.Unlock()
-	return slices.ContainsFunc(botsData.Bots[kind].Chats, func(c BotChat) bool { return c.ID == chat })
+	for _, c := range botsData.Bots[kind].Chats {
+		if c.ID == chat {
+			return c.identity()
+		}
+	}
+	return Identity{}, false
 }
 
 // link accepts a code once.
@@ -232,20 +318,22 @@ func link(kind, code string, chat BotChat) bool {
 	botsMu.Lock()
 	defer botsMu.Unlock()
 	live := botsLive[kind]
-	if live == nil || live.code == "" || time.Now().After(live.codeUntil) ||
-		subtle.ConstantTimeCompare([]byte(code), []byte(live.code)) != 1 {
+	if live == nil {
 		return false
 	}
-	rec := botsData.Bots[kind]
-	if !slices.ContainsFunc(rec.Chats, func(c BotChat) bool { return c.ID == chat.ID }) {
-		rec.Chats = append(slices.Clone(rec.Chats), chat)
+	for user, c := range live.codes {
+		if c.code != code || time.Now().After(c.until) {
+			continue
+		}
+		chat.User = user
+		if err := changeBots(func(f *botsFile) { f.Bots[kind] = setChat(f.Bots[kind], chat) }); err != nil {
+			log.Printf("[bot] %s: %v", kind, err)
+			return false
+		}
+		delete(live.codes, user)
+		return true
 	}
-	if err := changeBots(func(f *botsFile) { f.Bots[kind] = rec }); err != nil {
-		log.Printf("[bot] %s: %v", kind, err)
-		return false
-	}
-	live.code = ""
-	return true
+	return false
 }
 
 // startBot replaces the running bot with the saved one, if any. Needs botsMu.
@@ -259,7 +347,7 @@ func startBot(kind string) {
 		return
 	}
 	ctx, stop := context.WithCancel(context.Background())
-	live := &botState{stop: stop}
+	live := &botState{stop: stop, codes: map[string]botCode{}}
 	kind = strings.Clone(kind)
 	botsLive[kind] = live
 	go pollBot(ctx, kind, rec.Token, live)

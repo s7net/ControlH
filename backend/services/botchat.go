@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -85,6 +86,35 @@ func turn(kind string, chat int64, add int) int {
 	return turns[key]
 }
 
+// mayPress: a chat can do what its admin can do in the panel.
+func mayPress(who Identity, data string) bool {
+	p := strings.Split(data, ":")
+	switch {
+	case len(p) < 2, data == "s:*", strings.HasPrefix(data, "s:*:"):
+		return true
+	case !who.CanSee(p[1]):
+		return false
+	case p[0] == "i":
+		return who.Owner
+	case p[0] == "a", p[0] == "y":
+		return !who.ReadOnly
+	}
+	return true
+}
+
+// forUser leaves out the buttons that would be refused.
+func (s screen) forUser(who Identity) screen {
+	var keys [][]button
+	for _, row := range s.keys {
+		row = slices.DeleteFunc(slices.Clone(row), func(b button) bool { return !mayPress(who, b.Data) })
+		if len(row) > 0 {
+			keys = append(keys, row)
+		}
+	}
+	s.keys = keys
+	return s
+}
+
 func handleUpdate(bot context.Context, kind, token string, u botUpdate) {
 	ctx, cancel := context.WithTimeout(bot, time.Minute)
 	defer cancel()
@@ -93,43 +123,58 @@ func handleUpdate(bot context.Context, kind, token string, u botUpdate) {
 		if m.Chat.Type != "private" { // in a group anyone could press the buttons
 			return
 		}
+		var who Identity
 		answer := func(s screen) {
-			if err := sendBot(ctx, kind, token, m.Chat.ID, s); err != nil {
+			if err := sendBot(ctx, kind, token, m.Chat.ID, s.forUser(who)); err != nil {
 				log.Printf("[bot] %s: %v", kind, err)
 			}
 		}
-		code, hasCode := strings.CutPrefix(m.Text, "/start ")
-		if hasCode && link(kind, strings.TrimSpace(code), BotChat{ID: m.Chat.ID, Name: chatName(m.From)}) {
-			answer(screen{text: "✅ " + bold("وصل شد") + "\n\nاز این به بعد خاموش شدن سرورها، ترافیک رو به پایان و فاکتورها را همین‌جا خبر می‌دهم."})
-		} else if !linked(kind, m.Chat.ID) {
-			answer(screen{text: "🔒 " + bold("این ربات خصوصی است") + "\n\nبرای وصل شدن، از بخش Profile و بعد Bots در پنل یک کد بگیرید و این‌جا بفرستید."})
+		sent, hasCode := strings.CutPrefix(m.Text, "/start ")
+		linked := hasCode && link(kind, strings.TrimSpace(sent), BotChat{ID: m.Chat.ID, Name: chatName(m.From)})
+		var known bool
+		who, known = chatUser(kind, m.Chat.ID)
+		if linked && known {
+			answer(screen{text: "✅ " + bold(who.Username) + " وصل شد\n\nاز این به بعد خاموش شدن سرورها، ترافیک رو به پایان و فاکتورها را همین‌جا خبر می‌دهم."})
+		} else if !known {
+			title := "🔒 " + bold("این ربات خصوصی است")
+			if hasCode {
+				title = "⌛️ " + bold("این لینک دیگر کار نمی‌کند")
+			}
+			answer(screen{
+				text: title + "\n\nدر پنل، از بخش Profile و بعد Bots یک لینک تازه بگیرید. لینک ۵ دقیقه و یک بار کار می‌کند.\n\nیا این شناسه‌ی عددی را همان‌جا وارد کنید:\n" + code(strconv.FormatInt(m.Chat.ID, 10)),
+				keys: [][]button{{{Text: "📋 کپی شناسه", Copy: &copyText{strconv.FormatInt(m.Chat.ID, 10)}}}},
+			})
 			return
 		}
 		turn(kind, m.Chat.ID, 1)
 		switch text := strings.TrimSpace(m.Text); {
 		case text == "/servers":
-			answer(serversScreen(ctx, "*", 0))
+			answer(serversScreen(ctx, who, "*", 0))
 		case text == "/invoices":
-			answer(invoicesScreen(""))
+			answer(invoicesScreen(who, ""))
 		case text == "" || strings.HasPrefix(text, "/"):
-			answer(homeScreen(ctx))
+			answer(homeScreen(ctx, who))
 		default:
-			answer(searchScreen(ctx, text))
+			answer(searchScreen(ctx, who, text))
 		}
 		return
 	}
 
 	q := u.Callback
-	if q == nil || q.Message == nil || q.Message.Chat.ID != q.From.ID || !linked(kind, q.From.ID) {
+	if q == nil || q.Message == nil || q.Message.Chat.ID != q.From.ID {
+		return
+	}
+	who, ok := chatUser(kind, q.From.ID)
+	if !ok {
 		return
 	}
 	now := turn(kind, q.From.ID, 1)
 	// stops the button's spinner; old Bale apps do not know it
 	_ = callBot(ctx, kind, token, "answerCallbackQuery", map[string]any{"callback_query_id": q.ID}, nil)
-	s := press(ctx, q.Data, time.Now())
+	s := press(ctx, who, q.Data, time.Now()).forUser(who)
 	editBot(ctx, kind, token, q.From.ID, q.Message.ID, s)
 	if s.follow != nil {
-		go followAction(bot, kind, token, q.From.ID, q.Message.ID, s.follow, now)
+		go followAction(bot, kind, token, q.From.ID, q.Message.ID, s.follow, now, who)
 	}
 }
 
@@ -149,30 +194,33 @@ func chatName(u botUser) string {
 //	i:PROJECT:DATE            the invoice of that day is paid
 //	a:PROJECT:ID:ACTION       ask, or do what needs no question
 //	y:PROJECT:ID:ACTION:UNIX  yes, asked at UNIX
-func press(ctx context.Context, data string, now time.Time) screen {
+func press(ctx context.Context, who Identity, data string, now time.Time) screen {
+	if !mayPress(who, data) {
+		return screen{text: "🔒 حساب شما به این کار یا این پروژه دسترسی ندارد.", keys: [][]button{{btn("خانه", "h")}}}
+	}
 	p := strings.Split(data, ":")
 	switch {
 	case p[0] == "n":
-		return invoicesScreen("")
+		return invoicesScreen(who, "")
 	case p[0] == "s" && len(p) > 1:
 		page := 0
 		if len(p) > 2 {
 			page, _ = strconv.Atoi(p[2])
 		}
-		return serversScreen(ctx, p[1], page)
+		return serversScreen(ctx, who, p[1], page)
 	case len(p) < 3:
-		return homeScreen(ctx)
+		return homeScreen(ctx, who)
 	case p[0] == "i":
 		if acc, ok := accountStore.Get(p[1]); !ok || acc.InvoicePaid < p[2] { // an old button must not undo a newer tick
 			if _, err := accountStore.Update(ctx, p[1], "", "", "", false, nil, nil, &p[2]); err != nil {
 				return errorScreen(err, "n")
 			}
 		}
-		return invoicesScreen("✅ پرداخت «" + projectName(p[1]) + "» ثبت شد.")
+		return invoicesScreen(who, "✅ پرداخت «" + projectName(p[1]) + "» ثبت شد.")
 	}
 	id, err := strconv.ParseInt(p[2], 10, 64)
 	if err != nil {
-		return homeScreen(ctx)
+		return homeScreen(ctx, who)
 	}
 	switch {
 	case p[0] == "v":
@@ -193,7 +241,7 @@ func press(ctx context.Context, data string, now time.Time) screen {
 		}
 		return doAction(ctx, p[1], id, p[3], now)
 	}
-	return homeScreen(ctx)
+	return homeScreen(ctx, who)
 }
 
 func doAction(ctx context.Context, project string, id int64, name string, now time.Time) screen {
@@ -218,7 +266,7 @@ func doAction(ctx context.Context, project string, id int64, name string, now ti
 
 // followAction keeps the message current until the action is over. Someone who
 // moved on meanwhile gets the result as a new message.
-func followAction(ctx context.Context, kind, token string, chat, message int64, f *follow, started int) {
+func followAction(ctx context.Context, kind, token string, chat, message int64, f *follow, started int, who Identity) {
 	act := botActions[f.name]
 	began, shown, failures := time.Now(), -1, 0
 	result := ""
@@ -253,7 +301,7 @@ func followAction(ctx context.Context, kind, token string, chat, message int64, 
 		}
 	}
 	if turn(kind, chat, 0) == started {
-		editBot(ctx, kind, token, chat, message, serverScreen(ctx, f.project, f.serverID, result))
+		editBot(ctx, kind, token, chat, message, serverScreen(ctx, f.project, f.serverID, result).forUser(who))
 		return
 	}
 	s := screen{text: bold(f.server) + "\n" + result, keys: [][]button{{btn("مشاهده‌ی سرور", fmt.Sprintf("v:%s:%d", f.project, f.serverID))}}}

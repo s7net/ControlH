@@ -26,6 +26,7 @@ func RegisterRoutes(app *fiber.App) {
 	// session required
 	auth := api.Group("", middlewares.Auth)
 	auth.Get("/auth/me", handlers.Me)
+	auth.Put("/auth/me", attempts, handlers.ProfileSave)
 	auth.Get("/passkeys", handlers.PasskeysList)
 	auth.Post("/passkeys/start", handlers.PasskeyStart)
 	auth.Post("/passkeys", handlers.PasskeyAdd)

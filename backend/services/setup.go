@@ -33,6 +33,7 @@ type adminRecord struct {
 	Username string `json:"username"`
 	Salt     []byte `json:"salt"`
 	Hash     []byte `json:"hash"`
+	Epoch    int    `json:"epoch"` // like User.Epoch
 }
 
 var (
@@ -50,6 +51,33 @@ func dataPath(name string) string {
 
 func hashPassword(password string, salt []byte) ([]byte, error) {
 	return pbkdf2.Key(sha256.New, password, salt, pbkdf2Rounds, 32)
+}
+
+func newPassword(password string) (salt, hash []byte, err error) {
+	salt = make([]byte, 16)
+	if _, err = rand.Read(salt); err != nil {
+		return nil, nil, err
+	}
+	hash, err = hashPassword(password, salt)
+	return salt, hash, err
+}
+
+// saveAdmin needs adminMu.
+func saveAdmin(rec adminRecord) error {
+	data, err := json.Marshal(rec)
+	if err != nil {
+		return err
+	}
+	path := dataPath("admin.json")
+	if err := os.WriteFile(path+".tmp", data, 0o600); err != nil {
+		return fmt.Errorf("write admin file: %w", err)
+	}
+	if err := os.Rename(path+".tmp", path); err != nil {
+		return fmt.Errorf("replace admin file: %w", err)
+	}
+	admin = &rec
+	ownerRecord.Store(admin)
+	return nil
 }
 
 // InitAdmin loads the admin account. When there is none (and no
@@ -142,27 +170,13 @@ func Setup(token, username, password string) (string, error) {
 		return "", ErrSetupInvalid
 	}
 
-	rec := adminRecord{Username: username, Salt: make([]byte, 16)}
-	if _, err := rand.Read(rec.Salt); err != nil {
-		return "", err
-	}
-	var err error
-	if rec.Hash, err = hashPassword(password, rec.Salt); err != nil {
-		return "", err
-	}
-	data, err := json.Marshal(rec)
+	salt, hash, err := newPassword(password)
 	if err != nil {
 		return "", err
 	}
-	path := dataPath("admin.json")
-	if err := os.WriteFile(path+".tmp", data, 0o600); err != nil {
-		return "", fmt.Errorf("write admin file: %w", err)
+	if err := saveAdmin(adminRecord{Username: username, Salt: salt, Hash: hash}); err != nil {
+		return "", err
 	}
-	if err := os.Rename(path+".tmp", path); err != nil {
-		return "", fmt.Errorf("replace admin file: %w", err)
-	}
-	admin = &rec
-	ownerRecord.Store(admin)
 	_ = os.Remove(dataPath("setup-token")) // already useless: loginConfigured() is true now
 	return newSession(OwnerID)
 }

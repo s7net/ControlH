@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { Access, session, type Allow, type PanelUser, type Tls } from '../api'
 import { useAccounts } from '../accounts'
 import { useAsync, useIsDesktop } from '../hooks'
@@ -9,7 +9,6 @@ import { ErrorPanel } from '../components/states'
 import { useToast } from '../components/toast'
 import { TopBar } from '../components/topbar'
 import { Sec } from '../components/ui'
-import { ago } from '../format'
 
 interface Form {
   title: string
@@ -20,7 +19,7 @@ interface Form {
   run: (v: Values) => Promise<unknown>
 }
 
-/** Admins with limited access (owner only) and the signed-in user's passkeys. */
+/** Owner only: admins with limited access, HTTPS and who can reach the panel. */
 export default function AccessPage() {
   const navigate = useNavigate()
   const desktop = useIsDesktop()
@@ -32,7 +31,6 @@ export default function AccessPage() {
   const users = useAsync(() => Access.users(), [owner], { skip: !owner })
   const allow = useAsync(() => Access.allow(), [owner], { skip: !owner })
   const tls = useAsync(() => Access.tls(), [owner], { skip: !owner })
-  const keys = useAsync(() => Access.passkeys(), [])
 
   const editUser = (u?: PanelUser) =>
     setForm({
@@ -48,13 +46,14 @@ export default function AccessPage() {
       run: (v) => Access.saveUser(u?.id ?? '', { username: v.username, password: v.password ?? '', readOnly: v.readOnly, projects: v.projects }),
     })
 
+  if (me.data && !owner) return <Navigate to="/profile" replace />
+
   const reload = () => {
     if (owner) {
       users.reload(true)
       allow.reload(true)
       tls.reload(true)
     }
-    keys.reload(true)
   }
 
   return (
@@ -96,40 +95,6 @@ export default function AccessPage() {
           </section>
         )}
 
-        <section style={{ marginTop: 32 }}>
-          <Sec
-            title="Your passkeys"
-            right={
-              Access.passkeysWork() && me.data && (
-                <button type="button" className="btn btn-sm" onClick={() => setForm({ title: 'Add passkey', note: 'Your browser then asks for your fingerprint, face or device PIN.', fields: [{ key: 'name', label: 'Name', initial: 'This device' }], submit: 'Continue', run: (v) => Access.addPasskey(me.data!, v.name) })}>
-                  <Ic.Plus />Add passkey
-                </button>
-              )
-            }
-          />
-          {!Access.passkeysWork() && <p className="t2" style={{ margin: '0 0 12px' }}>Passkeys need HTTPS. Open the panel over https:// with a domain name to add one.</p>}
-          <div className="card box">
-            {keys.error ? (
-              <p className="red">{keys.error.message}</p>
-            ) : !keys.data?.length ? (
-              <p className="t3" style={{ margin: '12px 0 16px' }}>No passkeys yet.</p>
-            ) : (
-              <table className="rt">
-                <thead><tr><th>Name</th><th>Works on</th><th>Added</th><th aria-label="Actions" /></tr></thead>
-                <tbody>
-                  {keys.data.map((k) => (
-                    <tr key={k.id}>
-                      <td data-h=""><b>{k.name}</b></td>
-                      <td data-h="Works on"><span>{k.host}</span></td>
-                      <td data-h="Added"><span>{ago(k.created)}</span></td>
-                      <td data-h=""><span className="acts"><button type="button" className="btn btn-sm btn-bare btn-dng" onClick={() => setForm({ title: `Delete ${k.name}`, note: 'You can no longer sign in with it.', submit: 'Delete passkey', danger: true, run: () => Access.removePasskey(k.id) })}>Delete</button></span></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </section>
         {owner && tls.data && <Https key={tls.data.mode + tls.data.expires} data={tls.data} onSaved={() => tls.reload(true)} />}
         {owner && allow.data && <AllowOnly key={allow.data.mode} data={allow.data} onSaved={reload} />}
       </div>

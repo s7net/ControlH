@@ -30,6 +30,7 @@ and runs it.
 - **HTTPS:** get a free certificate from Let's Encrypt, or use a Cloudflare Origin
   certificate or your own.
 - **Server console:** see the server's screen and type into it from the browser.
+- **Profile:** change your username and password and manage your passkeys.
 - **Passkeys:** sign in with a fingerprint, face or device PIN.
 - **Proxy:** send Hetzner requests through a proxy, for the whole panel or for one
   project.
@@ -74,9 +75,11 @@ forwards to it. If you cannot open the panel afterwards, run `sudo ctld https-of
 A reverse proxy such as Caddy or nginx works too. Then leave HTTPS off in the
 panel.
 
-## Admins, passkeys and Object Storage
+## Profile, admins and Object Storage
 
-- Open the key icon at the top to add admins and passkeys. Only the first
+- Open the person icon at the top to change your username and password, add or
+  delete passkeys, and sign out.
+- The key icon opens the owner's page, where you add admins. Only the first
   account, the owner, can add projects, admins and S3 keys.
 - The same page can limit the panel to visitors who come through Cloudflare,
   Fastly, Amazon CloudFront or your own IP ranges. Turn it on while you have the

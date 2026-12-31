@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"hector/backend/config"
 )
 
 // The owner is the account from setup or .env. Everyone else is an admin with
@@ -102,7 +104,9 @@ type Identity struct {
 	Owner    bool     `json:"owner"`
 	ReadOnly bool     `json:"readOnly"`
 	Projects []string `json:"projects"`
-	epoch    int
+	// FromEnv: the login is set in .env, so it cannot be changed in the panel.
+	FromEnv bool `json:"fromEnv"`
+	epoch   int
 }
 
 func (i Identity) CanSee(projectID string) bool {
@@ -111,7 +115,11 @@ func (i Identity) CanSee(projectID string) bool {
 
 func identityOf(id string) (Identity, bool) {
 	if id == OwnerID {
-		return Identity{ID: id, Username: ownerName(), Owner: true, Projects: []string{}}, true
+		who := Identity{ID: id, Username: ownerName(), Owner: true, Projects: []string{}, FromEnv: config.Cfg.AdminPassword != ""}
+		if rec := ownerRecord.Load(); rec != nil && !who.FromEnv {
+			who.epoch = rec.Epoch
+		}
+		return who, true
 	}
 	usersMu.RLock()
 	defer usersMu.RUnlock()
@@ -161,18 +169,18 @@ func Users() []UserInfo {
 // UserSave creates a limited admin (empty id) or changes one. An empty
 // password keeps the current one.
 func UserSave(id, username, password string, readOnly bool, projects []string) error {
+	return saveUser(id, username, password, func(u *User) { u.ReadOnly, u.Projects = readOnly, projects })
+}
+
+func saveUser(id, username, password string, edit func(*User)) error {
 	username = strings.TrimSpace(username)
 	if username == "" || username == ownerName() || (password == "" && id == "") || (password != "" && len(password) < 8) {
 		return ErrUserInput
 	}
 	var salt, hash []byte
 	if password != "" {
-		salt = make([]byte, 16)
-		if _, err := rand.Read(salt); err != nil {
-			return err
-		}
 		var err error
-		if hash, err = hashPassword(password, salt); err != nil {
+		if salt, hash, err = newPassword(password); err != nil {
 			return err
 		}
 	}
@@ -197,13 +205,56 @@ func UserSave(id, username, password string, readOnly bool, projects []string) e
 			at = len(f.Users) - 1
 		}
 		u := &f.Users[at]
-		u.Username, u.ReadOnly, u.Projects = username, readOnly, projects
+		u.Username = username
+		edit(u)
 		if hash != nil {
 			u.Salt, u.Hash = salt, hash
 			u.Epoch++
 		}
 		return nil
 	})
+}
+
+// ProfileSave changes the signed-in user's own username and, unless it is
+// empty, password. A new password ends their other sessions, so it returns a
+// fresh one.
+func ProfileSave(who Identity, current, username, password string) (string, error) {
+	if who.FromEnv {
+		return "", fmt.Errorf("%w: this login is set by ADMIN_PASSWORD in the settings file. Change it there with `ctld env`", ErrBadRequest)
+	}
+	if !who.Owner {
+		if id, ok := checkUser(who.Username, current); !ok || id != who.ID {
+			return "", ErrInvalidCredentials
+		}
+		if err := saveUser(who.ID, username, password, func(*User) {}); err != nil {
+			return "", err
+		}
+		return newSession(who.ID)
+	}
+
+	if !checkCredentials(who.Username, current) {
+		return "", ErrInvalidCredentials
+	}
+	username = strings.TrimSpace(username)
+	taken := slices.ContainsFunc(Users(), func(u UserInfo) bool { return u.Username == username })
+	if username == "" || taken || (password != "" && len(password) < 8) {
+		return "", ErrUserInput
+	}
+	adminMu.Lock()
+	defer adminMu.Unlock()
+	rec := *admin
+	rec.Username = username
+	if password != "" {
+		var err error
+		if rec.Salt, rec.Hash, err = newPassword(password); err != nil {
+			return "", err
+		}
+		rec.Epoch++
+	}
+	if err := saveAdmin(rec); err != nil {
+		return "", err
+	}
+	return newSession(who.ID)
 }
 
 func UserDelete(id string) error {

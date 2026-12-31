@@ -57,6 +57,27 @@ func Me(c *fiber.Ctx) error {
 	return c.JSON(middlewares.Who(c))
 }
 
+// ProfileSave — PUT /api/auth/me: the user's own username and password
+func ProfileSave(c *fiber.Ctx) error {
+	var req struct {
+		Current  string `json:"current"`
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := parseBody(c, &req); err != nil {
+		return fail(c, err)
+	}
+	token, err := services.ProfileSave(middlewares.Who(c), req.Current, req.Username, req.Password)
+	if errors.Is(err, services.ErrInvalidCredentials) {
+		// not code "session": the person stays signed in
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"message": "The current password is wrong", "code": "invalid_credentials"})
+	}
+	if err != nil {
+		return fail(c, err)
+	}
+	return c.JSON(fiber.Map{"token": token})
+}
+
 // Health — GET /api/health, public: what is wired up on this instance.
 func Health(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{

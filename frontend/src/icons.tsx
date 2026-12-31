@@ -104,6 +104,12 @@ export const Ic = {
       <path d="M10 12h4" />
     </I>
   ),
+  User: () => (
+    <I>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </I>
+  ),
   Shield: () => (
     <I>
       <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />

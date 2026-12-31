@@ -109,3 +109,61 @@ func TestPasskey(t *testing.T) {
 		}
 	}
 }
+
+func TestProfile(t *testing.T) {
+	setupPeople(t)
+	who := func(token string) Identity {
+		t.Helper()
+		w, err := CheckToken(token)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return w
+	}
+	fromEnv, _ := Login("boss", "boss-password")
+	if _, err := ProfileSave(who(fromEnv), "boss-password", "me", ""); err == nil {
+		t.Fatal("a login from .env cannot be changed here")
+	}
+
+	config.Cfg.AdminPassword = ""
+	t.Cleanup(func() { admin = nil; ownerRecord.Store(nil) })
+	salt, hash, _ := newPassword("first-pass")
+	if err := saveAdmin(adminRecord{Username: "amir", Salt: salt, Hash: hash}); err != nil {
+		t.Fatal(err)
+	}
+	if err := UserSave("", "sara", "long-enough", true, []string{"p1"}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, c := range []struct{ name, pass, next, taken string }{{"amir", "first-pass", "owner", "sara"}, {"sara", "long-enough", "sahar", "owner"}} {
+		old, err := Login(c.name, c.pass)
+		if err != nil {
+			t.Fatal(err)
+		}
+		me := who(old)
+		for _, bad := range [][3]string{{"wrong", c.next, "second-pass"}, {c.pass, c.taken, ""}, {c.pass, " ", ""}, {c.pass, c.next, "short"}} {
+			if _, err := ProfileSave(me, bad[0], bad[1], bad[2]); err == nil {
+				t.Fatalf("%s: accepted %v", c.name, bad)
+			}
+		}
+		if _, err := ProfileSave(me, c.pass, c.next, ""); err != nil || who(old).Username != c.next {
+			t.Fatal("a new username alone keeps every session", err)
+		}
+		fresh, err := ProfileSave(who(old), c.pass, c.next, "second-pass")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := CheckToken(old); err == nil {
+			t.Fatal("a new password must end other sessions")
+		}
+		if now := who(fresh); now.Owner != me.Owner || now.ReadOnly != me.ReadOnly || len(now.Projects) != len(me.Projects) {
+			t.Fatalf("access changed: %+v", now)
+		}
+		if _, err := Login(c.next, "second-pass"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Login(c.name, c.pass); err == nil {
+			t.Fatal("the old login still works")
+		}
+	}
+}

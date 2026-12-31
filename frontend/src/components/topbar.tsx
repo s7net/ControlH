@@ -228,8 +228,9 @@ export function TopBar({
   const desktop = useIsDesktop()
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const { me } = useAccounts()
   const height = desktop ? 64 : 52
-  const inProject = pathname !== '/projects' && pathname !== '/access'
+  const inProject = !['/projects', '/access', '/profile'].includes(pathname)
   const [menu, setMenu] = useState(false)
   const here = PROJECT_NAV.find((item) => item.match(pathname))
   const padding = desktop ? '0 28px 0 40px' : '0 8px 0 16px'
@@ -263,18 +264,26 @@ export function TopBar({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: desktop ? 8 : 2 }}>
-          <Link to="/access" className="btn btn-ico btn-bare" aria-label="Admins and passkeys" title="Admins and passkeys">
-            <Ic.Key />
-          </Link>
+          {me?.owner && (
+            <Link to="/access" className="btn btn-ico btn-bare" aria-label="Access and HTTPS" title="Access and HTTPS">
+              <Ic.Key />
+            </Link>
+          )}
           <ThemeToggle />
           {showRefresh && (
             <button className="btn btn-ico btn-bare" aria-label="Refresh" onClick={onRefresh} type="button">
               <Ic.Refresh />
             </button>
           )}
-          <button className="btn btn-ico btn-bare" aria-label="Sign out" title="Sign out" onClick={onSignOut} type="button">
-            <Ic.SignOut />
-          </button>
+          <Link to="/profile" className="btn btn-ico btn-bare" aria-label="Profile" title="Profile">
+            <Ic.User />
+          </Link>
+          {/* phones have no room for it; the profile page has it too */}
+          {desktop && (
+            <button className="btn btn-ico btn-bare" aria-label="Sign out" title="Sign out" onClick={onSignOut} type="button">
+              <Ic.SignOut />
+            </button>
+          )}
         </div>
       </div>
 

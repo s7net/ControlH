@@ -275,6 +275,8 @@ export interface Me {
   owner: boolean
   readOnly: boolean
   projects: string[]
+  /** the login is set in .env and cannot be changed here */
+  fromEnv: boolean
 }
 export interface Allow {
   /** '' = every address may reach the panel */
@@ -282,7 +284,7 @@ export interface Allow {
   ranges: Record<string, string>
   builtin: Record<string, string>
 }
-export type PanelUser = Omit<Me, 'owner'>
+export type PanelUser = Omit<Me, 'owner' | 'fromEnv'>
 
 const enc = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 const dec = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
@@ -300,6 +302,7 @@ export interface Tls {
 
 export const Access = {
   me: () => api<Me>('GET', '/api/auth/me'),
+  saveProfile: (req: { current: string; username: string; password: string }) => api<{ token: string }>('PUT', '/api/auth/me', req),
   users: () => api<{ users: PanelUser[] }>('GET', '/api/users').then((r) => r.users ?? []),
   saveUser: (id: string, req: { username: string; password: string; readOnly: boolean; projects: string[] }) =>
     id ? api('PUT', `/api/users/${id}`, req) : api('POST', '/api/users', req),

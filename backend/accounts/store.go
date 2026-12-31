@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -244,6 +245,7 @@ func (s *Store) Update(ctx context.Context, id, name, token, proxy string, updat
 		next.Token = token
 		needsVerify = true
 	}
+	proxy = keepPassword(proxy, cur.Proxy)
 	if updateProxy && proxy != cur.Proxy {
 		next.Proxy = proxy
 		needsVerify = true
@@ -331,6 +333,43 @@ func (s *Store) Delete(id string) error {
 	}
 	delete(s.clients, id)
 	return nil
+}
+
+// keepPassword puts the saved password into a proxy URL that came back with the
+// *** the browser was shown in its place (config.RedactProxy).
+func keepPassword(next, saved string) string {
+	n, err := hetzner.ParseProxy(next)
+	if err != nil || n.User == nil {
+		return next
+	}
+	if p, _ := n.User.Password(); p != "***" {
+		return next
+	}
+	s, err := hetzner.ParseProxy(saved)
+	if err != nil || s.User == nil {
+		return next
+	}
+	pass, _ := s.User.Password()
+	n.User = url.UserPassword(n.User.Username(), pass)
+	return n.String()
+}
+
+// Try probes settings that are not saved. What is left out comes from the
+// project id, which may be empty for a new one.
+func (s *Store) Try(ctx context.Context, id, token, proxy string) (hetzner.ProbeReport, error) {
+	acc, ok := s.Get(id)
+	if id != "" && !ok {
+		return hetzner.ProbeReport{}, ErrNotFound
+	}
+	if token = strings.TrimSpace(token); token != "" {
+		acc.Token = token
+	}
+	acc.Proxy = keepPassword(strings.TrimSpace(proxy), acc.Proxy)
+	client, err := s.buildClient(acc)
+	if err != nil {
+		return hetzner.ProbeReport{}, err
+	}
+	return client.Probe(ctx), nil
 }
 
 // Probe runs a connectivity & token check for one account.

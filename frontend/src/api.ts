@@ -376,6 +376,8 @@ export const API = {
   accountAdd: (req: AccountCreateRequest) => api<AccountInfo>('POST', '/api/accounts', req),
   accountUpdate: (id: string, req: AccountUpdateRequest) => api<AccountInfo>('PUT', `/api/accounts/${id}`, req),
   accountDelete: (id: string) => api<{ ok: boolean }>('DELETE', `/api/accounts/${id}`),
+  /** tests unsaved form values */
+  accountTry: (req: { id: string; token: string; proxy: string }) => api<AccountProbe>('POST', '/api/accounts/test', req),
   accountTest: (id: string) => api<AccountProbe>('POST', `/api/accounts/${id}/test`),
 
   // ---- floating IPs ------------------------------------------------------

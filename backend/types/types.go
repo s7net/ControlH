@@ -314,6 +314,12 @@ type AccountUpdateRequest struct {
 	Proxy *string `json:"proxy"`
 }
 
+type AccountTryRequest struct {
+	ID    string `json:"id"`
+	Token string `json:"token"`
+	Proxy string `json:"proxy"`
+}
+
 type AccountProbe struct {
 	OK        bool   `json:"ok"`
 	Status    int    `json:"status"`

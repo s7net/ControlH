@@ -51,6 +51,19 @@ func AccountDelete(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"ok": true})
 }
 
+// AccountTry — POST /api/accounts/test
+func AccountTry(c *fiber.Ctx) error {
+	var req types.AccountTryRequest
+	if err := parseBody(c, &req); err != nil {
+		return fail(c, err)
+	}
+	res, err := services.AccountTry(c.Context(), req)
+	if err != nil {
+		return fail(c, err)
+	}
+	return c.JSON(res)
+}
+
 // AccountProbe — POST /api/accounts/:id/test
 func AccountProbe(c *fiber.Ctx) error {
 	res, err := services.AccountProbe(c.Context(), c.Params("id"))

@@ -42,6 +42,7 @@ func RegisterRoutes(app *fiber.App) {
 	auth.Post("/accounts", middlewares.Owner, handlers.AccountAdd)
 	auth.Put("/accounts/:id", middlewares.Owner, handlers.AccountUpdate)
 	auth.Delete("/accounts/:id", middlewares.Owner, handlers.AccountDelete)
+	auth.Post("/accounts/test", middlewares.Owner, handlers.AccountTry)
 	auth.Post("/accounts/:id/test", middlewares.Owner, handlers.AccountProbe)
 
 	// everything below works on one project

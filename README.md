@@ -33,7 +33,7 @@ and runs it.
 - **Profile:** change your username and password and manage your passkeys.
 - **Passkeys:** sign in with a fingerprint, face or device PIN.
 - **Proxy:** send Hetzner requests through a proxy, for the whole panel or for one
-  project.
+  project. SOCKS5, HTTP and HTTPS work, with or without a login.
 - **Look:** dark and light themes, on desktop and mobile.
 
 ## Install

@@ -9,6 +9,7 @@ import { Overlay } from '../components/sheets'
 import { Spinner } from '../components/ui'
 import { useToast } from '../components/toast'
 import { age } from '../format'
+import { NO_PROXY, proxyProblem, proxyUrl, readProxy, type ProxyFields } from '../proxy'
 import type { AccountInfo, AccountProbe } from '../types'
 
 export default function Projects() {
@@ -106,10 +107,14 @@ export default function Projects() {
           flexWrap: 'wrap',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: desktop ? 18 : 12 }}>
+        <div style={{ flex: '1 1 300px', minWidth: 0 }}>
           <h1 className="d" style={{ margin: 0 }}>
             Projects
           </h1>
+          {me?.owner && <p className="t3" style={{ fontSize: 13, margin: '6px 0 0', lineHeight: 1.6 }}>
+            Create a token in the Hetzner console under Security → API tokens, with read and write access. Tokens stay on
+            this server and are never sent back in full to the browser.
+          </p>}
         </div>
 
         {me?.owner && <button
@@ -218,11 +223,6 @@ export default function Projects() {
             })}
           </div>
         )}
-
-        {me?.owner && <p className="t3" style={{ fontSize: 13, margin: '18px 0 0', lineHeight: 1.7 }}>
-          Create a token in the Hetzner console under Security → API tokens, with read and write access. Tokens stay on
-          this server and are never sent back in full to the browser.
-        </p>}
       </section>
 
       <AccountFormOverlay
@@ -285,8 +285,8 @@ function AccountFormOverlay({
 }) {
   const [name, setName] = useState('')
   const [token, setToken] = useState('')
-  const [proxy, setProxy] = useState('')
-  const [clearProxy, setClearProxy] = useState(false)
+  const [proxy, setProxy] = useState(NO_PROXY)
+  const [tested, setTested] = useState<AccountProbe | 'loading' | null>(null)
   const [showToken, setShowToken] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -298,8 +298,8 @@ function AccountFormOverlay({
     setLastKey(key)
     setName(editing?.name ?? '')
     setToken('')
-    setProxy('')
-    setClearProxy(false)
+    setProxy(savedProxy(editing))
+    setTested(null)
     setShowToken(false)
     setError('')
   }
@@ -309,7 +309,7 @@ function AccountFormOverlay({
     if (busy) return
     const trimmedName = name.trim()
     const trimmedToken = token.trim()
-    const trimmedProxy = proxy.trim()
+    const newProxy = proxyUrl(proxy)
 
     if (!trimmedName) {
       setError('Project name is required.')
@@ -320,21 +320,26 @@ function AccountFormOverlay({
       return
     }
 
+    const problem = proxyProblem(proxy)
+    if (problem) {
+      setError(problem)
+      return
+    }
+
     setBusy(true)
     setError('')
     try {
       if (editing) {
         const req: { name?: string; token?: string; proxy?: string } = { name: trimmedName }
         if (trimmedToken) req.token = trimmedToken
-        if (clearProxy) req.proxy = ''
-        else if (trimmedProxy) req.proxy = trimmedProxy
+        if (newProxy !== proxyUrl(savedProxy(editing))) req.proxy = newProxy
         const saved = await API.accountUpdate(editing.id, req)
         await onSaved(saved, false)
       } else {
         const saved = await API.accountAdd({
           name: trimmedName,
           token: trimmedToken,
-          proxy: trimmedProxy || undefined,
+          proxy: newProxy || undefined,
         })
         await onSaved(saved, true)
       }
@@ -344,6 +349,27 @@ function AccountFormOverlay({
       setBusy(false)
     }
   }
+
+  const editProxy = (change: Partial<ProxyFields>) => {
+    setProxy((p) => ({ ...p, ...change }))
+    setTested(null)
+  }
+
+  const test = async () => {
+    const problem = proxyProblem(proxy)
+    setError(problem)
+    if (problem) return
+    setTested('loading')
+    try {
+      setTested(await API.accountTry({ id: editing?.id ?? '', token: token.trim(), proxy: proxyUrl(proxy) }))
+    } catch (err) {
+      setTested(null)
+      setError(err instanceof Error ? err.message : 'Test failed')
+    }
+  }
+  // without a token Hetzner answers 401, which still proves the way there works
+  const noToken = !editing && !token.trim()
+  const reached = tested && tested !== 'loading' && (tested.ok || (noToken && tested.status === 401))
 
   return (
     <Overlay open={open} onClose={onClose} kind="dialog" label={editing ? 'Edit project' : 'New project'} width={520}>
@@ -396,31 +422,43 @@ function AccountFormOverlay({
         </div>
 
         <div style={{ marginTop: 16 }}>
-          <label className="lbl" htmlFor="acc-proxy">
-            Proxy URL override (optional)
-          </label>
+          <label className="lbl" htmlFor="acc-proxy">Connect to Hetzner through</label>
           <div className="field">
-            <input
-              id="acc-proxy"
-              value={proxy}
-              disabled={clearProxy}
-              placeholder={editing?.hasProxy ? editing.proxy : 'socks5://user:pass@host:port (uses global PROXY_URL if empty)'}
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-              onChange={(e) => setProxy(e.target.value)}
-            />
+            <select id="acc-proxy" value={proxy.type} onChange={(e) => editProxy({ type: e.target.value as ProxyFields['type'] })}>
+              <option value="">Panel default</option>
+              <option value="socks5">SOCKS5 proxy</option>
+              <option value="http">HTTP proxy</option>
+              <option value="https">HTTPS proxy</option>
+            </select>
           </div>
-          {editing?.hasProxy && (
-            <label className="m t2" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, marginTop: 8, cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={clearProxy}
-                onChange={(e) => setClearProxy(e.target.checked)}
-              />
-              Remove this proxy and use the global PROXY_URL
-            </label>
-          )}
+          {!proxy.type && <p className="t3" style={{ fontSize: 12, margin: '6px 0 0', lineHeight: 1.5 }}>Directly, or through PROXY_URL if the server's settings file has one.</p>}
+        </div>
+
+        {proxy.type && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '14px 12px', marginTop: 14 }}>
+            <ProxyInput id="host" label="Host" value={proxy.host} placeholder="proxy.example.com" onChange={(host) => {
+              const all = readProxy(host) // a whole proxy address was pasted
+              editProxy(all ? { ...all, type: all.type || proxy.type } : { host })
+            }} />
+            <ProxyInput id="port" label="Port" value={proxy.port} placeholder={{ socks5: '1080', http: '8080', https: '443' }[proxy.type]} numeric onChange={(port) => editProxy({ port })} />
+            <ProxyInput id="user" label="Username (optional)" value={proxy.user} onChange={(user) => editProxy(user ? { user } : { user, password: '' })} />
+            <ProxyInput id="password" label="Password (optional)" secret value={proxy.password === HIDDEN ? '' : proxy.password} placeholder={proxy.password === HIDDEN ? 'Saved' : ''} onChange={(password) => editProxy({ password })} />
+            <p className="t3" style={{ gridColumn: '1 / -1', fontSize: 12, margin: 0, lineHeight: 1.5 }}>
+              You can paste a whole address into Host, such as socks5://user:pass@host:port.
+            </p>
+          </div>
+        )}
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16 }}>
+          <button type="button" className="btn btn-sm" style={{ flex: 'none' }} disabled={tested === 'loading' || busy} onClick={() => void test()}>
+            {tested === 'loading' ? <Spinner /> : <Ic.Refresh />}
+            Test connection
+          </button>
+          <span role="status" style={{ fontSize: 12.5, lineHeight: 1.5, minWidth: 0, overflowWrap: 'anywhere', color: reached ? 'var(--run)' : 'var(--accent-soft)' }}>
+            {tested && tested !== 'loading' && (reached
+              ? `Hetzner answers in ${tested.latencyMs} ms${tested.exitIp ? `, from ${tested.exitIp}` : ''}.${noToken ? ' Add the token to check it too.' : ''}`
+              : tested.error || `HTTP ${tested.status}`)}
+          </span>
         </div>
 
         {error && (
@@ -451,5 +489,43 @@ function AccountFormOverlay({
         </div>
       </form>
     </Overlay>
+  )
+}
+
+/** What the server shows in place of a saved proxy password. */
+const HIDDEN = '***'
+
+const savedProxy = (acc: AccountInfo | null): ProxyFields => {
+  const p = acc?.hasProxy ? readProxy(acc.proxy) : null
+  return p ? { ...p, type: p.type || 'socks5' } : NO_PROXY
+}
+
+function ProxyInput({ id, label, value, placeholder, secret, numeric, onChange }: {
+  id: string
+  label: string
+  value: string
+  placeholder?: string
+  secret?: boolean
+  numeric?: boolean
+  onChange: (v: string) => void
+}) {
+  return (
+    <div>
+      <label className="lbl" htmlFor={`proxy-${id}`}>{label}</label>
+      <div className="field">
+        <input
+          id={`proxy-${id}`}
+          type={secret ? 'password' : 'text'}
+          inputMode={numeric ? 'numeric' : undefined}
+          autoComplete={secret ? 'new-password' : 'off'}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          value={value}
+          placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </div>
+    </div>
   )
 }

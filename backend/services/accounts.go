@@ -5,6 +5,7 @@ import (
 
 	"hector/backend/accounts"
 	"hector/backend/config"
+	"hector/backend/hetzner"
 	"hector/backend/types"
 )
 
@@ -74,9 +75,16 @@ func AccountDelete(id string) error {
 // AccountProbe tests connectivity and token validity for an account.
 func AccountProbe(ctx context.Context, id string) (types.AccountProbe, error) {
 	r, err := accountStore.Probe(ctx, id)
-	if err != nil {
-		return types.AccountProbe{}, err
-	}
+	return toProbe(r), err
+}
+
+// AccountTry tests what is typed into the project form, before it is saved.
+func AccountTry(ctx context.Context, req types.AccountTryRequest) (types.AccountProbe, error) {
+	r, err := accountStore.Try(ctx, req.ID, req.Token, req.Proxy)
+	return toProbe(r), err
+}
+
+func toProbe(r hetzner.ProbeReport) types.AccountProbe {
 	out := types.AccountProbe{
 		OK:        r.TokenValid,
 		Status:    r.APIStatus,
@@ -96,5 +104,5 @@ func AccountProbe(ctx context.Context, id string) (types.AccountProbe, error) {
 	case r.APIStatus >= 400:
 		out.Error = "Hetzner API returned an error"
 	}
-	return out, nil
+	return out
 }

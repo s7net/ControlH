@@ -171,7 +171,7 @@ export function ErrorPanel({
         </div>
         <p style={{ fontSize: 18, fontWeight: 600, margin: '12px 0 0', lineHeight: 1.3 }}>The proxy didn't get through.</p>
         <p className="t2" style={{ fontSize: 13.5, lineHeight: 1.5, margin: '8px 0 0' }}>
-          Requests to api.hetzner.cloud go through the proxy set in <span className="m" style={{ color: 'var(--fg)' }}>PROXY_URL</span>.
+          Requests to api.hetzner.cloud go through this project's proxy, or the one in <span className="m" style={{ color: 'var(--fg)' }}>PROXY_URL</span>. Test it under Projects, Edit.
           {lastFetchedAt ? ` Showing the last data from ${lastFetchedAt.toTimeString().slice(0, 5)}.` : ''}
         </p>
         <button type="button" className="btn" style={{ width: '100%', marginTop: 16 }} onClick={onRetry}>

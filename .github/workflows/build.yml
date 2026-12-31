@@ -80,9 +80,19 @@ jobs:
           printf '[Service]\nWorkingDirectory=%s\nExecStart=%s/hector\nStandardOutput=append:%s/panel.log\nStandardError=append:%s/panel.log\n' $dir $dir $dir $dir | sudo tee /etc/systemd/system/hector_panel.service
           sudo systemctl daemon-reload
           ctld start
-          # what `ctld update` does with a panel in the old folder
-          sed '/^### Entry/,$d' install.sh > functions.sh
-          sudo bash -c '. ./functions.sh; NAME=panel; move_folder'
+          # a whole update of a panel in the old folder, with this build as the download
+          mkdir fake
+          cat > fake/curl <<EOF
+          #!/bin/bash
+          case "\${*: -1}" in
+              */install.sh) cp "$PWD/install.sh" "\$3" ;;
+              */hector-linux-amd64) cp "$PWD/dist/hector-linux-amd64" "\$3" ;;
+              *) exec /usr/bin/curl "\$@" ;;
+          esac
+          EOF
+          chmod +x fake/curl
+          sudo env PATH="$PWD/fake:$PATH" bash install.sh update < /dev/null
+          sudo test -S /run/hector_panel_redis/redis.sock # the update brought the cache
           dir=/opt/controlh/panel
           test "$(ctld dir)" = "$dir"; test -d "$dir/data"; test ! -e /opt/erfjab
           curl -fsS "$plain"

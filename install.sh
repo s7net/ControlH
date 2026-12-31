@@ -849,7 +849,8 @@ menu() {
             *) menu_run $PICKED ;; # a command and its argument
         esac
         [[ -e "$SCRIPT_PATH" ]] || return 0 # uninstalled
-        [[ "$(cksum < "$SCRIPT_PATH")" == "$loaded" ]] || exec "$SCRIPT_PATH" # updated: show the new menu
+        # updated, or the panel's folder moved: start over with the new menu
+        [[ "$(cksum < "$SCRIPT_PATH")" == "$loaded" && -d "$INSTALL_BASE_DIR" ]] || exec "$SCRIPT_PATH"
         [[ -d "$(instance_dir "$NAME")" ]] || NAME=""
     done
 }

@@ -50,7 +50,7 @@ export default function SignIn() {
       <div>
         <Logo size={40} />
         <h1 className="d" style={{ margin: '26px 0 0', fontSize: 50 }}>
-          Hector
+          ControlH
         </h1>
         <p className="t2" style={{ fontSize: 14, margin: '16px 0 0' }}>
           Sign in to manage your Hetzner projects.

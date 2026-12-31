@@ -19,7 +19,7 @@ import (
 )
 
 func main() {
-	log.Println("[app] Hector starting")
+	log.Println("[app] ControlH starting")
 
 	config.Load()
 

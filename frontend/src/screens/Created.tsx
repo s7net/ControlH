@@ -130,7 +130,7 @@ export default function Created() {
             </div>
           </div>
           <p className="t2" style={{ fontSize: 12.5, lineHeight: 1.5, margin: '12px 0 0' }}>
-            Hetzner returns this only in the create response. Hector doesn't store it — save it now.
+            Hetzner returns this only in the create response. ControlH doesn't store it — save it now.
           </p>
           <label style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, cursor: 'pointer' }}>
             <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} style={{ width: 20, height: 20, accentColor: 'var(--sel)', margin: 0 }} />

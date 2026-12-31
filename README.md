@@ -1,4 +1,4 @@
-# HectorPRO
+# ControlH
 
 A web panel for the **Hetzner Cloud API**. Add one API token per Hetzner
 project, open a project and manage its servers and Floating IPs, like in the
@@ -13,10 +13,11 @@ You need a Debian or Ubuntu server with systemd, on amd64, arm64, armv7 or
 armv6. Run this on it:
 
 ```sh
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/s7net/HectorPRO/master/install.sh)"
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/s7net/ControlH/master/install.sh)"
 ```
 
-It installs the `hector` command and opens its menu.
+It installs the `hector` command and opens its menu. The command keeps the name
+of the original project, so servers that already run Hector can switch in place.
 
 1. Choose **Install the panel**.
 2. Open the setup link it prints. The link works once.
@@ -94,7 +95,7 @@ Your panel keeps its folder, service name, port, `.env` and login. Don't run
 2. Install the new `hector` command. This also opens the menu.
 
    ```sh
-   sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/s7net/HectorPRO/master/install.sh)"
+   sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/s7net/ControlH/master/install.sh)"
    ```
 
 3. In the menu choose **Update to the latest version**, or run `sudo hector update`.

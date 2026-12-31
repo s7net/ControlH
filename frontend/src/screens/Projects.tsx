@@ -253,7 +253,7 @@ export default function Projects() {
             </button>
           </div>
           <p style={{ fontSize: 18, fontWeight: 600, margin: '14px 0 0', lineHeight: 1.3 }}>
-            Remove “{deleting?.name}” from Hector?
+            Remove “{deleting?.name}” from ControlH?
           </p>
           <p className="t2" style={{ fontSize: 13.5, lineHeight: 1.5, margin: '8px 0 0' }}>
             This only removes the saved API token from this panel. Your servers and Floating IPs in Hetzner are not affected.

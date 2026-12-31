@@ -5,7 +5,7 @@ import { ThemeToggle } from './theme-toggle'
 import { useIsDesktop } from '../hooks'
 import { useAccounts } from '../accounts'
 
-/** The HECTOR mark: a 22/24px square with a cut corner. */
+/** The ControlH mark: a 22/24px square with a cut corner. */
 export function Logo({ size = 22 }: { size?: number }) {
   return (
     <span
@@ -214,7 +214,7 @@ export function TopBar({
               <span
                 style={{ fontSize: 14, fontWeight: 500 }}
               >
-                {inProject ? 'Projects' : 'Hector'}
+                {inProject ? 'Projects' : 'ControlH'}
               </span>
             )}
           </Link>

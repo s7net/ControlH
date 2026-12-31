@@ -399,7 +399,7 @@ function PasswordReveal({ password }: { password: string }) {
         </button>
       </div>
       <p className="t2" style={{ fontSize: 12.5, lineHeight: 1.5, margin: '12px 0 0' }}>
-        Hetzner returns this only once. Hector doesn't store it — save it now.
+        Hetzner returns this only once. ControlH doesn't store it — save it now.
       </p>
     </div>
   )

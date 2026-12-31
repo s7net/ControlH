@@ -1,8 +1,8 @@
 #!/bin/bash
-# hector: installs and runs HectorPRO. Run it without arguments for the menu.
+# hector: installs and runs ControlH. Run it without arguments for the menu.
 
 USERNAME="s7net"
-REPO_NAME="HectorPRO"
+REPO_NAME="ControlH"
 # Command, service and folder names match the original Hector on purpose, so
 # this script takes over instances that are already installed.
 SCRIPT_NAME="hector"
@@ -140,7 +140,7 @@ resolve_instance() {
     [[ -n "$NAME" ]] && return
     while IFS= read -r name; do all+=("$name"); done < <(instances)
     case ${#all[@]} in
-        0) error "Hector is not installed yet" "Install it: $SCRIPT_NAME install" ;;
+        0) error "ControlH is not installed yet" "Install it: $SCRIPT_NAME install" ;;
         1) NAME="${all[0]}" ;;
         *)
             interactive || error "This server has several older panels, name one: ${all[*]}"
@@ -247,7 +247,7 @@ start_healthy() {
 ### Commands
 cmd_install() {
     local name="$NEW_INSTANCE" branch="${1:-$DEFAULT_BRANCH}" dir
-    [[ -z "$(instances)" ]] || error "Hector is already installed" "Update it: $SCRIPT_NAME update"
+    [[ -z "$(instances)" ]] || error "ControlH is already installed" "Update it: $SCRIPT_NAME update"
     dir=$(instance_dir "$name")
     ensure_dependencies
     mkdir -p "$dir" || error "Could not create $dir"
@@ -321,7 +321,7 @@ cmd_status() {
         setup_pending "$name" && state="${YELLOW}●${NC} waiting for setup"
         echo "  $state   $(panel_url "$name")   ${DIM}$(instance_dir "$name")${NC}"
     done < <(instances)
-    [[ -n "$found" ]] || warn "Hector is not installed yet. Install it: $SCRIPT_NAME install"
+    [[ -n "$found" ]] || warn "ControlH is not installed yet. Install it: $SCRIPT_NAME install"
 }
 
 cmd_start() {
@@ -419,7 +419,7 @@ EOF
 menu_header() {
     clear
     echo
-    echo "  ${RED}■${NC} ${BOLD}HECTOR${NC}  ${DIM}Hetzner panel manager${NC}"
+    echo "  ${RED}■${NC} ${BOLD}ControlH${NC}  ${DIM}Hetzner panel manager${NC}"
     echo
     cmd_status
     echo

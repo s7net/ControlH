@@ -44,7 +44,9 @@ and runs it.
   links their own chat there, with a 5-minute link or their numeric ID, and gets the same
   access as in the panel. Telegram goes through
   `PROXY_URL` when it is set; Bale is always reached directly. For alerts the panel looks
-  at the servers every 2 minutes, or every 30 minutes in a project with its own proxy. The bots speak Persian.
+  at the servers every 2 minutes. A project with its own proxy is left alone and gets only
+  invoice reminders. Lists of all projects show the servers as they were when each project
+  was last opened. The bots speak Persian.
 - **Look:** dark and light themes, on desktop and mobile.
 
 ## Install

@@ -7,11 +7,11 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"hector/backend/accounts"
 	"hector/backend/hetzner"
+	"hector/backend/types"
 )
 
 // What the bots show; botrender.go turns it into messages.
@@ -83,8 +83,7 @@ func errorScreen(err error, back string) screen {
 
 type botServer struct {
 	project accounts.Account
-	hetzner.Server
-	price    float64
+	types.FleetItem
 	currency string
 }
 
@@ -92,48 +91,30 @@ func visible(who Identity) []accounts.Account {
 	return slices.DeleteFunc(accountStore.List(), func(a accounts.Account) bool { return !who.CanSee(a.ID) })
 }
 
-// collect reads the servers of a project, or of every one for "*". Projects
-// that did not answer are named in failed.
-func collect(ctx context.Context, who Identity, project string) (list []botServer, failed []string, err error) {
-	projects := visible(who)
-	if project != "*" {
-		acc, ok := accountStore.Get(project)
-		if !ok {
-			return nil, nil, accounts.ErrNotFound
+// known lists the servers of every project as they were when it was last
+// opened. notes tell how old that is.
+func known(who Identity) (list []botServer, notes []string) {
+	for _, acc := range visible(who) {
+		fleet := LastFleet(acc.ID)
+		if fleet == nil {
+			notes = append(notes, "🕓 "+bold(acc.Name)+" هنوز باز نشده است")
+			continue
 		}
-		projects = []accounts.Account{acc}
+		notes = append(notes, "🕓 "+bold(acc.Name)+"، "+ago(time.Since(fleet.FetchedAt)))
+		list = append(list, serversOf(acc, fleet)...)
 	}
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-	slots := make(chan struct{}, 4)
-	for _, acc := range projects {
-		wg.Go(func() {
-			slots <- struct{}{}
-			defer func() { <-slots }()
-			_, c, e := clientFor(acc.ID)
-			var servers []hetzner.Server
-			if e == nil {
-				servers, e = c.Servers(ctx)
-			}
-			if e != nil {
-				mu.Lock()
-				defer mu.Unlock()
-				failed, err = append(failed, acc.Name), e
-				return
-			}
-			idx, _ := prices(ctx, acc.ID, c)
-			mu.Lock()
-			defer mu.Unlock()
-			for _, s := range servers {
-				list = append(list, botServer{acc, s, toFleetItem(s, idx, hetzner.Action{}, nil).Price, currencyOr(idx, "EUR")})
-			}
-		})
+	return offFirst(list), notes
+}
+
+func serversOf(acc accounts.Account, fleet *types.Fleet) (list []botServer) {
+	for _, s := range fleet.Servers {
+		list = append(list, botServer{acc, s, fleet.Currency})
 	}
-	wg.Wait()
-	if len(failed) < len(projects) {
-		err = nil
-	}
-	// what is off comes first: that is what people look for
+	return list
+}
+
+// offFirst: what is off is what people look for.
+func offFirst(list []botServer) []botServer {
 	slices.SortFunc(list, func(a, b botServer) int {
 		on := func(s botServer) int {
 			if s.Status == "running" {
@@ -143,8 +124,23 @@ func collect(ctx context.Context, who Identity, project string) (list []botServe
 		}
 		return cmp.Or(cmp.Compare(on(a), on(b)), cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))
 	})
-	slices.Sort(failed)
-	return list, failed, err
+	return list
+}
+
+// openFleet asks Hetzner for the servers of one project, without their CPU use.
+func openFleet(ctx context.Context, project string) (*types.Fleet, error) {
+	accID, c, err := clientFor(project)
+	if err != nil {
+		return nil, err
+	}
+	servers, err := c.Servers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	idx, _ := prices(ctx, accID, c)
+	fleet := newFleet(servers, idx, nil, nil)
+	rememberFleet(accID, fleet)
+	return fleet, nil
 }
 
 func countLine(list []botServer) string {
@@ -165,14 +161,7 @@ func countLine(list []botServer) string {
 	return bold(num("%d سرور خاموش", len(list)-on)) + num(" و %d سرور روشن", on)
 }
 
-func failedLine(failed []string) string {
-	if len(failed) == 0 {
-		return ""
-	}
-	return "\n⚠️ هتزنر برای این‌ها جواب نداد: " + strings.Join(failed, "، ")
-}
-
-// homeScreen shows only what the panel itself knows: asking Hetzner here would
+// homeScreen shows projects as they were when last opened: asking Hetzner here would
 // use the proxy of every project.
 func homeScreen(who Identity) screen {
 	projects := visible(who)
@@ -185,8 +174,31 @@ func homeScreen(who Identity) screen {
 		doc = append(doc, quote("🧾 فاکتور "+bold(acc.Name)+"\n"+invoiceState(acc, now)))
 	}
 	var buttons []button
+	var known []string
 	for _, acc := range projects[:min(len(projects), maxButtons)] {
 		buttons = append(buttons, btn(acc.Name, "s:"+acc.ID))
+		fleet := LastFleet(acc.ID)
+		if fleet == nil {
+			continue
+		}
+		line := bold(acc.Name) + num("  %d سرور", len(fleet.Servers))
+		off := 0
+		for _, s := range fleet.Servers {
+			if s.Status == "off" {
+				off++
+			}
+		}
+		if off > 0 {
+			line += num("، %d خاموش", off)
+		}
+		line += "\n"
+		if fleet.Summary.Monthly > 0 {
+			line += money(fleet.Summary.Monthly, fleet.Currency) + " در ماه، "
+		}
+		known = append(known, line+ago(time.Since(fleet.FetchedAt)))
+	}
+	if len(known) > 0 {
+		doc = append(doc, quote(strings.Join(known, "\n\n")))
 	}
 	return screen{
 		doc:  append(doc, "یک پروژه را انتخاب کنید، یا اسم یا IP سرور را بفرستید تا پیدایش کنم."),
@@ -195,22 +207,32 @@ func homeScreen(who Identity) screen {
 }
 
 func serversScreen(ctx context.Context, who Identity, project string, page int) screen {
-	list, failed, err := collect(ctx, who, project)
-	if err != nil {
-		return errorScreen(err, "h")
-	}
+	var list []botServer
+	var notes []string
 	title := "همه‌ی سرورها"
-	if project != "*" {
-		title = projectName(project)
+	if project == "*" {
+		list, notes = known(who)
+	} else {
+		fleet, err := openFleet(ctx, project)
+		if err != nil {
+			return errorScreen(err, "h")
+		}
+		acc, _ := accountStore.Get(project)
+		list, title = offFirst(serversOf(acc, fleet)), acc.Name
 	}
 	about, total := countLine(list), 0.0
 	for _, s := range list {
-		total += s.price
+		if !s.PriceUnknown {
+			total += s.Price
+		}
 	}
 	if total > 0 {
 		about += "\n" + money(total, list[0].currency) + " در ماه"
 	}
-	doc := []string{bold(title) + "\n" + about + failedLine(failed)}
+	doc := []string{bold(title) + "\n" + about}
+	if len(notes) > 0 {
+		doc = append(doc, strings.Join(notes, "\n"))
+	}
 	if acc, ok := accountStore.Get(project); ok && acc.InvoiceDay > 0 {
 		doc = append(doc, "🧾 فاکتور: "+invoiceState(acc, time.Now()))
 	}
@@ -234,8 +256,7 @@ func listScreen(doc []string, list []botServer, withProject bool, page int, here
 		if withProject {
 			label += "، " + s.project.Name
 		}
-		ip4, ip6 := addresses(s.Server)
-		lines = append(lines, statusMark(s.Status)+" "+bold(s.Name)+"  "+code(cmp.Or(ip4, ip6, "—")))
+		lines = append(lines, statusMark(s.Status)+" "+bold(s.Name)+"  "+code(cmp.Or(s.IPv4, s.IPv6, "—")))
 		buttons = append(buttons, btn(label, fmt.Sprintf("v:%s:%d", s.project.ID, s.ID)))
 	}
 	columns := 2
@@ -263,23 +284,19 @@ func listScreen(doc []string, list []botServer, withProject bool, page int, here
 // searchScreen answers a typed name or address.
 func searchScreen(ctx context.Context, who Identity, query string) screen {
 	query = strings.ToLower(strings.TrimSpace(query))
-	list, failed, err := collect(ctx, who, "*")
-	if err != nil {
-		return errorScreen(err, "h")
-	}
+	list, notes := known(who)
 	list = slices.DeleteFunc(list, func(s botServer) bool {
-		ip4, ip6 := addresses(s.Server)
-		return !strings.Contains(strings.ToLower(s.Name), query) && !strings.Contains(ip4, query) && !strings.Contains(ip6, query)
+		return !strings.Contains(strings.ToLower(s.Name), query) && !strings.Contains(s.IPv4, query) && !strings.Contains(s.IPv6, query)
 	})
 	switch {
 	case len(list) == 1:
 		return serverScreen(ctx, list[0].project.ID, list[0].ID, "")
 	case len(list) == 0:
-		return screen{doc: []string{"سروری با «" + query + "» پیدا نشد." + failedLine(failed)}, keys: [][]button{{btn("همه‌ی سرورها", "s:*"), btn("خانه", "h")}}}
+		return screen{doc: []string{strings.Join(append([]string{"سروری با «" + query + "» پیدا نشد."}, notes...), "\n")}, keys: [][]button{{btn("همه‌ی سرورها", "s:*"), btn("خانه", "h")}}}
 	}
 	doc := []string{bold(num("%d نتیجه", len(list)) + " برای «" + query + "»")}
-	if len(failed) > 0 {
-		doc = append(doc, strings.TrimSpace(failedLine(failed)))
+	if len(notes) > 0 {
+		doc = append(doc, strings.Join(notes, "\n"))
 	}
 	if len(list) > perPage { // a query does not fit in a button, so there are no pages
 		doc = append(doc, num("%d مورد اول را می‌بینید. برای بقیه دقیق‌تر بنویسید.", perPage))
@@ -313,6 +330,7 @@ func serverScreen(ctx context.Context, project string, id int64, note string) sc
 	}
 	idx, _ := prices(ctx, accID, c)
 	item := toFleetItem(*srv, idx, hetzner.Action{}, cpuForServers(ctx, c, []hetzner.Server{*srv})[id])
+	rememberServer(accID, id, &item)
 
 	about := statusName(srv.Status)
 	if item.Location.City != "" {

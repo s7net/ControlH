@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { API, notifyAccountChanged, session } from '../api'
 import { useAccounts } from '../accounts'
-import { useIsDesktop } from '../hooks'
+import { useAsync, useIsDesktop } from '../hooks'
 import { Ic } from '../icons'
 import { TopBar } from '../components/topbar'
 import { Overlay } from '../components/sheets'
-import { Spinner } from '../components/ui'
+import { Flag, Spinner } from '../components/ui'
 import { InvoiceDay } from '../components/invoiceday'
 import { InvoiceLine } from '../components/invoiceline'
 import { useToast } from '../components/toast'
+import { ago, tb } from '../format'
 import { NO_PROXY, proxyProblem, proxyUrl, readProxy, type ProxyFields } from '../proxy'
 import type { AccountInfo, AccountProbe, AccountUpdateRequest } from '../types'
 
@@ -161,7 +162,10 @@ export default function Projects() {
             </button>}
           </div>
         ) : (
-          <div className="card projects">
+          <div className="projects">
+            <div className="unit units-head" aria-hidden="true">
+              <i /><span>Server</span><span>Type</span><span>CPU</span><span>Traffic this month</span><span>Per month</span>
+            </div>
             {accounts.map((acc) => (
               <ProjectRow
                 key={acc.id}
@@ -169,6 +173,7 @@ export default function Projects() {
                 probe={probes[acc.id]}
                 owner={!!me?.owner}
                 onOpen={() => openProject(acc)}
+                onServer={(id) => { select(acc.id); navigate(`/servers/${id}`) }}
                 onTest={() => void runTest(acc)}
                 onEdit={() => openEdit(acc)}
                 onDelete={() => setDeleting(acc)}
@@ -502,35 +507,82 @@ function ProxyInput({ id, label, value, placeholder, secret, numeric, onChange }
   )
 }
 
-/** Only what the panel itself knows: asking Hetzner here would use every project's proxy. */
-function ProjectRow({ acc, probe, owner, onOpen, onTest, onEdit, onDelete }: {
+const SHOWN = 8
+
+/** A project beside its servers as they were when it was last opened: asking
+ *  Hetzner here would use every project's proxy. */
+function ProjectRow({ acc, probe, owner, onOpen, onServer, onTest, onEdit, onDelete }: {
   acc: AccountInfo
   probe?: AccountProbe | 'loading'
   owner: boolean
   onOpen: () => void
+  onServer: (id: number) => void
   onTest: () => void
   onEdit: () => void
   onDelete: () => void
 }) {
+  const last = useAsync(() => API.fleetLast(acc.id), [acc.id])
+  const fleet = last.data
+  const servers = fleet?.servers ?? []
+  const off = servers.filter((s) => s.status === 'off').length
+  const shown = servers.length > SHOWN + 1 ? servers.slice(0, SHOWN) : servers
+  const money = (v: number) => new Intl.NumberFormat('en', { style: 'currency', currency: fleet?.currency || 'EUR' }).format(v)
+
   return (
-    <article className="project">
-      <header>
-        <h2><button type="button" onClick={onOpen}>{acc.name}<Ic.ChevronRight /></button></h2>
+    <article className="card project">
+      <div className="project-side">
+        <header>
+          <h2><button type="button" onClick={onOpen}>{acc.name}<Ic.ChevronRight /></button></h2>
+          <p>{!fleet ? 'Not opened yet' : !servers.length ? 'No servers yet' : off ? `${servers.length} servers, ${off} off` : servers.length === 1 ? '1 server, running' : `${servers.length} servers, all running`}</p>
+        </header>
+        {fleet && fleet.summary.monthly > 0 && <p className="project-cost"><b>{money(fleet.summary.monthly)}</b> per month</p>}
+        {fleet && <p className="project-age">As of {ago(fleet.fetchedAt)}</p>}
+        <InvoiceLine acc={acc} />
+        {acc.note && <p className="project-note" dir="auto" title={acc.note}>{acc.note}</p>}
         {probe && probe !== 'loading' ? (
-          <p className={probe.ok ? 'green' : 'red'} role="status">
+          <p className={probe.ok ? 'project-route green' : 'project-route red'} role="status">
             {probe.ok ? `Connected in ${probe.latencyMs} ms${probe.exitIp ? ` from ${probe.exitIp}` : ''}` : probe.error || `Hetzner answered ${probe.status}`}
           </p>
-        ) : acc.hasProxy && <p title={acc.proxy}>Proxy {readProxy(acc.proxy)?.host ?? acc.proxy}</p>}
-      </header>
-      {acc.note && <p className="project-note" dir="auto" title={acc.note}>{acc.note}</p>}
-      <InvoiceLine acc={acc} />
-      {owner && (
-        <div className="project-acts">
-          <button type="button" className="btn btn-sm btn-bare" onClick={onEdit}>Edit</button>
-          <button type="button" className="btn btn-sm btn-bare" disabled={probe === 'loading'} onClick={onTest}>{probe === 'loading' && <Spinner />}Test</button>
-          <button type="button" className="btn btn-sm btn-bare" aria-label={`Remove ${acc.name}`} onClick={onDelete}>Remove</button>
-        </div>
-      )}
+        ) : acc.hasProxy && <p className="project-route" title={acc.proxy}>Proxy {readProxy(acc.proxy)?.host ?? acc.proxy}</p>}
+        {owner && (
+          <div className="project-acts">
+            <button type="button" className="btn btn-sm btn-bare" onClick={onEdit}>Edit</button>
+            <button type="button" className="btn btn-sm btn-bare" disabled={probe === 'loading'} onClick={onTest}>{probe === 'loading' && <Spinner />}Test</button>
+            <button type="button" className="btn btn-sm btn-bare" aria-label={`Remove ${acc.name}`} onClick={onDelete}>Remove</button>
+          </div>
+        )}
+      </div>
+
+      <div className="units">
+        {fleet ? (
+          <>
+            {shown.map((s) => {
+              const used = s.traffic.includedBytes > 0 ? s.traffic.outBytes / s.traffic.includedBytes : 0
+              return (
+                <button key={s.id} type="button" className="unit" onClick={() => onServer(s.id)}>
+                  <i className={s.status === 'running' ? 'on' : s.status === 'off' ? undefined : 'move'} />
+                  <span className="unit-name"><b>{s.name}</b><span>{s.ipv4 || s.ipv6 || 'No public IP'}</span></span>
+                  <span className="unit-type"><Flag country={s.location.country} size={16} />{s.type.name.toUpperCase()}</span>
+                  <span className="unit-cpu">
+                    {s.status !== 'running' ? s.status : s.cpu && <>
+                      <span className="unit-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, s.cpu.now)}%` }} /></span>
+                      {Math.round(s.cpu.now)}%<span className="sr"> CPU</span>
+                    </>}
+                  </span>
+                  <span className={used >= 0.8 ? 'unit-traffic warn' : 'unit-traffic'}>
+                    {s.traffic.includedBytes > 0 && <>{tb(s.traffic.outBytes)}<span> of {tb(s.traffic.includedBytes)} TB</span></>}
+                  </span>
+                  <span className="unit-price">{!s.priceUnknown && s.price > 0 && money(s.price)}</span>
+                </button>
+              )
+            })}
+            {servers.length > shown.length && <button type="button" className="unit unit-more" onClick={onOpen}>Show all {servers.length} servers</button>}
+            {!servers.length && <p>Open the project to create its first server.</p>}
+          </>
+        ) : (
+          <p>{last.error ? last.error.message : last.loading ? '' : 'Open the project once to see its servers here.'}</p>
+        )}
+      </div>
     </article>
   )
 }

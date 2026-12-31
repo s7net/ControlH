@@ -17,6 +17,7 @@ import (
 
 	"hector/backend/accounts"
 	"hector/backend/hetzner"
+	"hector/backend/types"
 )
 
 const testToken = "123456:abcdefghijklmnopqrstuvwxyz"
@@ -188,7 +189,8 @@ func TestBotLinksAndManages(t *testing.T) {
 	if !heard("✅ ریبوت شد") {
 		t.Fatal("the end of the action was not reported", said)
 	}
-	for _, c := range []struct{ text, want string }{{"/start", "پروژه‌ها"}, {"203.0.113", "Falkenstein"}, {"shop", "نتیجه"}, {"nothing", "پیدا نشد"}, {"/invoices", "فاکتور"}, {"/servers", "همه"}} {
+	send(5, "private", "callback_query", "s:"+acc)
+	for _, c := range []struct{ text, want string }{{"/start", "پروژه‌ها"}, {"203.0.113", "Falkenstein"}, {"shop", "نتیجه"}, {"nothing", "پیدا نشد"}, {"/invoices", "فاکتور"}, {"/servers", "shop-web"}} {
 		mu.Lock()
 		said = nil
 		mu.Unlock()
@@ -200,13 +202,15 @@ func TestBotLinksAndManages(t *testing.T) {
 		t.Fatal("button data is too long:", n)
 	}
 
-	// looking at the list of projects must not use anyone's proxy
+	// only an open project asks Hetzner: the lists show what is known
 	quiet := asked
+	send(5, "private", "message", "/servers")
+	send(5, "private", "message", "shop")
 	send(5, "private", "message", "/start")
 	send(5, "private", "callback_query", "h")
 	send(5, "private", "callback_query", "n")
 	if asked != quiet {
-		t.Fatal("the home screen asked Hetzner")
+		t.Fatal("a list asked Hetzner")
 	}
 
 	// deleting takes the server's exact name, typed right after the question
@@ -417,14 +421,27 @@ func TestServerAlerts(t *testing.T) {
 	}
 }
 
-func TestWatchDue(t *testing.T) {
-	now := time.Now()
-	direct, proxied := accounts.Account{}, accounts.Account{Proxy: "socks5://proxy.example:1080"}
-	if !watchDue(direct, now.Add(-watchEvery), now) || !watchDue(proxied, time.Time{}, now) || !watchDue(proxied, now.Add(-watchProxied), now) {
-		t.Error("a look is missing")
+func TestLastFleet(t *testing.T) {
+	setupPeople(t)
+	reset := func() { lastMu.Lock(); lastSeen = nil; lastMu.Unlock() }
+	reset()
+	t.Cleanup(reset)
+	item := func(id int64, status string) types.FleetItem { return types.FleetItem{ID: id, Status: status, Price: 5} }
+	rememberFleet("p", &types.Fleet{Servers: []types.FleetItem{item(1, "running"), item(2, "running")}})
+	before := LastFleet("p")
+	off := item(2, "off")
+	rememberServer("p", 2, &off)
+	rememberServer("p", 1, nil)
+	rememberServer("unknown", 1, &off)
+	reset() // a restart
+	if f := LastFleet("p"); f == nil || len(f.Servers) != 1 || f.Servers[0].Status != "off" || f.Summary.Monthly != 5 || f.Summary.Running != 0 {
+		t.Fatalf("%+v", f)
 	}
-	if watchDue(proxied, now.Add(-29*time.Minute), now) {
-		t.Error("a proxied project is looked at too often")
+	if len(before.Servers) != 2 || before.Servers[1].Status != "running" {
+		t.Fatal("changed a fleet someone else holds")
+	}
+	if rememberFleet("p", nil); LastFleet("p") != nil || LastFleet("unknown") != nil {
+		t.Fatal("not forgotten")
 	}
 }
 

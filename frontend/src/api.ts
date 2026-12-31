@@ -334,6 +334,8 @@ export const API = {
   login: (username: string, password: string) =>
     api<{ token: string }>('POST', '/api/auth/login', { username, password }),
 
+  /** the servers when the project was last opened, without asking Hetzner; null = never */
+  fleetLast: (account: string) => api<Fleet | null>('GET', '/api/fleet?last=1', undefined, account),
   fleet: (fresh = false) => api<Fleet>('GET', `/api/fleet${fresh ? '?fresh=1' : ''}`),
 
   catalog: () =>

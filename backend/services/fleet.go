@@ -54,8 +54,13 @@ func Fleet(ctx context.Context, accountID string, fresh bool) (*types.Fleet, err
 		}
 	}
 
-	cpu := cpuForServers(ctx, c, servers)
+	fleet := newFleet(servers, idx, running, cpuForServers(ctx, c, servers))
+	fleetCache.set(accID, fleet, fleetTTL)
+	rememberFleet(accID, fleet)
+	return fleet, nil
+}
 
+func newFleet(servers []hetzner.Server, idx *pricingIndex, running map[int64]hetzner.Action, cpu map[int64]*types.CPUInfo) *types.Fleet {
 	fleet := &types.Fleet{
 		Currency:  currencyOr(idx, "EUR"),
 		FetchedAt: time.Now().UTC(),
@@ -82,9 +87,7 @@ func Fleet(ctx context.Context, accountID string, fresh bool) (*types.Fleet, err
 			fleet.Summary.Monthly += item.Price
 		}
 	}
-
-	fleetCache.set(accID, fleet, fleetTTL)
-	return fleet, nil
+	return fleet
 }
 
 func currencyOr(idx *pricingIndex, def string) string {

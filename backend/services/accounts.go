@@ -63,6 +63,9 @@ func AccountUpdate(ctx context.Context, id string, req types.AccountUpdateReques
 		return types.AccountInfo{}, err
 	}
 	invalidateAccountCaches(id)
+	if req.Token != "" { // maybe another Hetzner project
+		rememberFleet(id, nil)
+	}
 	return toAccountInfo(acc), nil
 }
 
@@ -72,6 +75,7 @@ func AccountDelete(id string) error {
 		return err
 	}
 	invalidateAccountCaches(id)
+	rememberFleet(id, nil)
 	return nil
 }
 

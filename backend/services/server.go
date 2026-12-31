@@ -75,6 +75,7 @@ func Server(ctx context.Context, accountID string, id int64) (*types.ServerDetai
 		}
 	}
 
+	rememberServer(accID, id, &detail.FleetItem)
 	return detail, nil
 }
 
@@ -151,6 +152,7 @@ func ServerDelete(ctx context.Context, accountID string, id int64) (types.Action
 		return types.ActionInfo{}, err
 	}
 	fleetCache.del(accID)
+	rememberServer(accID, id, nil)
 	return actionInfo(*action), nil
 }
 

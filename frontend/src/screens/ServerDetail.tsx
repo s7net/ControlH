@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { API, activeAccount, cache } from '../api'
+import { API, activeAccount, cache, session } from '../api'
 import { useAsync, useIsDesktop, useOnChanged } from '../hooks'
 import { Ic } from '../icons'
 import { ErrorPanel, SkeletonFleet } from '../components/states'
+import { TopBar } from '../components/topbar'
 import { Flag } from '../components/ui'
 import { age, euro, statusShape, uptime } from '../format'
 import type { Fleet, MetricsView, ServerDetail as Detail } from '../types'
@@ -199,28 +200,33 @@ export default function ServerDetail() {
 
   return (
     <div className="page">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 8px 0' }}>
-        <button type="button" className="btn btn-ico btn-bare" aria-label="Close" onClick={close}>
-          <Ic.X />
+      <TopBar
+        onRefresh={reload}
+        onSignOut={() => {
+          session.clear()
+          navigate('/signin', { replace: true })
+        }}
+      />
+      <div style={{ padding: '16px 16px 0' }}>
+        <button type="button" className="t2" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 32, fontSize: 14 }} onClick={close}>
+          <Ic.Back />
+          Servers
         </button>
-        <span className="m t3" style={{ fontSize: 12, letterSpacing: '.1em' }}>#{detail.id}</span>
-        <button type="button" className="btn btn-ico btn-line" aria-label="Power" onClick={() => setOverlay('power')}>
-          <Ic.Power />
-        </button>
-      </div>
-      <div style={{ padding: '6px 16px 0' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span className={shape.sq} style={{ width: 12, height: 12 }} />
-          <span className="m" style={{ color: shape.running ? 'var(--run)' : shape.busy ? 'var(--move)' : 'var(--t3)', fontSize: 12, letterSpacing: '.14em' }}>
-            {shape.label}
-          </span>
-          <span className="m t3" style={{ fontSize: 12, letterSpacing: '.06em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            · {clock}
-          </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
+          <h1 style={{ flex: 1, minWidth: 0, margin: 0, fontSize: 28, fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1.15, overflowWrap: 'anywhere' }}>{detail.name}</h1>
+          <button type="button" className="btn" style={{ flex: 'none', height: 40 }} onClick={() => setOverlay('power')}>
+            <Ic.Power />
+            Power
+          </button>
         </div>
-        <h1 style={{ margin: '10px 0 0', fontSize: 30, fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1.05 }}>{detail.name}</h1>
-        <div className="m t3" style={{ fontSize: 12, letterSpacing: '.06em', marginTop: 8 }}>
-          <Flag country={detail.location.country} size={16} /> {meta}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 13 }}>
+          <span className={shape.sq} style={{ width: 8, height: 8, flex: 'none' }} />
+          <span style={{ fontWeight: 500, color: shape.running ? 'var(--run)' : shape.busy ? 'var(--move)' : 'var(--t3)' }}>{shape.label}</span>
+          <span className="t3">{clock}</span>
+        </div>
+        <div className="t3" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, lineHeight: 1.5, marginTop: 6 }}>
+          <Flag country={detail.location.country} size={16} />
+          <span>{meta} · #{detail.id}</span>
         </div>
       </div>
       <nav aria-label="Server sections" className="hscroll" style={{ display: 'flex', gap: 22, padding: '0 16px', marginTop: 10, borderBottom: '1px solid var(--line)' }}>
